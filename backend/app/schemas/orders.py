@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator
@@ -84,6 +85,8 @@ class OrderResponse(BaseModel):
     guest_session_id: str | None = None
     status: OrderStatus
     order_type: OrderType
+    notes: str | None = None
+    kitchen_notes: str | None = None
     subtotal: Decimal
     vat_amount: Decimal
     discount_amount: Decimal
@@ -94,6 +97,8 @@ class OrderResponse(BaseModel):
     payment_method: PaymentMethod | None
     payment_status: PaymentStatus
     bill_number: str | None
+    billed_at: datetime | None = None
+    created_at: datetime
     items: list[OrderResponseItem] = []
 
     model_config = {"from_attributes": True}
