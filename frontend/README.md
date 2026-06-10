@@ -13,6 +13,7 @@ Read the root `PROJECT_CONTEXT.md` first for the full product map.
 - CSRF: `lib/api.ts` sends `X-CSRF-Token` from the readable `csrf_token` cookie for state-changing requests.
 - State: Zustand stores in `store/`.
 - Backend base URL: `NEXT_PUBLIC_API_URL`.
+- Hosted backend rewrite URL: `BACKEND_API_URL` or `NEXT_PUBLIC_API_URL` in `next.config.mjs`.
 - Socket URL: `NEXT_PUBLIC_SOCKET_URL`.
 
 ## Route Map
@@ -21,10 +22,14 @@ Customer:
 
 - `app/page.tsx`: entry hub for customers and staff/admin login.
 - `app/customer/page.tsx`: cafe selection.
+- `app/customer/dashboard/page.tsx`: customer home with cafe browsing, order history, latest tracking, loyalty/review actions, and logout navigation.
+- `app/customer/orders/page.tsx`: authenticated customer order history.
 - `app/customer/cafes/[cafeId]/menu/page.tsx`: logged-in or public cafe menu flow.
 - `app/customer/cafes/[cafeId]/tables/[tableId]/menu/page.tsx`: table-aware QR menu flow.
+- `app/menu/track/[id]/page.tsx`: customer order tracking with live order details when the signed-in customer owns the order.
 - `app/qr/[token]/page.tsx`: QR resolver that redirects to the table menu route.
 - `components/customer/CustomerMenuExperience.tsx`: main customer menu/cart/checkout/review/loyalty experience.
+- `components/customer/CustomerAccountNav.tsx`: shared customer navigation for dashboard, orders, cafe selection, tracking, and logout.
 
 System admin:
 
@@ -50,6 +55,7 @@ Staff:
 Auth:
 
 - `app/auth/login/page.tsx`: shared login for platform admin, cafe owner, staff, and customer.
+- `app/auth/oauth/callback/page.tsx`: Google OAuth frontend handoff page; exchanges backend-issued one-time tickets through the same-origin API proxy before loading `/auth/me`.
 - `middleware.ts`: protects `/admin/*`, `/owner/*`, and `/staff/*` using normalized roles from JWT.
 
 ## Service Modules
@@ -59,7 +65,7 @@ Typed API calls live in `lib/services/`:
 - `authService.ts`: login, logout, customer registration, current user.
 - `cafeService.ts`: cafe list, create/update, public menu.
 - `menuService.ts`: categories and menu items.
-- `orderService.ts`: order create/update/pay/cancel.
+- `orderService.ts`: order create/update/pay/cancel plus customer-owned order history and tracking reads.
 - `qrService.ts`: QR token resolution.
 - `loyaltyService.ts`: loyalty rules, customer balance, redeem preview.
 - `reportService.ts`: platform and cafe-scoped reports.
@@ -76,6 +82,7 @@ Frontend middleware allows:
 - `/owner/*`: `CAFE_OWNER`.
 - `/staff/*`: `STAFF`, `ADMIN`, `PLATFORM_ADMIN`, `CAFE_OWNER`.
 - `/customer/*`: public browsing where supported; checkout business rules are enforced by backend.
+- `/customer/orders`: requires a customer session because it calls `/orders/me`.
 
 Backend remains the source of truth for permissions and cafe scoping.
 
@@ -101,6 +108,8 @@ JWT_SECRET_KEY=same-value-as-backend-for-next-middleware
 ```
 
 `JWT_SECRET_KEY` must match the backend value because `middleware.ts` verifies the cookie.
+
+For hosted Vercel deployments, set `BACKEND_API_URL` or `NEXT_PUBLIC_API_URL` to the backend API origin so `/api/v1/*` rewrites can proxy requests. Google OAuth should redirect to the backend callback, and the backend should use `FRONTEND_AUTH_REDIRECT_URL=https://your-frontend/auth/oauth/callback`.
 
 ## Commands
 

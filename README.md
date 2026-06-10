@@ -47,7 +47,7 @@ npm run dev
 - Platform admin: manages cafes, users, loyalty rules, QR/table links, reviews, and platform-wide data in the system admin portal.
 - Cafe owner: manages the assigned cafe workspace, menu, tables/QR, reviews, customers, inventory, and reports in the owner portal.
 - Staff: uses POS, kitchen, orders, and cafe-scoped operational tools.
-- Customer: signs in, chooses a cafe/table, orders, earns platform-funded loyalty points, and submits reviews.
+- Customer: signs in, chooses a cafe/table, orders, tracks live orders, views order history, earns platform-funded loyalty points, and submits reviews.
 - QR guest: can order only from a valid table QR link after accepting the warning that guest orders earn no points.
 
 ## Key Routes
@@ -56,9 +56,12 @@ Frontend:
 
 - `/`: entry hub for customer ordering and admin/staff login
 - `/customer`: cafe selection
+- `/customer/dashboard`: customer home with cafe browsing, order history, latest tracking, loyalty/review entry points, and logout navigation
+- `/customer/orders`: authenticated customer order history
 - `/qr/[token]`: resolves a table QR token and redirects to the table-aware customer menu
 - `/customer/cafes/[cafeId]/menu`: customer cafe menu
 - `/customer/cafes/[cafeId]/tables/[tableId]/menu?qr=...`: table-aware QR menu
+- `/menu/track/[id]`: customer-facing order tracking screen
 - `/auth/login`: shared login for platform admin, cafe owner, staff, and customers
 - `/admin/dashboard`: system admin dashboard with platform-wide cafe revenue and traffic
 - `/admin/cafes`: cafe management
@@ -97,6 +100,8 @@ QR, tables, orders:
 - `GET/POST/PUT /api/v1/tables`
 - `POST /api/v1/tables/{table_id}/regenerate-qr`
 - `POST /api/v1/orders`
+- `GET /api/v1/orders/me`
+- `GET /api/v1/orders/me/{order_id}`
 - `GET/PATCH/PUT /api/v1/orders`
 - `PATCH /api/v1/orders/{order_id}/pay`
 - `POST /api/v1/orders/{order_id}/cancel`
@@ -137,8 +142,11 @@ Frontend:
 
 - `frontend/app/page.tsx`: entry hub
 - `frontend/app/customer/*`: customer cafe/menu routes
+- `frontend/app/customer/orders/page.tsx`: customer order history
+- `frontend/app/menu/track/[id]/page.tsx`: customer order tracking
 - `frontend/app/qr/[token]/page.tsx`: QR resolver
 - `frontend/components/customer/CustomerMenuExperience.tsx`: customer menu, cart, loyalty, guest warning, reviews
+- `frontend/components/customer/CustomerAccountNav.tsx`: customer dashboard/orders/menu/logout navigation
 - `frontend/app/admin/*`: system admin pages
 - `frontend/app/owner/*`: cafe-owner pages
 - `frontend/lib/services/*.ts`: typed API clients
@@ -166,6 +174,10 @@ CLOUDINARY_API_KEY=...
 CLOUDINARY_API_SECRET=...
 ALLOWED_ORIGINS=http://localhost:3000,https://your-vercel-domain
 ENVIRONMENT=development
+GOOGLE_OAUTH_CLIENT_ID=...
+GOOGLE_OAUTH_CLIENT_SECRET=...
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/auth/google/callback
+FRONTEND_AUTH_REDIRECT_URL=http://localhost:3000/auth/oauth/callback
 ```
 
 Frontend:
@@ -175,6 +187,8 @@ NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
 NEXT_PUBLIC_SOCKET_URL=http://localhost:8000
 JWT_SECRET_KEY=same-value-as-backend-for-next-middleware
 ```
+
+On hosted deployments where the frontend proxies `/api/v1` through Vercel, set `BACKEND_API_URL` or `NEXT_PUBLIC_API_URL` on the frontend build so rewrites point to the backend API. Google OAuth redirects back to the backend callback, then the backend sends a short-lived one-time ticket to `FRONTEND_AUTH_REDIRECT_URL`; the frontend exchanges that ticket through same-origin `/api/v1/auth/oauth/complete` so session cookies land on the frontend domain.
 
 Generate a Fernet key:
 
@@ -268,7 +282,7 @@ Remove-Item -LiteralPath .next\cache -Recurse -Force
 - Configure Cloudinary signed uploads with the API secret only on backend.
 - Use upload controls for cafe and menu images; do not accept conflicting manual URL entry where upload is the source of truth.
 - Verify cookies are `Secure`, `httpOnly` where intended, and production-compatible.
-- Verify `/admin/*`, `/owner/*`, `/staff/*`, customer login, QR guest ordering, loyalty earning, and review moderation.
+- Verify `/admin/*`, `/owner/*`, `/staff/*`, customer login, Google login, customer order history, customer tracking, QR guest ordering, loyalty earning, and review moderation.
 
 ## Known Follow-Up Work
 

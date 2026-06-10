@@ -97,9 +97,12 @@ Customers can:
 - Scan a table QR link.
 - Add items to cart.
 - Place authenticated orders.
+- Track their latest order.
+- View their authenticated order history.
 - Earn loyalty points on eligible paid orders.
 - Redeem loyalty points where rules allow.
 - Submit reviews for eligible orders.
+- Log out from customer dashboard, menu, and order pages through the shared customer account navigation.
 
 Public customers can browse cafes and menus. QR guests can place table orders without logging in, but guest orders do not earn loyalty points.
 
@@ -161,8 +164,10 @@ Flow:
 2. The backend redirects to Google.
 3. Google redirects back to `/api/v1/auth/google/callback`.
 4. The backend creates or finds a customer account.
-5. Auth cookies are set.
-6. The user is redirected to the configured frontend URL, currently `/customer/dashboard`.
+5. The backend creates a session and a short-lived one-time OAuth ticket.
+6. The backend redirects to the configured frontend callback URL.
+7. The frontend exchanges the ticket through `/api/v1/auth/oauth/complete` so cookies are set on the frontend domain.
+8. The frontend loads `/auth/me` and redirects the customer to `/customer/dashboard`.
 
 ### Session Refresh
 
@@ -318,6 +323,8 @@ Main API routes:
 ```text
 GET    /api/v1/orders
 POST   /api/v1/orders
+GET    /api/v1/orders/me
+GET    /api/v1/orders/me/{order_id}
 GET    /api/v1/orders/{order_id}
 PUT    /api/v1/orders/{order_id}
 PATCH  /api/v1/orders/{order_id}/status
@@ -333,6 +340,8 @@ Order creation rules:
 - QR guests can create orders only with a valid QR token.
 - Non-QR unauthenticated orders are blocked.
 - Items must belong to the cafe and be available.
+- `/orders/me` returns only orders owned by the signed-in customer.
+- `/orders/me/{order_id}` allows customers to track only their own order.
 
 Money calculation:
 
@@ -352,6 +361,13 @@ Cancelled orders:
 
 - Do not earn points.
 - Reverse loyalty redemption where needed.
+
+Customer history and tracking:
+
+1. After a logged-in customer places an order, the frontend stores the latest order ID in the cart store.
+2. `/customer/orders` calls `GET /api/v1/orders/me` and displays previous and active orders with status, totals, order type, and placed time.
+3. `/menu/track/{orderId}` calls `GET /api/v1/orders/me/{orderId}` when possible and renders the live status, items, totals, and waiter-help UI.
+4. The customer account navigation links to dashboard, cafe selection, order history, latest order tracking, and logout.
 
 ## Staff POS
 

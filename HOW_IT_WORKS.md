@@ -109,6 +109,17 @@ Customer registration:
 - Creates `User(role=customer)`.
 - Sets auth cookies immediately.
 
+Google OAuth:
+
+1. Frontend links to `/api/v1/auth/google/start`.
+2. Backend stores an OAuth state in Redis and redirects to Google.
+3. Google returns to `/api/v1/auth/google/callback`.
+4. Backend creates or finds a customer, creates app tokens, stores a short-lived Redis ticket, and redirects to `FRONTEND_AUTH_REDIRECT_URL?ticket=...`.
+5. Frontend `/auth/oauth/callback` exchanges the ticket through `POST /api/v1/auth/oauth/complete`.
+6. The exchange sets auth cookies on the frontend/API proxy domain, then the frontend loads `/auth/me`.
+
+This handoff is important when the deployed frontend serves `/api/v1` through a same-origin rewrite while Google redirects to a separate backend host.
+
 Refresh:
 
 - `POST /api/v1/auth/refresh`
@@ -127,6 +138,20 @@ Account lockout:
 Core route:
 
 - `POST /api/v1/orders`
+
+Customer-owned reads:
+
+- `GET /api/v1/orders/me`
+- `GET /api/v1/orders/me/{order_id}`
+
+Staff/admin reads and operations:
+
+- `GET /api/v1/orders`
+- `GET /api/v1/orders/{order_id}`
+- `PUT /api/v1/orders/{order_id}`
+- `PATCH /api/v1/orders/{order_id}/status`
+- `PATCH /api/v1/orders/{order_id}/pay`
+- `POST /api/v1/orders/{order_id}/cancel`
 
 Order creation accepts:
 
@@ -147,6 +172,8 @@ Rules:
 - `guest_session_id` is accepted only in QR context.
 - QR order spam is rate-limited per IP/table token.
 - Menu items must belong to the order cafe and be available.
+- `/orders/me` only returns orders where `customer_user_id` matches the signed-in customer.
+- `/orders/me/{order_id}` uses the same ownership check and returns 403 for another customer's order.
 
 Money:
 
@@ -171,6 +198,13 @@ Cancelled orders:
 
 - Do not earn points.
 - Reverse applied redemption points where needed.
+
+Customer frontend order flow:
+
+- `frontend/app/customer/orders/page.tsx` lists the signed-in customer's order history.
+- `frontend/app/menu/track/[id]/page.tsx` loads `GET /orders/me/{id}` for live customer tracking when possible.
+- `frontend/store/cartStore.ts` stores `lastOrderId` for latest-order shortcuts.
+- `frontend/components/customer/CustomerAccountNav.tsx` exposes dashboard, cafe selection, order history, latest tracking, and logout links.
 
 ## Loyalty
 
