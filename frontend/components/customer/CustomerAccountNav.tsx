@@ -58,9 +58,12 @@ export default function CustomerAccountNav({ customerName, cafeId, lastOrderId, 
           Menu
         </Link>
       )}
+      <Link href="/customer/orders" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Order history">
+        <ReceiptText size={17} />
+      </Link>
       {lastOrderId && (
-        <Link href={`/menu/track/${lastOrderId}`} className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Track order">
-          <ReceiptText size={17} />
+        <Link href={`/menu/track/${lastOrderId}`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
+          Track
         </Link>
       )}
       <button onClick={handleLogout} className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Logout">

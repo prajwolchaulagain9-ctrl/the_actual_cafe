@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, CheckCircle2, Clock, Loader2, Bell } from 'lucide-react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { StatusBadge, Toast, type ToastType } from '@/components/shared';
+import { PriceTag, StatusBadge, Toast, type ToastType } from '@/components/shared';
+import { getMyOrder, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 
 const stages = [
   { id: 'placed', label: 'Order Placed', icon: CheckCircle2 },
@@ -14,14 +15,25 @@ const stages = [
   { id: 'served', label: 'Served', icon: CheckCircle2 }
 ];
 
+const stageByStatus: Record<OrderStatus, number> = {
+  pending: 0,
+  confirmed: 1,
+  preparing: 2,
+  ready: 3,
+  served: 4,
+  billed: 4,
+  cancelled: 0,
+};
+
 export default function TrackPage({ params }: { params: { id: string } }) {
   const router = useRouter();
-  const [activeStage] = useState(2);
+  const [order, setOrder] = useState<OrderResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeStage, setActiveStage] = useState(2);
   const [callCooldown, setCallCooldown] = useState(0);
   const [toast, setToast] = useState<{msg: string, type: ToastType} | null>(null);
 
   useEffect(() => {
-    // Fire confetti on load
     confetti({
       particleCount: 100,
       spread: 70,
@@ -30,6 +42,16 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     });
     setToast({ msg: 'Order is in progress.', type: 'success' });
   }, []);
+
+  useEffect(() => {
+    getMyOrder(params.id)
+      .then((row) => {
+        setOrder(row);
+        setActiveStage(stageByStatus[row.status] ?? 0);
+      })
+      .catch(() => setToast({ msg: 'Could not load live order details.', type: 'error' }))
+      .finally(() => setLoading(false));
+  }, [params.id]);
 
   useEffect(() => {
     if (callCooldown > 0) {
@@ -56,7 +78,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
           <ChevronLeft size={24} />
         </button>
-        <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">Order #{params.id}</h1>
+        <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">Order #{params.id.slice(0, 8)}</h1>
       </div>
 
       <div className="p-6">
@@ -64,11 +86,13 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-ink-soft">Tracking</p>
-              <h2 className="text-lg font-semibold text-ink">Order #{params.id}</h2>
+              <h2 className="text-lg font-semibold text-ink">Order #{params.id.slice(0, 8)}</h2>
             </div>
-            <StatusBadge status={activeStage >= 3 ? 'ready' : 'preparing'} />
+            <StatusBadge status={order?.status || (activeStage >= 3 ? 'ready' : 'preparing')} />
           </div>
-          <p className="mt-2 text-sm text-ink-soft">Table service, kitchen progress, and waiter help stay visible from one screen.</p>
+          <p className="mt-2 text-sm text-ink-soft">
+            {loading ? 'Loading live order details...' : 'Table service, kitchen progress, and waiter help stay visible from one screen.'}
+          </p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-border p-6 mb-6">
@@ -117,16 +141,49 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
         <h2 className="font-fraunces text-lg font-semibold text-ink mb-3">Your Items</h2>
         <div className="flex flex-col gap-3 mb-8">
-          {[1, 2].map((i) => (
-            <div key={i} className="bg-white rounded-xl shadow-sm border border-border p-3 flex justify-between items-center">
-              <div className="flex gap-3 items-center">
-                <span className="font-bold text-ink">1x</span>
-                <span className="font-medium text-ink">Everest Cappuccino</span>
+          {(order?.items.length ? order.items : null)?.map((item) => (
+            <div key={item.id} className="bg-white rounded-xl shadow-sm border border-border p-3 flex justify-between items-center gap-3">
+              <div className="flex gap-3 items-center min-w-0">
+                <span className="font-bold text-ink">{item.quantity}x</span>
+                <span className="font-medium text-ink truncate">Menu item #{item.menu_item_id.slice(0, 8)}</span>
               </div>
-              <StatusBadge status={activeStage >= 3 ? 'ready' : 'preparing'} />
+              <StatusBadge status={item.status === 'served' ? 'served' : activeStage >= 3 ? 'ready' : 'preparing'} />
             </div>
-          ))}
+          )) || (
+            [1, 2].map((i) => (
+              <div key={i} className="bg-white rounded-xl shadow-sm border border-border p-3 flex justify-between items-center">
+                <div className="flex gap-3 items-center">
+                  <span className="font-bold text-ink">1x</span>
+                  <span className="font-medium text-ink">Order item</span>
+                </div>
+                <StatusBadge status={activeStage >= 3 ? 'ready' : 'preparing'} />
+              </div>
+            ))
+          )}
         </div>
+
+        {order && (
+          <div className="bg-white rounded-2xl shadow-sm border border-border p-4 mb-8">
+            <div className="flex justify-between text-sm text-ink-soft">
+              <span>Subtotal</span>
+              <PriceTag amount={Number(order.subtotal)} />
+            </div>
+            <div className="flex justify-between text-sm text-ink-soft mt-2">
+              <span>VAT</span>
+              <PriceTag amount={Number(order.vat_amount)} />
+            </div>
+            {Number(order.loyalty_discount_amount) > 0 && (
+              <div className="flex justify-between text-sm text-forest mt-2">
+                <span>Loyalty discount</span>
+                <PriceTag amount={Number(order.loyalty_discount_amount)} />
+              </div>
+            )}
+            <div className="border-t border-border mt-3 pt-3 flex justify-between items-end">
+              <span className="font-semibold text-ink">Total</span>
+              <PriceTag amount={Number(order.grand_total)} size="lg" />
+            </div>
+          </div>
+        )}
 
         <div className="bg-turmeric-light rounded-2xl p-5 border border-turmeric/30 flex flex-col items-center text-center">
           <Bell size={28} className="text-turmeric mb-2" />

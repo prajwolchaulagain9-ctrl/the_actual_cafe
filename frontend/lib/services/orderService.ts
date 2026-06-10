@@ -2,6 +2,7 @@ import api from '@/lib/api';
 
 export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'cancelled';
+export type OrderItemStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled';
 export type PaymentMethod = 'cash' | 'card' | 'qr';
 export type PaymentStatus = 'paid' | 'unpaid';
 
@@ -31,6 +32,7 @@ export interface OrderItemResponse {
   unit_price: string;
   subtotal: string;
   special_instructions: string | null;
+  status: OrderItemStatus;
 }
 
 export interface OrderResponse {
@@ -63,6 +65,18 @@ export interface OrderResponse {
 // POST /api/v1/orders  — public endpoint, works with qr_token cookie auth
 export async function createOrder(payload: OrderCreate): Promise<OrderResponse> {
   const res = await api.post('/orders', payload);
+  return res.data;
+}
+
+// GET /api/v1/orders/me/:id  — current customer's own order
+export async function getMyOrder(orderId: string): Promise<OrderResponse> {
+  const res = await api.get(`/orders/me/${orderId}`);
+  return res.data;
+}
+
+// GET /api/v1/orders/me  — current customer's order history
+export async function listMyOrders(status?: string): Promise<OrderResponse[]> {
+  const res = await api.get('/orders/me', { params: status ? { status } : {} });
   return res.data;
 }
 

@@ -63,9 +63,9 @@ export default function CustomerDashboardPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
           {customerName && (
             <>
-              <Link href={lastOrderId ? `/menu/track/${lastOrderId}` : '#cafes'} className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
+              <Link href="/customer/orders" className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
                 <ReceiptText size={20} className="text-saffron" />
-                <span className="text-sm font-semibold text-ink">{lastOrderId ? 'Track latest order' : 'Start an order'}</span>
+                <span className="text-sm font-semibold text-ink">Order history</span>
               </Link>
               <a href="#cafes" className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
                 <MessageSquare size={20} className="text-forest" />

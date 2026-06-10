@@ -13,7 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_staff, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_customer, require_staff, user_is_platform_admin
 from app.models.domain import (
     AuditStatus,
     Kot,
@@ -202,6 +202,38 @@ async def create_order(
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     await db.commit()
     return await load_order_or_404(db, order.id)
+
+
+@router.get("/me", response_model=list[OrderResponse])
+async def list_my_orders(
+    status: OrderStatus | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_customer),
+) -> list[Order]:
+    query = (
+        select(Order)
+        .where(Order.customer_user_id == user.id)
+        .options(selectinload(Order.items))
+        .order_by(Order.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if status:
+        query = query.where(Order.status == status)
+    return (await db.execute(query)).scalars().all()
+
+
+@router.get("/me/{order_id}", response_model=OrderResponse)
+async def get_my_order(
+    order_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_customer),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    return order
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
