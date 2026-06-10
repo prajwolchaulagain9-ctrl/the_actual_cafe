@@ -8,6 +8,21 @@ import { getMe } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { useAuthStore } from '@/store/authStore';
 
+type AuthCheckError = {
+  response?: {
+    status?: number;
+  };
+  message?: string;
+};
+
+function apiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export default function OAuthCallbackPage() {
   const router = useRouter();
   const { setUser } = useAuthStore();
@@ -16,17 +31,29 @@ export default function OAuthCallbackPage() {
   useEffect(() => {
     let active = true;
 
-    getMe()
-      .then((user) => {
-        if (!active) return;
-        const role = user.role.toUpperCase() as AppRole;
-        setUser({ id: user.id, cafe_id: user.cafe_id, name: user.name, email: user.email, role });
-        router.replace(dashboardRouteForRole(role));
-      })
-      .catch(() => {
-        if (!active) return;
-        setError('Google sign-in completed, but the session cookie was not available to the app. Please try again.');
-      });
+    async function finishSignIn() {
+      let lastError: AuthCheckError | null = null;
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const user = await getMe();
+          if (!active) return;
+          const role = user.role.toUpperCase() as AppRole;
+          setUser({ id: user.id, cafe_id: user.cafe_id, name: user.name, email: user.email, role });
+          router.replace(dashboardRouteForRole(role));
+          return;
+        } catch (err) {
+          lastError = err as AuthCheckError;
+          await wait(500);
+        }
+      }
+
+      if (!active) return;
+      const status = lastError?.response?.status ? ` Status: ${lastError.response.status}.` : '';
+      setError(`Google sign-in completed, but the app could not read your backend session.${status} API: ${apiBaseUrl()}`);
+    }
+
+    finishSignIn();
 
     return () => {
       active = false;
