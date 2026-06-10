@@ -7,6 +7,7 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getMe, registerCustomer, type UserResponse } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
+import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 
 type AuthError = {
   response?: {
@@ -17,8 +18,6 @@ type AuthError = {
     };
   };
 };
-
-type AppRole = 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'CUSTOMER';
 
 function normalizeRole(role: UserResponse['role']): AppRole {
   return role.toUpperCase() as AppRole;
@@ -54,7 +53,7 @@ export default function RegisterForm() {
         email: user.email,
         role: normalizeRole(user.role),
       });
-      router.push('/customer');
+      router.push(dashboardRouteForRole(user.role));
     } catch (err) {
       const message = (err as AuthError).response?.data?.detail?.message;
       setError(message || 'Registration failed. Please check your details and try again.');

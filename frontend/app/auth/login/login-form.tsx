@@ -7,6 +7,7 @@ import { Eye, EyeOff, Lock, Loader2, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { RoleChip } from '@/components/shared';
 import { login, getMe, type UserResponse } from '@/lib/services/authService';
+import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 
 type AuthError = {
   response?: {
@@ -18,8 +19,6 @@ type AuthError = {
     };
   };
 };
-
-type AppRole = 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'CUSTOMER';
 
 function normalizeRole(role: UserResponse['role']): AppRole {
   return role.toUpperCase() as AppRole;
@@ -40,7 +39,7 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<{ type: 'invalid' | 'locked' | 'generic'; message: string } | null>(null);
-  const [showRole, setShowRole] = useState<'ADMIN' | 'STAFF' | null>(null);
+  const [showRole, setShowRole] = useState<AppRole | null>(null);
 
   const reason = searchParams?.get('reason');
 
@@ -54,13 +53,10 @@ export default function LoginForm() {
       const user = await getMe();
       const uppercaseRole = normalizeRole(user.role);
       setUser({ id: user.id, cafe_id: user.cafe_id, name: user.name, email: user.email, role: uppercaseRole });
-      setShowRole(uppercaseRole === 'STAFF' ? 'STAFF' : 'ADMIN');
+      setShowRole(uppercaseRole);
 
       setTimeout(() => {
-        if (uppercaseRole === 'CUSTOMER') router.push('/customer');
-        else if (uppercaseRole === 'STAFF') router.push('/staff');
-        else if (uppercaseRole === 'CAFE_OWNER') router.push('/owner/dashboard');
-        else router.push('/admin/dashboard');
+        router.push(dashboardRouteForRole(uppercaseRole));
       }, 800);
     } catch (err) {
       const detail = (err as AuthError).response?.data?.detail;

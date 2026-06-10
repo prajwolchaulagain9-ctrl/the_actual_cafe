@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutGrid, ChefHat, LogOut } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LayoutGrid, ChefHat, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function StaffLayout({ children }: { children: ReactNode }) {
@@ -10,8 +10,10 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   const { logout } = useAuthStore();
 
   const navItems = [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' },
     { label: 'POS', icon: LayoutGrid, path: '/staff/pos' },
-    { label: 'Kitchen', icon: ChefHat, path: '/staff/kitchen' }
+    { label: 'Kitchen', icon: ChefHat, path: '/staff/kitchen' },
+    { label: 'Orders', icon: ClipboardList, path: '/staff/orders' },
   ];
 
   const handleLogout = () => {

@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Coffee, LogIn, QrCode, ShieldCheck, Store } from 'lucide-react';
+import { DASHBOARD_ROUTES } from '@/lib/routes';
 
 export default function Home() {
   return (
@@ -27,7 +28,7 @@ export default function Home() {
             <h1 className="font-fraunces text-4xl md:text-6xl font-semibold leading-tight">Order, earn rewards, and manage every cafe from one place.</h1>
             <p className="mt-4 text-white/85 text-base md:text-lg max-w-xl">Customers can choose a cafe or continue from a table QR. Owners and staff can run menus, tables, QR links, loyalty, and reviews.</p>
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
-              <Link href="/customer" className="min-h-14 rounded-lg bg-saffron text-white px-5 flex items-center justify-center gap-2 font-semibold shadow-elevated">
+              <Link href={DASHBOARD_ROUTES.customer} className="min-h-14 rounded-lg bg-saffron text-white px-5 flex items-center justify-center gap-2 font-semibold shadow-elevated">
                 <Coffee size={19} /> Customer ordering
               </Link>
               <Link href="/auth/login" className="min-h-14 rounded-lg bg-white/15 border border-white/25 backdrop-blur-md px-5 flex items-center justify-center gap-2 font-semibold">

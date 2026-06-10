@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { dashboardRouteForRole } from './lib/routes';
 
 type MiddlewareTokenPayload = {
   exp?: number;
@@ -42,15 +43,13 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/staff')) {
-    if (role !== 'STAFF' && role !== 'ADMIN' && role !== 'PLATFORM_ADMIN' && role !== 'CAFE_OWNER') {
+    if (role !== 'STAFF') {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
 
   if (pathname === '/') {
-    if (role === 'ADMIN' || role === 'PLATFORM_ADMIN') return NextResponse.redirect(new URL('/admin/dashboard', request.url));
-    if (role === 'CAFE_OWNER') return NextResponse.redirect(new URL('/owner/dashboard', request.url));
-    if (role === 'STAFF') return NextResponse.redirect(new URL('/staff', request.url));
+    if (role) return NextResponse.redirect(new URL(dashboardRouteForRole(role), request.url));
     return NextResponse.next();
   }
 
