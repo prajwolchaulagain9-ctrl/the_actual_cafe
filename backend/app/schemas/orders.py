@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.domain import OrderItemStatus, OrderStatus, OrderType, PaymentMethod, PaymentStatus
 from app.utils.validation import NEPAL_PHONE_RE, sanitize_plain_text
@@ -71,6 +73,28 @@ class OrderResponseItem(BaseModel):
     subtotal: Decimal
     special_instructions: str | None
     status: OrderItemStatus
+    name_en: str | None = None
+    name_ne: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def include_menu_item_names(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return value
+        menu_item = getattr(value, "menu_item", None)
+        if menu_item is None:
+            return value
+        return {
+            "id": value.id,
+            "menu_item_id": value.menu_item_id,
+            "quantity": value.quantity,
+            "unit_price": value.unit_price,
+            "subtotal": value.subtotal,
+            "special_instructions": value.special_instructions,
+            "status": value.status,
+            "name_en": menu_item.name_en,
+            "name_ne": menu_item.name_ne,
+        }
 
     model_config = {"from_attributes": True}
 
@@ -79,6 +103,7 @@ class OrderResponse(BaseModel):
     id: uuid.UUID
     cafe_id: uuid.UUID
     table_id: uuid.UUID | None
+    table_name: str | None = None
     waiter_id: uuid.UUID | None
     customer_user_id: uuid.UUID | None = None
     customer_session_id: str | None = None

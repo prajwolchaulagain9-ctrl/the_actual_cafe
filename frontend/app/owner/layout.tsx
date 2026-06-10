@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Gift, LayoutDashboard, MessageSquare, Package, QrCode, FileText, LogOut } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Package, QrCode, FileText, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
@@ -15,7 +15,6 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     { label: 'Menu', icon: FileText, path: '/owner/menu' },
     { label: 'Tables', icon: QrCode, path: '/owner/tables' },
     { label: 'Reviews', icon: MessageSquare, path: '/owner/reviews' },
-    { label: 'Loyalty', icon: Gift, path: '/owner/loyalty' },
     { label: 'Inventory', icon: Package, path: '/owner/inventory' },
   ];
 

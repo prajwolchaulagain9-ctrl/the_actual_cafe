@@ -9,7 +9,7 @@ from app.core.cafe_scope import resolve_cafe_for_user
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import require_platform_admin, require_staff
-from app.models.domain import Cafe, Customer, Order, OrderItem, PaymentStatus, Review, User
+from app.models.domain import Cafe, Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -113,8 +113,23 @@ async def payments(request: Request, cafe_id: uuid.UUID | None = None, db: Async
 @limiter.limit("30/minute")
 async def items(request: Request, cafe_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
     resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
-    rows = (await db.execute(select(OrderItem.menu_item_id, func.sum(OrderItem.quantity), func.sum(OrderItem.subtotal)).join(Order, OrderItem.order_id == Order.id).where(Order.cafe_id == resolved_cafe_id).group_by(OrderItem.menu_item_id))).all()
-    return [{"menu_item_id": item_id, "quantity": qty, "total": total} for item_id, qty, total in rows]
+    rows = (
+        await db.execute(
+            select(
+                OrderItem.menu_item_id,
+                MenuItem.name_en,
+                MenuItem.name_ne,
+                func.sum(OrderItem.quantity),
+                func.sum(OrderItem.subtotal),
+            )
+            .join(Order, OrderItem.order_id == Order.id)
+            .join(MenuItem, OrderItem.menu_item_id == MenuItem.id)
+            .where(Order.cafe_id == resolved_cafe_id)
+            .group_by(OrderItem.menu_item_id, MenuItem.name_en, MenuItem.name_ne)
+            .order_by(func.sum(OrderItem.subtotal).desc())
+        )
+    ).all()
+    return [{"menu_item_id": item_id, "name_en": name_en, "name_ne": name_ne, "quantity": qty, "total": total} for item_id, name_en, name_ne, qty, total in rows]
 
 
 @router.get("/staff")

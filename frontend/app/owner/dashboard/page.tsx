@@ -111,13 +111,14 @@ export default function OwnerDashboardPage() {
       <section className="bg-white border border-border rounded-lg shadow-card overflow-hidden">
         <div className="p-5 border-b border-border">
           <h2 className="text-lg font-bold text-ink">Top Menu Revenue</h2>
-          <p className="text-sm text-ink-soft mt-1">Menu item IDs are shown until item-name joins are added to the report API.</p>
+          <p className="text-sm text-ink-soft mt-1">Best-selling items for your cafe.</p>
         </div>
         <div className="divide-y divide-border">
           {topItems.length ? topItems.map((item, index) => (
             <div key={item.menu_item_id} className="p-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="font-semibold text-ink truncate">#{index + 1} {item.menu_item_id}</p>
+                <p className="font-semibold text-ink truncate">#{index + 1} {item.name_en}</p>
+                {item.name_ne && <p className="text-xs text-ink-soft truncate">{item.name_ne}</p>}
                 <p className="text-xs text-ink-soft">{item.quantity} items sold</p>
               </div>
               <PriceTag amount={money(item.total)} size="sm" />

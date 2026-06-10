@@ -28,6 +28,8 @@ export interface OrderCreate {
 export interface OrderItemResponse {
   id: string;
   menu_item_id: string;
+  name_en: string | null;
+  name_ne: string | null;
   quantity: number;
   unit_price: string;
   subtotal: string;
@@ -39,6 +41,7 @@ export interface OrderResponse {
   id: string;
   cafe_id: string;
   table_id: string | null;
+  table_name: string | null;
   waiter_id: string | null;
   customer_user_id: string | null;
   customer_session_id: string | null;
@@ -89,6 +92,11 @@ export async function getOrder(orderId: string): Promise<OrderResponse> {
 // GET /api/v1/orders  — staff/admin only
 export async function listOrders(status?: string): Promise<OrderResponse[]> {
   const res = await api.get('/orders', { params: status ? { status } : {} });
+  return res.data;
+}
+
+export async function listRecentOrders(params?: { status?: string; limit?: number }): Promise<OrderResponse[]> {
+  const res = await api.get('/orders', { params });
   return res.data;
 }
 

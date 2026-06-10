@@ -1,32 +1,55 @@
 'use client';
-import { useState } from 'react';
-import { CheckCircle2, Clock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const mockOrders = [
-  { id: 'ORD-147', status: 'pending', items: [{ name: 'Everest Cappuccino', qty: 2 }], time: '2m ago', table: 'T-04' },
-  { id: 'ORD-148', status: 'preparing', items: [{ name: 'Momo Set', qty: 1 }], time: '5m ago', table: 'T-09' },
-];
+import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 
 export default function KitchenPage() {
-  const [orders, setOrders] = useState(mockOrders);
+  const [orders, setOrders] = useState<OrderResponse[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const moveOrder = (id: string, newStatus: string) => {
-    if (newStatus === 'done') {
-      setOrders(orders.filter(o => o.id !== id));
-      return;
-    }
-    setOrders(orders.map(o => o.id === id ? { ...o, status: newStatus } : o));
+  const loadOrders = () => {
+    setLoading(true);
+    Promise.all([
+      listRecentOrders({ status: 'pending', limit: 100 }),
+      listRecentOrders({ status: 'confirmed', limit: 100 }),
+      listRecentOrders({ status: 'preparing', limit: 100 }),
+    ])
+      .then((rows) => setOrders(rows.flat().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))))
+      .finally(() => setLoading(false));
   };
 
-  const queue = [
-    { key: 'pending', title: 'Pending', accent: 'crimson', orders: orders.filter((o) => o.status === 'pending') },
-    { key: 'preparing', title: 'Preparing', accent: 'saffron', orders: orders.filter((o) => o.status === 'preparing') },
-  ] as const;
+  useEffect(() => {
+    loadOrders();
+  }, []);
+
+  const moveOrder = async (id: string, newStatus: OrderStatus) => {
+    const updated = await updateOrderStatus(id, newStatus);
+    if (newStatus === 'ready') {
+      setOrders((current) => current.filter((order) => order.id !== id));
+      return;
+    }
+    setOrders((current) => current.map((order) => order.id === id ? updated : order));
+  };
+
+  const queue = useMemo(() => [
+    { key: 'pending', title: 'Pending', orders: orders.filter((o) => o.status === 'pending' || o.status === 'confirmed') },
+    { key: 'preparing', title: 'Preparing', orders: orders.filter((o) => o.status === 'preparing') },
+  ] as const, [orders]);
+
+  const timeAgo = (createdAt: string) => {
+    const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(createdAt)) / 60000));
+    if (minutes < 1) return 'now';
+    if (minutes < 60) return `${minutes}m ago`;
+    return `${Math.floor(minutes / 60)}h ago`;
+  };
 
   return (
     <div className="p-4 h-full flex flex-col absolute inset-0 md:static pb-20 md:pb-4">
-      <h1 className="text-2xl font-bold text-ink mb-6">Kitchen Display</h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-ink">Kitchen Display</h1>
+        {loading && <Loader2 size={20} className="animate-spin text-ink-soft" />}
+      </div>
       <div className="flex-1 flex gap-4 overflow-x-auto snap-x hide-scrollbar pb-4">
         {queue.map((column) => (
           <div key={column.key} className="snap-start min-w-[300px] flex-1 bg-paper-dark rounded-2xl p-4 flex flex-col">
@@ -45,25 +68,29 @@ export default function KitchenPage() {
                     <div className="flex justify-between items-start mb-3">
                       <div>
                         <span className="font-bold text-lg block">{order.id}</span>
-                        <span className="text-xs text-ink-soft">{order.table}</span>
+                        <span className="text-xs text-ink-soft">{order.table_name || (order.table_id ? `Table ${order.table_id.slice(0, 8)}` : 'Takeaway')}</span>
                       </div>
-                      <span className={`text-xs font-medium px-2 py-1 rounded ${column.key === 'pending' ? 'text-crimson bg-crimson-light' : 'text-saffron bg-saffron-light'}`}>{order.time}</span>
+                      <span className={`text-xs font-medium px-2 py-1 rounded ${column.key === 'pending' ? 'text-crimson bg-crimson-light' : 'text-saffron bg-saffron-light'}`}>{timeAgo(order.created_at)}</span>
                     </div>
-                    {order.items.map((i, idx) => (
-                      <div key={idx} className="text-[15px] font-semibold mb-1 text-ink">{i.qty}x {i.name}</div>
+                    {order.items.map((i) => (
+                      <div key={i.id} className="text-[15px] font-semibold mb-1 text-ink">{i.quantity}x {i.name_en || `Item ${i.menu_item_id.slice(0, 8)}`}</div>
                     ))}
+                    {order.kitchen_notes && <p className="mt-2 text-xs text-ink-soft">{order.kitchen_notes}</p>}
                     {column.key === 'pending' ? (
                       <button onClick={() => moveOrder(order.id, 'preparing')} className="mt-4 w-full py-3 bg-saffron-light text-saffron-dark font-bold rounded-xl active:bg-saffron active:text-white transition-colors">
                         Start Preparing
                       </button>
                     ) : (
-                      <button onClick={() => moveOrder(order.id, 'done')} className="mt-4 w-full py-3 bg-forest text-white font-bold rounded-xl flex items-center justify-center gap-2 active:bg-forest-dark transition-colors">
+                      <button onClick={() => moveOrder(order.id, 'ready')} className="mt-4 w-full py-3 bg-forest text-white font-bold rounded-xl flex items-center justify-center gap-2 active:bg-forest-dark transition-colors">
                         <CheckCircle2 size={18} /> Mark Ready
                       </button>
                     )}
                   </motion.div>
                 ))}
               </AnimatePresence>
+              {!loading && column.orders.length === 0 && (
+                <div className="rounded-xl border border-border bg-white p-4 text-sm text-ink-soft">No orders in this lane.</div>
+              )}
             </div>
           </div>
         ))}

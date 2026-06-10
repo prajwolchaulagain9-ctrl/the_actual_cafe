@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cafe_scope import resolve_cafe_for_user
 from app.core.database import get_db
-from app.core.security import ensure_user_can_access_cafe, require_cafe_manager, require_staff
+from app.core.security import ensure_user_can_access_cafe, require_cafe_owner, require_staff
 from app.models.domain import AuditStatus, Table, User
 from app.schemas.qr import QrRegenerateResponse
 from app.schemas.tables import PublicTableResponse, TableCreate, TableResponse, TableStatusUpdate, TableUpdate
@@ -33,7 +33,7 @@ async def create_table(
     request: Request,
     payload: TableCreate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> Table:
     cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
     table = Table(**payload.model_dump(exclude={"cafe_id"}), cafe_id=cafe_id, qr_token=secrets.token_hex(16))
@@ -50,7 +50,7 @@ async def update_table(
     request: Request,
     payload: TableUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> Table:
     table = await db.get(Table, table_id)
     if not table:
@@ -98,7 +98,7 @@ async def regenerate_table_qr(
     table_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> QrRegenerateResponse:
     table = await db.get(Table, table_id)
     if not table:

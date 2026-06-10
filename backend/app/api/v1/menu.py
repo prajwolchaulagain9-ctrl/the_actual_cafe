@@ -13,7 +13,7 @@ from app.core.cafe_scope import get_default_cafe_id, resolve_cafe_for_user
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import ensure_user_can_access_cafe, require_cafe_manager
+from app.core.security import ensure_user_can_access_cafe, require_cafe_owner
 from app.models.domain import AuditStatus, Category, MenuItem, User
 from app.schemas.menu import (
     CategoryCreate,
@@ -55,7 +55,7 @@ async def create_category(
     request: Request,
     payload: CategoryCreate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> Category:
     cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
     category = Category(**payload.model_dump(exclude={"cafe_id"}), cafe_id=cafe_id)
@@ -72,7 +72,7 @@ async def update_category(
     request: Request,
     payload: CategoryUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> Category:
     category = await db.get(Category, category_id)
     if not category:
@@ -92,7 +92,7 @@ async def delete_category(
     category_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> dict[str, str]:
     category = await db.get(Category, category_id)
     if not category:
@@ -125,7 +125,7 @@ async def create_menu_item(
     request: Request,
     payload: MenuItemCreate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
     category = await db.get(Category, payload.category_id)
@@ -145,7 +145,7 @@ async def update_menu_item(
     request: Request,
     payload: MenuItemUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     item = await db.get(MenuItem, item_id)
     if not item:
@@ -169,7 +169,7 @@ async def delete_menu_item(
     item_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
     item = await db.get(MenuItem, item_id)
@@ -192,7 +192,7 @@ async def toggle_menu_item(
     request: Request,
     payload: MenuItemToggle,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     item = await db.get(MenuItem, item_id)
     if not item:
@@ -209,7 +209,7 @@ async def toggle_menu_item(
 @router.get("/upload-signature")
 async def upload_signature(
     _: Request,
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_cafe_owner),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str | int]:
     configure_cloudinary(settings)

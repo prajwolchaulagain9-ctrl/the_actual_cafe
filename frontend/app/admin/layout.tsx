@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building2, Gift, LayoutDashboard, MessageSquare, Package, QrCode, FileText, LogOut } from 'lucide-react';
+import { Building2, Gift, LayoutDashboard, MessageSquare, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -12,11 +12,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
     { label: 'Cafes', icon: Building2, path: '/admin/cafes' },
-    { label: 'Menu', icon: FileText, path: '/admin/menu' },
-    { label: 'Tables', icon: QrCode, path: '/admin/tables' },
     { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews' },
     { label: 'Loyalty', icon: Gift, path: '/admin/loyalty' },
-    { label: 'Inventory', icon: Package, path: '/admin/inventory' }
   ];
 
   return (

@@ -63,10 +63,20 @@ def ensure_order_access(order: Order, user: User) -> None:
 
 async def load_order_or_404(db: AsyncSession, order_id: uuid.UUID) -> Order:
     order = (
-        await db.execute(select(Order).where(Order.id == order_id).options(selectinload(Order.items)))
+        await db.execute(
+            select(Order)
+            .where(Order.id == order_id)
+            .options(selectinload(Order.items).selectinload(OrderItem.menu_item), selectinload(Order.table))
+        )
     ).scalar_one_or_none()
     if not order:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    attach_order_display_fields(order)
+    return order
+
+
+def attach_order_display_fields(order: Order) -> Order:
+    order.table_name = order.table.name if order.table else None
     return order
 
 
@@ -96,7 +106,13 @@ async def list_orders(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_staff),
 ) -> list[Order]:
-    query = select(Order).options(selectinload(Order.items)).order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    query = (
+        select(Order)
+        .options(selectinload(Order.items).selectinload(OrderItem.menu_item), selectinload(Order.table))
+        .order_by(Order.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     resolved_cafe_id = cafe_id
     if user.role in {UserRole.cafe_owner, UserRole.staff}:
         resolved_cafe_id = user.cafe_id
@@ -105,7 +121,7 @@ async def list_orders(
         query = query.where(Order.cafe_id == resolved_cafe_id)
     if status:
         query = query.where(Order.status == status)
-    return (await db.execute(query)).scalars().all()
+    return [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
 
 
 @router.post("", response_model=OrderResponse)
@@ -215,14 +231,14 @@ async def list_my_orders(
     query = (
         select(Order)
         .where(Order.customer_user_id == user.id)
-        .options(selectinload(Order.items))
+        .options(selectinload(Order.items).selectinload(OrderItem.menu_item), selectinload(Order.table))
         .order_by(Order.created_at.desc())
         .limit(limit)
         .offset(offset)
     )
     if status:
         query = query.where(Order.status == status)
-    return (await db.execute(query)).scalars().all()
+    return [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
 
 
 @router.get("/me/{order_id}", response_model=OrderResponse)

@@ -274,6 +274,12 @@ async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
+    if user.role != UserRole.cafe_owner:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
 async def require_platform_admin(user: User = Depends(get_current_user)) -> User:
     if user.role not in {UserRole.admin, UserRole.platform_admin}:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})

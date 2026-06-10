@@ -39,7 +39,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
               key={item.label}
               onClick={() => router.push(item.path)}
               className={`flex items-center justify-center lg:justify-start gap-3 p-3 lg:px-4 rounded-xl transition-colors ${
-                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'
+                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-white/90 hover:bg-white/10 hover:text-white'
               }`}
             >
               <item.icon size={24} />
