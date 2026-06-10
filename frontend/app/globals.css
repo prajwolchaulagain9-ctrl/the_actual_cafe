@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --saffron: #C45C1A;
+  --saffron-light: #F4E4D4;
+  --saffron-dark: #8B3E0F;
+  --forest: #1A6B4A;
+  --forest-light: #D4EDE3;
+  --forest-dark: #0F4A32;
+  --turmeric: #E8A020;
+  --turmeric-light: #FEF3DC;
+  --crimson: #C0392B;
+  --crimson-light: #FDECEA;
+  --ink: #1C1208;
+  --ink-soft: #5C4A35;
+  --paper: #FDFAF6;
+  --paper-dark: #F2EDE5;
+  --border: #E8DDD0;
+  --border-strong: #C8B89E;
+  --white: #FFFFFF;
+  --overlay: rgba(28,18,8,0.5);
+}
+
+.dark {
+  --saffron: #D96924;
+  --saffron-light: #4A2511;
+  --saffron-dark: #FF9B61;
+  --forest: #228B5E;
+  --forest-light: #0F3A29;
+  --forest-dark: #4ED199;
+  --turmeric: #F3B33D;
+  --turmeric-light: #52380E;
+  --crimson: #D44738;
+  --crimson-light: #4A1A15;
+  --ink: #F2EDE5;
+  --ink-soft: #C8B89E;
+  --paper: #16120D;
+  --paper-dark: #221D16;
+  --border: #3D3326;
+  --border-strong: #5C4A35;
+  --white: #1C1711;
+  --overlay: rgba(0,0,0,0.7);
+}
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pl-safe {
+    padding-left: env(safe-area-inset-left);
+  }
+  .pr-safe {
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print, .receipt-print * {
+    visibility: visible;
+  }
+  .receipt-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    font-family: monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #000;
+    background: #fff;
+  }
+}

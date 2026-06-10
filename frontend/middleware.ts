@@ -1,0 +1,133 @@
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+type MiddlewareTokenPayload = {
+  exp?: number;
+  role?: string;
+  typ?: string;
+};
+
+type JwtHeader = {
+  alg?: string;
+  typ?: string;
+};
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  
+  if (pathname.startsWith('/auth') || pathname.startsWith('/_next') || pathname === '/favicon.ico') {
+    return NextResponse.next();
+  }
+
+  const token = request.cookies.get('access_token')?.value;
+  let role: string | null = null;
+  
+  if (token) {
+    const decoded = await getVerifiedPayload(token);
+    if (decoded?.exp && decoded.exp * 1000 > Date.now()) {
+      role = decoded.role ? decoded.role.toUpperCase() : null;
+    }
+  }
+
+  if (pathname.startsWith('/admin')) {
+    if (role !== 'ADMIN' && role !== 'PLATFORM_ADMIN') {
+      return NextResponse.redirect(new URL('/auth/login', request.url));
+    }
+  }
+
+  if (pathname.startsWith('/owner')) {
+    if (role !== 'CAFE_OWNER') {
+      return NextResponse.redirect(new URL('/auth/login', request.url));
+    }
+  }
+
+  if (pathname.startsWith('/staff')) {
+    if (role !== 'STAFF' && role !== 'ADMIN' && role !== 'PLATFORM_ADMIN' && role !== 'CAFE_OWNER') {
+      return NextResponse.redirect(new URL('/auth/login', request.url));
+    }
+  }
+
+  if (pathname === '/') {
+    if (role === 'ADMIN' || role === 'PLATFORM_ADMIN') return NextResponse.redirect(new URL('/admin/dashboard', request.url));
+    if (role === 'CAFE_OWNER') return NextResponse.redirect(new URL('/owner/dashboard', request.url));
+    if (role === 'STAFF') return NextResponse.redirect(new URL('/staff', request.url));
+    return NextResponse.next();
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+};
+
+async function getVerifiedPayload(token: string): Promise<MiddlewareTokenPayload | null> {
+  const secret = process.env.JWT_SECRET_KEY;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') return null;
+    return decodeJwt(token);
+  }
+
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [header, payload, signature] = parts;
+  const decodedHeader = decodeJwtPart<JwtHeader>(header);
+  if (!decodedHeader || decodedHeader.alg !== 'HS256') return null;
+
+  const expectedSignature = await signHs256(`${header}.${payload}`, secret);
+  if (!timingSafeEqual(signature, expectedSignature)) return null;
+  return decodeJwtPart(payload);
+}
+
+function decodeJwt(token: string): MiddlewareTokenPayload | null {
+  try {
+    const base64Url = token.split('.')[1];
+    return decodeJwtPart(base64Url);
+  } catch {
+    return null;
+  }
+}
+
+function decodeJwtPart<T = MiddlewareTokenPayload>(base64Url: string): T | null {
+  try {
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(base64Url.length / 4) * 4, '=');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`)
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
+
+async function signHs256(value: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value));
+  return base64UrlEncode(new Uint8Array(signature));
+}
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}

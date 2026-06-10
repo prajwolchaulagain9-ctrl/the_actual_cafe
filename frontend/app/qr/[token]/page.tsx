@@ -1,0 +1,35 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Loader2, QrCode } from 'lucide-react';
+import { resolveQr } from '@/lib/services/qrService';
+import { setQrContext } from '@/lib/customerSession';
+
+export default function QrPage() {
+  const params = useParams<{ token: string }>();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!params?.token) return;
+    resolveQr(params.token)
+      .then((result) => {
+        setQrContext(result.cafe.id, result.table.id, result.qr_token);
+        router.replace(result.customer_url);
+      })
+      .catch(() => setError('This QR link is invalid or no longer active.'));
+  }, [params?.token, router]);
+
+  return (
+    <main className="min-h-screen bg-paper flex items-center justify-center p-6">
+      <div className="w-full max-w-sm bg-white border border-border rounded-lg p-6 text-center shadow-card">
+        <div className="w-14 h-14 mx-auto rounded-lg bg-saffron-light text-saffron flex items-center justify-center mb-4">
+          {error ? <QrCode size={24} /> : <Loader2 size={24} className="animate-spin" />}
+        </div>
+        <h1 className="font-jakarta text-xl font-bold text-ink">{error ? 'QR unavailable' : 'Opening table menu'}</h1>
+        <p className="mt-2 text-sm text-ink-soft">{error || 'Please wait while we connect this table to the right cafe.'}</p>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,85 @@
+import api from '@/lib/api';
+
+export type OrderType = 'dine_in' | 'takeaway';
+export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'cancelled';
+export type PaymentMethod = 'cash' | 'card' | 'qr';
+export type PaymentStatus = 'paid' | 'unpaid';
+
+export interface OrderItemCreate {
+  menu_item_id: string;
+  quantity: number;
+  special_instructions?: string;
+}
+
+export interface OrderCreate {
+  cafe_id?: string;
+  table_id?: string;
+  qr_token?: string;
+  customer_session_id?: string;
+  guest_session_id?: string;
+  order_type: OrderType;
+  notes?: string;
+  kitchen_notes?: string;
+  redeem_points?: number;
+  items: OrderItemCreate[];
+}
+
+export interface OrderItemResponse {
+  id: string;
+  menu_item_id: string;
+  quantity: number;
+  unit_price: string;
+  subtotal: string;
+  special_instructions: string | null;
+}
+
+export interface OrderResponse {
+  id: string;
+  cafe_id: string;
+  table_id: string | null;
+  waiter_id: string | null;
+  customer_user_id: string | null;
+  customer_session_id: string | null;
+  guest_session_id: string | null;
+  status: OrderStatus;
+  order_type: OrderType;
+  notes: string | null;
+  kitchen_notes: string | null;
+  subtotal: string;
+  vat_amount: string;
+  discount_amount: string;
+  loyalty_discount_amount: string;
+  loyalty_points_redeemed: number;
+  loyalty_points_earned: number;
+  grand_total: string;
+  bill_number: string | null;
+  payment_method: string | null;
+  payment_status: string | null;
+  billed_at: string | null;
+  created_at: string;
+  items: OrderItemResponse[];
+}
+
+// POST /api/v1/orders  — public endpoint, works with qr_token cookie auth
+export async function createOrder(payload: OrderCreate): Promise<OrderResponse> {
+  const res = await api.post('/orders', payload);
+  return res.data;
+}
+
+// GET /api/v1/orders/:id  — staff/admin only
+export async function getOrder(orderId: string): Promise<OrderResponse> {
+  const res = await api.get(`/orders/${orderId}`);
+  return res.data;
+}
+
+// GET /api/v1/orders  — staff/admin only
+export async function listOrders(status?: string): Promise<OrderResponse[]> {
+  const res = await api.get('/orders', { params: status ? { status } : {} });
+  return res.data;
+}
+
+// PATCH /api/v1/orders/:id/status
+export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<OrderResponse> {
+  const res = await api.patch(`/orders/${orderId}/status`, { status });
+  return res.data;
+}

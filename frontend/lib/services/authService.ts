@@ -1,0 +1,48 @@
+import api from '@/lib/api';
+
+export interface UserResponse {
+  id: string;
+  cafe_id: string | null;
+  name: string;
+  email: string;
+  role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'customer';
+  phone: string | null;
+  is_active: boolean;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface CustomerRegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+}
+
+// POST /api/v1/auth/login
+// Returns { message: string } and sets HttpOnly cookies (access_token, refresh_token, csrf_token)
+export async function login(payload: LoginRequest): Promise<{ message: string }> {
+  const res = await api.post('/auth/login', payload);
+  return res.data;
+}
+
+export async function registerCustomer(payload: CustomerRegisterRequest): Promise<{ message: string }> {
+  const res = await api.post('/auth/register-customer', payload);
+  return res.data;
+}
+
+// POST /api/v1/auth/logout
+export async function logout(): Promise<void> {
+  await api.post('/auth/logout');
+}
+
+// GET /api/v1/auth/me  — returns the authenticated user from the HttpOnly cookie
+export async function getMe(): Promise<UserResponse> {
+  const res = await api.get('/auth/me');
+  return res.data.user;
+}
