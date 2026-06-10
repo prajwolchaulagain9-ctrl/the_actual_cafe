@@ -1,0 +1,141 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.database import get_db
+from app.core.security import ensure_user_can_access_cafe, get_current_user, get_optional_current_user, require_platform_admin, require_staff, user_is_platform_admin
+from app.models.domain import AuditStatus, Cafe, Order, Review, ReviewStatus, User, UserRole, now_utc
+from app.schemas.reviews import ReviewCreate, ReviewModerationUpdate, ReviewReplyCreate, ReviewResponse
+from app.utils.audit import write_audit_log
+
+router = APIRouter(prefix="/reviews", tags=["reviews"])
+
+
+def serialize_review(review: Review) -> ReviewResponse:
+    response = ReviewResponse.model_validate(review)
+    response.customer_name = review.customer_user.name if review.customer_user else None
+    return response
+
+
+@router.get("", response_model=list[ReviewResponse])
+async def list_reviews(
+    cafe_id: uuid.UUID | None = None,
+    status: ReviewStatus | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+) -> list[ReviewResponse]:
+    query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
+    if cafe_id:
+        query = query.where(Review.cafe_id == cafe_id)
+    if status:
+        query = query.where(Review.status == status)
+    elif not user or not user_is_platform_admin(user):
+        query = query.where(Review.status == ReviewStatus.published)
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+        if not user.cafe_id:
+            return []
+        query = query.where(Review.cafe_id == user.cafe_id)
+    return [serialize_review(review) for review in (await db.execute(query)).scalars().all()]
+
+
+@router.post("", response_model=ReviewResponse)
+async def create_review(
+    request: Request,
+    payload: ReviewCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ReviewResponse:
+    if user.role != UserRole.customer:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only customers can submit reviews."})
+    cafe = await db.get(Cafe, payload.cafe_id)
+    if not cafe or not cafe.is_active:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+    if payload.order_id:
+        order = await db.get(Order, payload.order_id)
+        if not order or order.cafe_id != payload.cafe_id or order.customer_user_id != user.id:
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You can only review your own orders."})
+    review = Review(customer_user_id=user.id, **payload.model_dump())
+    db.add(review)
+    await write_audit_log(
+        db,
+        request=request,
+        action="review.created",
+        status=AuditStatus.success,
+        actor=user,
+        resource_type="review",
+        resource_id=str(review.id),
+        new_value=payload.model_dump(mode="json"),
+    )
+    await db.commit()
+    review = (
+        await db.execute(select(Review).where(Review.id == review.id).options(selectinload(Review.customer_user)))
+    ).scalar_one()
+    return serialize_review(review)
+
+
+@router.patch("/{review_id}/moderation", response_model=ReviewResponse)
+async def moderate_review(
+    review_id: uuid.UUID,
+    request: Request,
+    payload: ReviewModerationUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_platform_admin),
+) -> ReviewResponse:
+    review = (
+        await db.execute(select(Review).where(Review.id == review_id).options(selectinload(Review.customer_user)))
+    ).scalar_one_or_none()
+    if not review:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Review not found."})
+    old_value = {"status": review.status.value}
+    review.status = payload.status
+    await write_audit_log(
+        db,
+        request=request,
+        action="review.moderated",
+        status=AuditStatus.success,
+        actor=admin,
+        resource_type="review",
+        resource_id=str(review.id),
+        old_value=old_value,
+        new_value=payload.model_dump(mode="json"),
+    )
+    await db.commit()
+    await db.refresh(review)
+    return serialize_review(review)
+
+
+@router.post("/{review_id}/reply", response_model=ReviewResponse)
+async def reply_to_review(
+    review_id: uuid.UUID,
+    request: Request,
+    payload: ReviewReplyCreate,
+    db: AsyncSession = Depends(get_db),
+    staff: User = Depends(require_staff),
+) -> ReviewResponse:
+    review = (
+        await db.execute(select(Review).where(Review.id == review_id).options(selectinload(Review.customer_user)))
+    ).scalar_one_or_none()
+    if not review:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Review not found."})
+    ensure_user_can_access_cafe(staff, review.cafe_id)
+    old_value = {"owner_reply": review.owner_reply}
+    review.owner_reply = payload.owner_reply
+    review.replied_by_id = staff.id
+    review.replied_at = now_utc()
+    await write_audit_log(
+        db,
+        request=request,
+        action="review.replied",
+        status=AuditStatus.success,
+        actor=staff,
+        resource_type="review",
+        resource_id=str(review.id),
+        old_value=old_value,
+        new_value=payload.model_dump(mode="json"),
+    )
+    await db.commit()
+    await db.refresh(review)
+    return serialize_review(review)

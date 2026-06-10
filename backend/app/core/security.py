@@ -1,0 +1,298 @@
+import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import Cookie, Depends, Header, HTTPException, Request, Response, status
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+from redis.asyncio import Redis
+from sqlalchemy import Select, delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.redis import get_redis, sanitize_redis_value
+from app.models.domain import PasswordHistory, User, UserRole
+from app.schemas.auth import validate_password_policy
+
+ACCESS_COOKIE = "access_token"
+REFRESH_COOKIE = "refresh_token"
+CSRF_COOKIE = "csrf_token"
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return pwd_context.verify(password, password_hash)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_csrf_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def _jwt_payload(*, user: User, token_type: str, expires_delta: timedelta, jti: str, csrf: str | None = None) -> dict[str, Any]:
+    now = utc_now()
+    payload: dict[str, Any] = {
+        "sub": str(user.id),
+        "role": user.role.value,
+        "jti": jti,
+        "iat": int(now.timestamp()),
+        "exp": int((now + expires_delta).timestamp()),
+        "typ": token_type,
+    }
+    if csrf:
+        payload["csrf"] = csrf
+    return payload
+
+
+def create_access_token(user: User, csrf: str, settings: Settings) -> tuple[str, str]:
+    jti = str(uuid.uuid4())
+    token = jwt.encode(
+        _jwt_payload(
+            user=user,
+            token_type="access",
+            expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+            jti=jti,
+            csrf=csrf,
+        ),
+        settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+    )
+    return token, jti
+
+
+def create_refresh_token(user: User, settings: Settings) -> tuple[str, str]:
+    jti = str(uuid.uuid4())
+    token = jwt.encode(
+        _jwt_payload(
+            user=user,
+            token_type="refresh",
+            expires_delta=timedelta(days=settings.refresh_token_expire_days),
+            jti=jti,
+        ),
+        settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+    )
+    return token, jti
+
+
+def decode_token(token: str, settings: Settings) -> dict[str, Any]:
+    try:
+        return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+    except JWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_TOKEN", "message": "Session expired. Please log in again."},
+        ) from exc
+
+
+def set_auth_cookies(
+    response: Response,
+    *,
+    access_token: str,
+    refresh_token: str,
+    csrf_token: str,
+    settings: Settings,
+) -> None:
+    is_prod = settings.environment == "production"
+    samesite_policy = "none" if is_prod else "lax"
+    
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access_token,
+        max_age=settings.access_token_expire_minutes * 60,
+        httponly=True,
+        secure=is_prod,
+        samesite=samesite_policy,
+        path="/",
+    )
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh_token,
+        max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
+        httponly=True,
+        secure=is_prod,
+        samesite=samesite_policy,
+        path="/api/v1/auth",
+    )
+    response.set_cookie(
+        CSRF_COOKIE,
+        csrf_token,
+        max_age=settings.access_token_expire_minutes * 60,
+        httponly=False,
+        secure=is_prod,
+        samesite=samesite_policy,
+        path="/",
+    )
+
+
+def clear_auth_cookies(response: Response, settings: Settings | None = None) -> None:
+    is_prod = settings.environment == "production" if settings else False
+    samesite_policy = "none" if is_prod else "lax"
+    for name, path in ((ACCESS_COOKIE, "/"), (REFRESH_COOKIE, "/api/v1/auth"), (CSRF_COOKIE, "/")):
+        response.delete_cookie(name, path=path, secure=is_prod, samesite=samesite_policy)
+
+
+async def store_refresh_token(redis: Redis, user_id: uuid.UUID, jti: str, token: str, settings: Settings) -> None:
+    safe_user_id = sanitize_redis_value(str(user_id))
+    safe_jti = sanitize_redis_value(jti)
+    ttl = settings.refresh_token_expire_days * 24 * 60 * 60
+    await redis.set(f"refresh:{safe_user_id}:{safe_jti}", hash_token(token), ex=ttl)
+
+
+async def delete_refresh_token(redis: Redis, user_id: str, jti: str) -> None:
+    await redis.delete(f"refresh:{sanitize_redis_value(user_id)}:{sanitize_redis_value(jti)}")
+
+
+async def invalidate_all_user_sessions(redis: Redis, user_id: str) -> None:
+    pattern = f"refresh:{sanitize_redis_value(user_id)}:*"
+    async for key in redis.scan_iter(match=pattern):
+        await redis.delete(key)
+
+
+async def blacklist_access_token(redis: Redis, payload: dict[str, Any]) -> None:
+    jti = sanitize_redis_value(str(payload["jti"]))
+    expires_at = datetime.fromtimestamp(int(payload["exp"]), UTC)
+    ttl = max(0, int((expires_at - utc_now()).total_seconds()))
+    if ttl:
+        await redis.set(f"blacklist:{jti}", "1", ex=ttl)
+
+
+async def is_blacklisted(redis: Redis, jti: str) -> bool:
+    return bool(await redis.exists(f"blacklist:{sanitize_redis_value(jti)}"))
+
+
+async def enforce_password_policy(db: AsyncSession, user: User, new_password: str) -> None:
+    errors = validate_password_policy(new_password, user.name, user.email)
+    recent_hashes = (
+        await db.execute(
+            select(PasswordHistory.password_hash)
+            .where(PasswordHistory.user_id == user.id)
+            .order_by(PasswordHistory.created_at.desc())
+            .limit(3)
+        )
+    ).scalars()
+    if any(verify_password(new_password, password_hash) for password_hash in recent_hashes):
+        errors.append("Password cannot be the same as your last 3 passwords.")
+    if errors:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": " ".join(errors)})
+
+
+async def remember_password(db: AsyncSession, user: User, password_hash: str) -> None:
+    db.add(PasswordHistory(user_id=user.id, password_hash=password_hash))
+    stale_ids = (
+        await db.execute(
+            select(PasswordHistory.id)
+            .where(PasswordHistory.user_id == user.id)
+            .order_by(PasswordHistory.created_at.desc())
+            .offset(3)
+        )
+    ).scalars().all()
+    if stale_ids:
+        await db.execute(delete(PasswordHistory).where(PasswordHistory.id.in_(stale_ids)))
+
+
+async def get_current_user(
+    request: Request,
+    access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+    x_csrf_token: str | None = Header(default=None, alias="X-CSRF-Token"),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    if not access_token:
+        raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED", "message": "Session expired. Please log in again."})
+    payload = decode_token(access_token, settings)
+    if payload.get("typ") != "access":
+        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Session expired. Please log in again."})
+    if await is_blacklisted(redis, str(payload["jti"])):
+        raise HTTPException(status_code=401, detail={"code": "TOKEN_REVOKED", "message": "Session expired. Please log in again."})
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path != "/api/v1/auth/logout":
+        if not x_csrf_token or x_csrf_token != payload.get("csrf"):
+            raise HTTPException(status_code=403, detail={"code": "CSRF_INVALID", "message": "You don't have permission to do this."})
+    user = await db.get(User, uuid.UUID(str(payload["sub"])))
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
+    request.state.rate_limit_user_id = str(user.id)
+    request.state.rate_limit_actor_id = user.id
+    request.state.rate_limit_actor_role = user.role.value
+    return user
+
+
+async def get_optional_current_user(
+    request: Request,
+    access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> User | None:
+    if not access_token:
+        return None
+    try:
+        payload = decode_token(access_token, settings)
+        if payload.get("typ") != "access" or await is_blacklisted(redis, str(payload["jti"])):
+            return None
+        user = await db.get(User, uuid.UUID(str(payload["sub"])))
+        if not user or not user.is_active:
+            return None
+        request.state.rate_limit_user_id = str(user.id)
+        request.state.rate_limit_actor_id = user.id
+        request.state.rate_limit_actor_role = user.role.value
+        return user
+    except HTTPException:
+        return None
+
+
+async def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_staff(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_platform_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_customer(user: User = Depends(get_current_user)) -> User:
+    if user.role != UserRole.customer:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+def user_is_platform_admin(user: User) -> bool:
+    return user.role in {UserRole.admin, UserRole.platform_admin}
+
+
+def ensure_user_can_access_cafe(user: User, cafe_id: uuid.UUID) -> None:
+    if user_is_platform_admin(user):
+        return
+    if user.role in {UserRole.cafe_owner, UserRole.staff} and user.cafe_id == cafe_id:
+        return
+    raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})

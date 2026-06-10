@@ -1,0 +1,140 @@
+import time
+import uuid
+from collections import defaultdict, deque
+from typing import Any
+
+import socketio
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.core.database import AsyncSessionLocal
+from app.core.security import decode_token
+from app.models.domain import AuditStatus, Table, User, UserRole
+from app.utils.audit import write_audit_log
+
+settings = get_settings()
+sio = socketio.AsyncServer(
+    async_mode="asgi",
+    cors_allowed_origins=settings.allowed_origins,
+    cors_credentials=True,
+)
+
+connection_events: dict[str, deque[float]] = defaultdict(deque)
+
+
+class JoinRoomPayload(BaseModel):
+    room: str = Field(max_length=80)
+
+
+class WaiterCallPayload(BaseModel):
+    qr_token: str = Field(pattern=r"^[A-Fa-f0-9]{32}$")
+    customer_session_id: str = Field(max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
+
+
+def check_event_rate(sid: str) -> bool:
+    now = time.monotonic()
+    bucket = connection_events[sid]
+    while bucket and now - bucket[0] > 1:
+        bucket.popleft()
+    if len(bucket) >= 10:
+        return False
+    bucket.append(now)
+    return True
+
+
+async def audit_socket_failure(action: str, sid: str, data: Any = None) -> None:
+    async with AsyncSessionLocal() as db:
+        await write_audit_log(
+            db,
+            request=None,
+            action=action,
+            status=AuditStatus.failure,
+            resource_type="socket",
+            resource_id=sid,
+            new_value={"payload": data} if isinstance(data, dict) else None,
+        )
+        await db.commit()
+
+
+@sio.event
+async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
+    auth = auth or {}
+    token = auth.get("token")
+    qr_token = auth.get("qr_token")
+    async with AsyncSessionLocal() as db:
+        if token:
+            try:
+                payload = decode_token(token, settings)
+                if payload.get("typ") != "access":
+                    return False
+                user = await db.get(User, uuid.UUID(str(payload["sub"])))
+                if not user or user.role not in {UserRole.admin, UserRole.staff}:
+                    return False
+                await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value})
+                if user.role == UserRole.admin:
+                    await sio.enter_room(sid, "admin")
+                await sio.enter_room(sid, "kitchen")
+                await sio.enter_room(sid, "waiters")
+                return True
+            except Exception:
+                await audit_socket_failure("suspicious_activity.detected", sid)
+                return False
+        if qr_token:
+            table = (await db.execute(select(Table).where(Table.qr_token == qr_token))).scalar_one_or_none()
+            if not table:
+                return False
+            await sio.save_session(sid, {"kind": "customer", "qr_token": qr_token})
+            await sio.enter_room(sid, f"table_{qr_token}")
+            return True
+    return False
+
+
+@sio.event
+async def disconnect(sid: str) -> None:
+    connection_events.pop(sid, None)
+
+
+@sio.event
+async def join_room(sid: str, data: dict) -> None:
+    if not check_event_rate(sid):
+        await sio.disconnect(sid)
+        return
+    try:
+        payload = JoinRoomPayload.model_validate(data)
+    except ValidationError:
+        await audit_socket_failure("suspicious_activity.detected", sid, data)
+        return
+    session = await sio.get_session(sid)
+    if session.get("kind") == "customer":
+        allowed = f"table_{session['qr_token']}"
+        if payload.room != allowed:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        await sio.enter_room(sid, allowed)
+        return
+    if payload.room in {"admin", "kitchen", "waiters"}:
+        if payload.room == "admin" and session.get("role") != "admin":
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        await sio.enter_room(sid, payload.room)
+
+
+@sio.event
+async def waiter_call(sid: str, data: dict) -> None:
+    if not check_event_rate(sid):
+        await sio.disconnect(sid)
+        return
+    try:
+        payload = WaiterCallPayload.model_validate(data)
+    except ValidationError:
+        await audit_socket_failure("suspicious_activity.detected", sid, data)
+        return
+    session = await sio.get_session(sid)
+    if session.get("kind") != "customer" or session.get("qr_token") != payload.qr_token:
+        await audit_socket_failure("suspicious_activity.detected", sid, data)
+        return
+    await sio.emit("waiter:call", payload.model_dump(), room="waiters")
+
+
+socket_app = socketio.ASGIApp(sio)

@@ -1,0 +1,110 @@
+import uuid
+from decimal import Decimal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.domain import OrderItemStatus, OrderStatus, OrderType, PaymentMethod, PaymentStatus
+from app.utils.validation import NEPAL_PHONE_RE, sanitize_plain_text
+
+
+class OrderItemCreate(BaseModel):
+    menu_item_id: uuid.UUID
+    quantity: int = Field(ge=1, le=99)
+    special_instructions: str | None = Field(default=None, max_length=200)
+
+    @field_validator("special_instructions")
+    @classmethod
+    def sanitize_instructions(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 200)
+
+
+class OrderCreate(BaseModel):
+    cafe_id: uuid.UUID | None = None
+    table_id: uuid.UUID | None = None
+    qr_token: str | None = Field(default=None, pattern=r"^[A-Fa-f0-9]{32}$")
+    customer_session_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
+    guest_session_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
+    order_type: OrderType = OrderType.dine_in
+    notes: str | None = Field(default=None, max_length=500)
+    kitchen_notes: str | None = Field(default=None, max_length=500)
+    customer_phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
+    redeem_points: int = Field(default=0, ge=0, le=1_000_000)
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=50)
+
+    @field_validator("notes", "kitchen_notes")
+    @classmethod
+    def sanitize_notes(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 500)
+
+
+class OrderItemsAdd(BaseModel):
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=50)
+
+
+class OrderUpdate(BaseModel):
+    notes: str | None = Field(default=None, max_length=500)
+    kitchen_notes: str | None = Field(default=None, max_length=500)
+    status: OrderStatus | None = None
+
+    @field_validator("notes", "kitchen_notes")
+    @classmethod
+    def sanitize_notes(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 500)
+
+
+class OrderStatusUpdate(BaseModel):
+    status: OrderStatus
+
+
+class OrderPayRequest(BaseModel):
+    payment_method: PaymentMethod
+    payment_status: PaymentStatus = PaymentStatus.paid
+    discount_code: str | None = Field(default=None, pattern=r"^[A-Z0-9\-]{3,20}$")
+
+
+class OrderResponseItem(BaseModel):
+    id: uuid.UUID
+    menu_item_id: uuid.UUID
+    quantity: int
+    unit_price: Decimal
+    subtotal: Decimal
+    special_instructions: str | None
+    status: OrderItemStatus
+
+    model_config = {"from_attributes": True}
+
+
+class OrderResponse(BaseModel):
+    id: uuid.UUID
+    cafe_id: uuid.UUID
+    table_id: uuid.UUID | None
+    waiter_id: uuid.UUID | None
+    customer_user_id: uuid.UUID | None = None
+    customer_session_id: str | None = None
+    guest_session_id: str | None = None
+    status: OrderStatus
+    order_type: OrderType
+    subtotal: Decimal
+    vat_amount: Decimal
+    discount_amount: Decimal
+    loyalty_discount_amount: Decimal = Decimal("0.00")
+    loyalty_points_redeemed: int = 0
+    loyalty_points_earned: int = 0
+    grand_total: Decimal
+    payment_method: PaymentMethod | None
+    payment_status: PaymentStatus
+    bill_number: str | None
+    items: list[OrderResponseItem] = []
+
+    model_config = {"from_attributes": True}
+
+
+class KotResponse(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+
+    model_config = {"from_attributes": True}
+
+
+class KotItemStatusUpdate(BaseModel):
+    status: OrderItemStatus

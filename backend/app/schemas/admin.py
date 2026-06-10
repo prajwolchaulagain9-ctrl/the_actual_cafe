@@ -1,0 +1,160 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.models.domain import AuditStatus, DiscountType, KhataTransactionType, UserRole
+from app.utils.validation import NEPAL_PHONE_RE, SafeName, sanitize_plain_text
+
+
+class StaffCreate(BaseModel):
+    name: SafeName = Field(max_length=100)
+    email: EmailStr
+    phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
+    cafe_id: uuid.UUID | None = None
+    role: UserRole = UserRole.staff
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower().strip()
+
+
+class StaffUpdate(BaseModel):
+    name: SafeName | None = Field(default=None, max_length=100)
+    phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
+    cafe_id: uuid.UUID | None = None
+    role: UserRole | None = None
+    is_active: bool | None = None
+
+
+class StaffResponse(BaseModel):
+    id: uuid.UUID
+    cafe_id: uuid.UUID | None
+    name: str
+    email: EmailStr
+    role: UserRole
+    phone: str | None
+    is_active: bool
+    last_login_at: datetime | None
+    is_locked: bool
+
+    model_config = {"from_attributes": True}
+
+
+class StaffCreateResponse(BaseModel):
+    staff: StaffResponse
+    setup_link: str
+
+
+class CustomerCreate(BaseModel):
+    cafe_id: uuid.UUID | None = None
+    user_id: uuid.UUID | None = None
+    name: SafeName | None = Field(default=None, max_length=100)
+    phone: str = Field(pattern=NEPAL_PHONE_RE.pattern)
+    email: EmailStr | None = None
+
+
+class CustomerResponse(BaseModel):
+    id: uuid.UUID
+    cafe_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    name: str | None
+    phone: str
+    email: EmailStr | None
+    khata_balance: Decimal
+    total_visits: int
+    total_spent: Decimal
+
+    model_config = {"from_attributes": True}
+
+
+class KhataTransactionRequest(BaseModel):
+    amount: Decimal = Field(gt=Decimal("0.00"), le=Decimal("999999.99"), multiple_of=Decimal("0.01"))
+    description: str | None = Field(default=None, max_length=500)
+
+    @field_validator("description")
+    @classmethod
+    def sanitize_description(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 500)
+
+
+class InventoryCreate(BaseModel):
+    cafe_id: uuid.UUID | None = None
+    name: SafeName = Field(max_length=100)
+    unit: SafeName = Field(max_length=30)
+    current_stock: Decimal = Field(ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+    min_threshold: Decimal = Field(ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+    cost_per_unit: Decimal = Field(ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+
+
+class InventoryUpdate(BaseModel):
+    name: SafeName | None = Field(default=None, max_length=100)
+    unit: SafeName | None = Field(default=None, max_length=30)
+    current_stock: Decimal | None = Field(default=None, ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+    min_threshold: Decimal | None = Field(default=None, ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+    cost_per_unit: Decimal | None = Field(default=None, ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
+
+
+class InventoryResponse(BaseModel):
+    id: uuid.UUID
+    cafe_id: uuid.UUID
+    name: str
+    unit: str
+    current_stock: Decimal
+    min_threshold: Decimal
+    cost_per_unit: Decimal
+
+    model_config = {"from_attributes": True}
+
+
+class SettingsUpdate(BaseModel):
+    cafe_id: uuid.UUID | None = None
+    cafe_name: SafeName = Field(max_length=100)
+    cafe_name_ne: str | None = Field(default=None, max_length=100)
+    address: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
+    email: EmailStr | None = None
+    pan_number: str | None = Field(default=None, pattern=r"^\d{9}$")
+    vat_percentage: Decimal = Field(default=Decimal("13.00"), ge=Decimal("0.00"), le=Decimal("100.00"), multiple_of=Decimal("0.01"))
+    receipt_footer_en: str | None = Field(default=None, max_length=500)
+    receipt_footer_ne: str | None = Field(default=None, max_length=500)
+    logo_url: str | None = Field(default=None, max_length=500)
+    esewa_id: str | None = Field(default=None, max_length=100)
+    khalti_public_key: str | None = Field(default=None, max_length=255)
+
+
+class SettingsResponse(BaseModel):
+    id: int | None = None
+    cafe_id: uuid.UUID | None = None
+    cafe_name: str
+    cafe_name_ne: str | None
+    address: str | None
+    phone: str | None
+    email: EmailStr | None
+    pan_number: str | None
+    vat_percentage: Decimal
+    currency: str
+    receipt_footer_en: str | None
+    receipt_footer_ne: str | None
+    logo_url: str | None
+    timezone: str
+    esewa_id: str | None
+    khalti_public_key: str | None
+
+
+class AuditLogResponse(BaseModel):
+    id: uuid.UUID
+    cafe_id: uuid.UUID | None = None
+    actor_id: uuid.UUID | None
+    actor_role: str | None
+    action: str
+    resource_type: str | None
+    resource_id: str | None
+    old_value: dict | None
+    new_value: dict | None
+    status: AuditStatus
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

@@ -1,0 +1,397 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
+import httpx
+from redis.asyncio import Redis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.rate_limit import limiter
+from app.core.redis import get_redis, sanitize_redis_value
+from app.core.security import (
+    ACCESS_COOKIE,
+    REFRESH_COOKIE,
+    blacklist_access_token,
+    clear_auth_cookies,
+    create_access_token,
+    create_csrf_token,
+    create_refresh_token,
+    decode_token,
+    delete_refresh_token,
+    get_current_user,
+    hash_password,
+    hash_token,
+    invalidate_all_user_sessions,
+    remember_password,
+    set_auth_cookies,
+    store_refresh_token,
+    verify_password,
+)
+from app.models.domain import AuditStatus, PasswordHistory, User, UserRole
+from app.schemas.auth import AuthMeResponse, AuthMessageResponse, CustomerRegisterRequest, LoginRequest, PasswordChangeRequest, PasswordSetRequest, UserResponse, validate_password_policy
+from app.utils.audit import write_audit_log
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+GENERIC_LOGIN_ERROR = "Invalid email or password."
+PERMANENT_LOCK_UNTIL = datetime(9999, 12, 31, tzinfo=UTC)
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+async def _record_failed_login(db: AsyncSession, redis: Redis, request: Request, user: User | None) -> None:
+    if user:
+        user.failed_login_attempts += 1
+        failures_24h_key = f"login-failures-24h:{sanitize_redis_value(str(user.id))}"
+        total_24h = await redis.incr(failures_24h_key)
+        if total_24h == 1:
+            await redis.expire(failures_24h_key, 24 * 60 * 60)
+        if user.failed_login_attempts >= 10 or total_24h >= 10:
+            user.locked_until = PERMANENT_LOCK_UNTIL
+            await redis.set(f"account-lock:{sanitize_redis_value(str(user.id))}", "permanent", ex=24 * 60 * 60)
+            await write_audit_log(db, request=request, action="auth.account_locked", status=AuditStatus.failure, actor_id=user.id)
+        elif user.failed_login_attempts >= 5:
+            user.locked_until = now_utc() + timedelta(minutes=15)
+            await redis.set(
+                f"account-lock:{sanitize_redis_value(str(user.id))}",
+                user.locked_until.isoformat(),
+                ex=15 * 60,
+            )
+            await write_audit_log(db, request=request, action="auth.account_locked", status=AuditStatus.failure, actor_id=user.id)
+    await write_audit_log(
+        db,
+        request=request,
+        action="auth.login_failure",
+        status=AuditStatus.failure,
+        actor_id=user.id if user else None,
+        actor_role=user.role.value if user else None,
+    )
+
+
+@router.post("/login", response_model=AuthMessageResponse)
+@limiter.limit("100/15minutes")
+async def login(
+    request: Request,
+    response: Response,
+    payload: LoginRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    result = await db.execute(select(User).where(User.email == payload.email))
+    user = result.scalar_one_or_none()
+    if not user or not user.is_active:
+        await _record_failed_login(db, redis, request, user)
+        await db.commit()
+        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
+
+    if user.locked_until and user.locked_until > now_utc():
+        await write_audit_log(db, request=request, action="auth.login_failure", status=AuditStatus.failure, actor_id=user.id)
+        await db.commit()
+        if user.locked_until.year == 9999:
+            raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": "Account locked. Contact your admin."})
+        locked_until = user.locked_until.astimezone(UTC).isoformat()
+        raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_until}. Contact your admin."})
+
+    if not verify_password(payload.password, user.password_hash):
+        await _record_failed_login(db, redis, request, user)
+        await db.commit()
+        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
+
+    csrf_token = create_csrf_token()
+    access_token, _ = create_access_token(user, csrf_token, settings)
+    refresh_token, refresh_jti = create_refresh_token(user, settings)
+    await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
+
+    previous_login = user.last_login_at
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now_utc()
+    await write_audit_log(
+        db,
+        request=request,
+        action="auth.login_success",
+        status=AuditStatus.success,
+        actor=user,
+        new_value={"last_login_at": user.last_login_at.isoformat(), "previous_login_at": previous_login.isoformat() if previous_login else None},
+    )
+    await db.commit()
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    return AuthMessageResponse(message=f"Welcome back, {user.name}")
+
+
+@router.post("/register-customer", response_model=AuthMessageResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("20/hour")
+async def register_customer(
+    request: Request,
+    response: Response,
+    payload: CustomerRegisterRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    exists = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
+    if exists:
+        raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+
+    errors = validate_password_policy(payload.password, payload.name, payload.email)
+    if errors:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": " ".join(errors)})
+
+    user = User(
+        name=payload.name,
+        email=payload.email,
+        phone=payload.phone,
+        role=UserRole.customer,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        last_login_at=now_utc(),
+    )
+    db.add(user)
+    await db.flush()
+    await remember_password(db, user, user.password_hash)
+    await write_audit_log(db, request=request, action="auth.customer_registered", status=AuditStatus.success, actor=user)
+
+    csrf_token = create_csrf_token()
+    access_token, _ = create_access_token(user, csrf_token, settings)
+    refresh_token, refresh_jti = create_refresh_token(user, settings)
+    await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
+    await db.commit()
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    return AuthMessageResponse(message=f"Welcome, {user.name}")
+
+
+@router.get("/google/start")
+async def google_oauth_start(
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    if not settings.google_oauth_enabled:
+        raise HTTPException(status_code=503, detail={"code": "OAUTH_NOT_CONFIGURED", "message": "Google sign-in is not configured yet."})
+
+    state = token_urlsafe(32)
+    await redis.set(f"oauth-state:google:{sanitize_redis_value(state)}", "1", ex=10 * 60)
+    params = {
+        "client_id": settings.google_oauth_client_id,
+        "redirect_uri": settings.google_oauth_redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "select_account",
+        "state": state,
+    }
+    return RedirectResponse(f"{GOOGLE_AUTH_URL}?{urlencode(params)}")
+
+
+@router.get("/google/callback")
+async def google_oauth_callback(
+    code: str,
+    state: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    if not settings.google_oauth_enabled:
+        raise HTTPException(status_code=503, detail={"code": "OAUTH_NOT_CONFIGURED", "message": "Google sign-in is not configured yet."})
+
+    state_key = f"oauth-state:google:{sanitize_redis_value(state)}"
+    if not await redis.get(state_key):
+        raise HTTPException(status_code=401, detail={"code": "OAUTH_FAILED", "message": "Google sign-in failed. Please try again."})
+    await redis.delete(state_key)
+
+    async with httpx.AsyncClient(timeout=10) as client:
+        token_response = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "client_id": settings.google_oauth_client_id,
+                "client_secret": settings.google_oauth_client_secret,
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": settings.google_oauth_redirect_uri,
+            },
+        )
+        if token_response.status_code >= 400:
+            raise HTTPException(status_code=401, detail={"code": "OAUTH_FAILED", "message": "Google sign-in failed. Please try again."})
+        access_token = token_response.json().get("access_token")
+        if not access_token:
+            raise HTTPException(status_code=401, detail={"code": "OAUTH_FAILED", "message": "Google sign-in failed. Please try again."})
+
+        profile_response = await client.get(GOOGLE_USERINFO_URL, headers={"Authorization": f"Bearer {access_token}"})
+        if profile_response.status_code >= 400:
+            raise HTTPException(status_code=401, detail={"code": "OAUTH_FAILED", "message": "Google sign-in failed. Please try again."})
+        profile = profile_response.json()
+
+    if not profile.get("email") or not profile.get("email_verified"):
+        raise HTTPException(status_code=401, detail={"code": "OAUTH_EMAIL_UNVERIFIED", "message": "Google account email must be verified."})
+
+    email = str(profile["email"]).strip().lower()
+    name = str(profile.get("name") or email.split("@", 1)[0])
+    user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if user and not user.is_active:
+        raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
+    if not user:
+        user = User(
+            name=name[:100],
+            email=email,
+            role=UserRole.customer,
+            password_hash=hash_password(token_urlsafe(32)),
+            is_active=True,
+        )
+        db.add(user)
+        await db.flush()
+        await remember_password(db, user, user.password_hash)
+        await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+    else:
+        await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
+
+    csrf_token = create_csrf_token()
+    app_access_token, _ = create_access_token(user, csrf_token, settings)
+    refresh_token, refresh_jti = create_refresh_token(user, settings)
+    await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now_utc()
+    await db.commit()
+
+    response = RedirectResponse(settings.frontend_auth_redirect_url)
+    set_auth_cookies(response, access_token=app_access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    return response
+
+
+@router.post("/refresh", response_model=AuthMessageResponse)
+@limiter.limit("20/hour")
+async def refresh(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    refresh_token = request.cookies.get(REFRESH_COOKIE)
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED", "message": "Session expired. Please log in again."})
+    payload = decode_token(refresh_token, settings)
+    if payload.get("typ") != "refresh":
+        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Session expired. Please log in again."})
+
+    user_id = str(payload["sub"])
+    old_jti = str(payload["jti"])
+    key = f"refresh:{sanitize_redis_value(user_id)}:{sanitize_redis_value(old_jti)}"
+    stored_hash = await redis.get(key)
+    if not stored_hash:
+        await invalidate_all_user_sessions(redis, user_id)
+        user = await db.get(User, uuid.UUID(user_id))
+        await write_audit_log(db, request=request, action="suspicious_activity.detected", status=AuditStatus.failure, actor_id=user.id if user else None)
+        await db.commit()
+        clear_auth_cookies(response, settings)
+        raise HTTPException(status_code=401, detail={"code": "REFRESH_REPLAY", "message": "Session expired. Please log in again."})
+    if stored_hash != hash_token(refresh_token):
+        await invalidate_all_user_sessions(redis, user_id)
+        clear_auth_cookies(response, settings)
+        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Session expired. Please log in again."})
+
+    user = await db.get(User, uuid.UUID(user_id))
+    if not user or not user.is_active:
+        clear_auth_cookies(response, settings)
+        raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
+
+    await delete_refresh_token(redis, user_id, old_jti)
+    csrf_token = create_csrf_token()
+    access_token, _ = create_access_token(user, csrf_token, settings)
+    new_refresh_token, new_refresh_jti = create_refresh_token(user, settings)
+    await store_refresh_token(redis, user.id, new_refresh_jti, new_refresh_token, settings)
+    await write_audit_log(db, request=request, action="auth.token_refresh", status=AuditStatus.success, actor=user)
+    await db.commit()
+    set_auth_cookies(response, access_token=access_token, refresh_token=new_refresh_token, csrf_token=csrf_token, settings=settings)
+    return AuthMessageResponse(message="Session refreshed.")
+
+
+@router.post("/logout", response_model=AuthMessageResponse)
+async def logout(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    access_token = request.cookies.get(ACCESS_COOKIE)
+    refresh_token = request.cookies.get(REFRESH_COOKIE)
+    actor: User | None = None
+    if access_token:
+        access_payload = decode_token(access_token, settings)
+        await blacklist_access_token(redis, access_payload)
+        actor = await db.get(User, uuid.UUID(str(access_payload["sub"])))
+    if refresh_token:
+        refresh_payload = decode_token(refresh_token, settings)
+        await delete_refresh_token(redis, str(refresh_payload["sub"]), str(refresh_payload["jti"]))
+    clear_auth_cookies(response, settings)
+    await write_audit_log(db, request=request, action="auth.logout", status=AuditStatus.success, actor=actor)
+    await db.commit()
+    return AuthMessageResponse(message="Logged out.")
+
+
+@router.get("/me", response_model=AuthMeResponse)
+async def me(current_user: User = Depends(get_current_user)) -> AuthMeResponse:
+    return AuthMeResponse(user=UserResponse.model_validate(current_user))
+
+
+@router.post("/change-password", response_model=AuthMessageResponse)
+async def change_password(
+    request: Request,
+    payload: PasswordChangeRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    current_user: User = Depends(get_current_user),
+) -> AuthMessageResponse:
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": "Invalid email or password."})
+    from app.core.security import enforce_password_policy
+
+    await enforce_password_policy(db, current_user, payload.new_password)
+    new_hash = hash_password(payload.new_password)
+    current_user.password_hash = new_hash
+    current_user.password_changed_at = now_utc()
+    await remember_password(db, current_user, new_hash)
+    await invalidate_all_user_sessions(redis, str(current_user.id))
+    await write_audit_log(db, request=request, action="auth.password_changed", status=AuditStatus.success, actor=current_user)
+    await db.commit()
+    return AuthMessageResponse(message="Password changed. Other sessions have been logged out.")
+
+
+@router.post("/setup-password", response_model=AuthMessageResponse)
+async def setup_password(
+    request: Request,
+    payload: PasswordSetRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> AuthMessageResponse:
+    redis_key = f"setup-token:{sanitize_redis_value(hash_token(payload.token))}"
+    user_id = await redis.get(redis_key)
+    if not user_id:
+        raise HTTPException(status_code=401, detail={"code": "INVALID_TOKEN", "message": "Session expired. Please log in again."})
+    user = await db.get(User, uuid.UUID(user_id))
+    if not user:
+        await redis.delete(redis_key)
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    from app.core.security import enforce_password_policy
+
+    await enforce_password_policy(db, user, payload.new_password)
+    new_hash = hash_password(payload.new_password)
+    user.password_hash = new_hash
+    user.password_changed_at = now_utc()
+    await remember_password(db, user, new_hash)
+    await redis.delete(redis_key)
+    await write_audit_log(db, request=request, action="auth.setup_token_used", status=AuditStatus.success, actor=user)
+    await db.commit()
+    return AuthMessageResponse(message="Password setup complete. Please log in.")

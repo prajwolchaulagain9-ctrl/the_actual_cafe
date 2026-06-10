@@ -1,0 +1,61 @@
+import json
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    database_url: str = Field(alias="DATABASE_URL")
+    redis_url: str = Field(alias="REDIS_URL")
+    jwt_secret_key: str = Field(alias="JWT_SECRET_KEY", min_length=64)
+    jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
+    access_token_expire_minutes: int = Field(default=15, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
+    refresh_token_expire_days: int = Field(default=7, alias="REFRESH_TOKEN_EXPIRE_DAYS")
+    encryption_key: str = Field(alias="ENCRYPTION_KEY")
+    cloudinary_cloud_name: str = Field(alias="CLOUDINARY_CLOUD_NAME")
+    cloudinary_api_key: str = Field(alias="CLOUDINARY_API_KEY")
+    cloudinary_api_secret: str = Field(alias="CLOUDINARY_API_SECRET")
+    allowed_origins_raw: str = Field(alias="ALLOWED_ORIGINS")
+    environment: str = Field(default="development", alias="ENVIRONMENT")
+    google_oauth_client_id: str | None = Field(default=None, alias="GOOGLE_OAUTH_CLIENT_ID")
+    google_oauth_client_secret: str | None = Field(default=None, alias="GOOGLE_OAUTH_CLIENT_SECRET")
+    google_oauth_redirect_uri: str | None = Field(default=None, alias="GOOGLE_OAUTH_REDIRECT_URI")
+    frontend_auth_redirect_url: str = Field(default="http://localhost:3000/customer", alias="FRONTEND_AUTH_REDIRECT_URL")
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
+
+    @field_validator("database_url")
+    @classmethod
+    def require_async_postgres_driver(cls, value: str) -> str:
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return value
+
+    @field_validator("jwt_algorithm")
+    @classmethod
+    def require_hs256(cls, value: str) -> str:
+        if value != "HS256":
+            raise ValueError("Only HS256 is supported by this application")
+        return value
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        raw = self.allowed_origins_raw.strip()
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    return [str(origin).strip() for origin in parsed if str(origin).strip()]
+            except json.JSONDecodeError:
+                pass
+        return [origin.strip() for origin in self.allowed_origins_raw.split(",") if origin.strip()]
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(self.google_oauth_client_id and self.google_oauth_client_secret and self.google_oauth_redirect_uri)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

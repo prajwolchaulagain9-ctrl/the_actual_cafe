@@ -1,0 +1,326 @@
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
+from redis.asyncio import Redis
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.cafe_scope import get_default_cafe_id
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.rate_limit import limiter
+from app.core.redis import get_redis, sanitize_redis_value
+from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_staff, user_is_platform_admin
+from app.models.domain import (
+    AuditStatus,
+    Kot,
+    MenuItem,
+    Order,
+    OrderItem,
+    OrderStatus,
+    PaymentStatus,
+    Table,
+    User,
+    UserRole,
+)
+from app.schemas.orders import OrderCreate, OrderItemsAdd, OrderPayRequest, OrderResponse, OrderStatusUpdate, OrderUpdate
+from app.services.loyalty import apply_redemption_to_order, award_order_points, reverse_order_redemption
+from app.utils.audit import write_audit_log
+from app.utils.validation import money
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+VAT_RATE = Decimal("0.13")
+
+
+async def optional_user_from_cookie(
+    access_token: str | None,
+    db: AsyncSession,
+    settings: Settings,
+) -> User | None:
+    if not access_token:
+        return None
+    try:
+        payload = decode_token(access_token, settings)
+        if payload.get("typ") != "access":
+            return None
+        return await db.get(User, uuid.UUID(str(payload["sub"])))
+    except Exception:
+        return None
+
+
+def ensure_order_access(order: Order, user: User) -> None:
+    if user_is_platform_admin(user):
+        return
+    if user.role in {UserRole.cafe_owner, UserRole.staff} and user.cafe_id == order.cafe_id:
+        return
+    if user.role == UserRole.customer and order.customer_user_id == user.id:
+        return
+    raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+
+
+async def load_order_or_404(db: AsyncSession, order_id: uuid.UUID) -> Order:
+    order = (
+        await db.execute(select(Order).where(Order.id == order_id).options(selectinload(Order.items)))
+    ).scalar_one_or_none()
+    if not order:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    return order
+
+
+async def recalculate_order(db: AsyncSession, order: Order) -> None:
+    subtotal = Decimal("0.00")
+    for item in order.items:
+        subtotal += Decimal(item.subtotal)
+    order.subtotal = money(subtotal)
+    order.vat_amount = money(order.subtotal * VAT_RATE)
+    order.grand_total = money(order.subtotal + order.vat_amount - order.discount_amount)
+
+
+def is_customer_user(user: User | None) -> bool:
+    return bool(user and user.role == UserRole.customer)
+
+
+def is_staff_user(user: User | None) -> bool:
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff})
+
+
+@router.get("", response_model=list[OrderResponse])
+async def list_orders(
+    cafe_id: uuid.UUID | None = None,
+    status: OrderStatus | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> list[Order]:
+    query = select(Order).options(selectinload(Order.items)).order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    resolved_cafe_id = cafe_id
+    if user.role in {UserRole.cafe_owner, UserRole.staff}:
+        resolved_cafe_id = user.cafe_id
+    if resolved_cafe_id:
+        ensure_user_can_access_cafe(user, resolved_cafe_id)
+        query = query.where(Order.cafe_id == resolved_cafe_id)
+    if status:
+        query = query.where(Order.status == status)
+    return (await db.execute(query)).scalars().all()
+
+
+@router.post("", response_model=OrderResponse)
+@limiter.limit("30/minute")
+async def create_order(
+    request: Request,
+    payload: OrderCreate,
+    access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> Order:
+    user = await optional_user_from_cookie(access_token, db, settings)
+    table_id = payload.table_id
+    cafe_id = payload.cafe_id
+    qr_context = False
+    if payload.qr_token:
+        table = (await db.execute(select(Table).where(Table.qr_token == payload.qr_token))).scalar_one_or_none()
+        if not table:
+            raise HTTPException(status_code=404, detail={"code": "INVALID_QR", "message": "Invalid QR code"})
+        table_id = table.id
+        cafe_id = table.cafe_id
+        qr_context = True
+        client_host = request.client.host if request.client else "unknown"
+        spam_key = f"customer-orders:{sanitize_redis_value(client_host)}:{sanitize_redis_value(payload.qr_token)}"
+        count = await redis.incr(spam_key)
+        if count == 1:
+            await redis.expire(spam_key, 60 * 60)
+        if count > 5:
+            raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many requests. Please wait 3600 seconds."})
+    elif table_id:
+        table = await db.get(Table, table_id)
+        if not table:
+            raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
+        if cafe_id and cafe_id != table.cafe_id:
+            raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table does not belong to this cafe."})
+        cafe_id = table.cafe_id
+    elif not cafe_id:
+        cafe_id = await get_default_cafe_id(db)
+
+    if not table_id and payload.order_type.value == "dine_in":
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
+    if payload.guest_session_id and not qr_context:
+        raise HTTPException(status_code=403, detail={"code": "QR_REQUIRED", "message": "Guest ordering is only available from a valid table QR link."})
+    if not is_staff_user(user) and not is_customer_user(user) and not qr_context:
+        raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
+    if is_staff_user(user):
+        ensure_user_can_access_cafe(user, cafe_id)
+
+    menu_ids = [item.menu_item_id for item in payload.items]
+    menu_items = (
+        await db.execute(
+            select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == cafe_id, MenuItem.is_available.is_(True))
+        )
+    ).scalars().all()
+    menu_by_id = {item.id: item for item in menu_items}
+    if len(menu_by_id) != len(set(menu_ids)):
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
+
+    order = Order(
+        cafe_id=cafe_id,
+        table_id=table_id,
+        waiter_id=user.id if is_staff_user(user) else None,
+        customer_user_id=user.id if is_customer_user(user) else None,
+        customer_session_id=payload.customer_session_id,
+        guest_session_id=payload.guest_session_id if qr_context and not is_customer_user(user) else None,
+        status=OrderStatus.pending,
+        order_type=payload.order_type,
+        notes=payload.notes,
+        kitchen_notes=payload.kitchen_notes,
+    )
+    db.add(order)
+    await db.flush()
+    for payload_item in payload.items:
+        menu_item = menu_by_id[payload_item.menu_item_id]
+        item_subtotal = money(Decimal(menu_item.price) * payload_item.quantity)
+        db.add(
+            OrderItem(
+                order_id=order.id,
+                menu_item_id=menu_item.id,
+                quantity=payload_item.quantity,
+                unit_price=menu_item.price,
+                subtotal=item_subtotal,
+                special_instructions=payload_item.special_instructions,
+            )
+        )
+    await db.flush()
+    await db.refresh(order)
+    order = await load_order_or_404(db, order.id)
+    await recalculate_order(db, order)
+    if is_customer_user(user) and payload.redeem_points:
+        await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
+    db.add(Kot(order_id=order.id))
+    await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+@router.get("/{order_id}", response_model=OrderResponse)
+async def get_order(order_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    return order
+
+
+@router.put("/{order_id}", response_model=OrderResponse)
+async def update_order(
+    order_id: uuid.UUID,
+    request: Request,
+    payload: OrderUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    old_value = {"notes": order.notes, "kitchen_notes": order.kitchen_notes, "status": order.status.value}
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(order, key, value)
+    await write_audit_log(db, request=request, action="order.updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(exclude_unset=True, mode="json"))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+@router.patch("/{order_id}/status", response_model=OrderResponse)
+async def update_order_status(
+    order_id: uuid.UUID,
+    request: Request,
+    payload: OrderStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    old_value = {"status": order.status.value}
+    order.status = payload.status
+    if payload.status == OrderStatus.cancelled:
+        await reverse_order_redemption(db, order=order)
+    await write_audit_log(db, request=request, action="order.status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+@router.post("/{order_id}/items", response_model=OrderResponse)
+async def add_order_item(
+    order_id: uuid.UUID,
+    request: Request,
+    payload: OrderItemsAdd,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    menu_ids = [item.menu_item_id for item in payload.items]
+    menu_items = (
+        await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == order.cafe_id, MenuItem.is_available.is_(True)))
+    ).scalars().all()
+    menu_by_id = {item.id: item for item in menu_items}
+    if len(menu_by_id) != len(set(menu_ids)):
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
+    for payload_item in payload.items:
+        menu_item = menu_by_id[payload_item.menu_item_id]
+        db.add(
+            OrderItem(
+                order_id=order.id,
+                menu_item_id=menu_item.id,
+                quantity=payload_item.quantity,
+                unit_price=menu_item.price,
+                subtotal=money(Decimal(menu_item.price) * payload_item.quantity),
+                special_instructions=payload_item.special_instructions,
+            )
+        )
+    await db.flush()
+    order = await load_order_or_404(db, order_id)
+    await recalculate_order(db, order)
+    await write_audit_log(db, request=request, action="order.item_added", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+@router.patch("/{order_id}/pay", response_model=OrderResponse)
+async def pay_order(
+    order_id: uuid.UUID,
+    request: Request,
+    payload: OrderPayRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    if not order.bill_number:
+        year = datetime.now(UTC).year
+        count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
+        order.bill_number = f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
+    order.payment_method = payload.payment_method
+    order.payment_status = payload.payment_status
+    order.status = OrderStatus.billed
+    order.billed_at = datetime.now(UTC)
+    if payload.payment_status == PaymentStatus.paid:
+        await award_order_points(db, order=order)
+    await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+@router.post("/{order_id}/cancel", response_model=OrderResponse)
+async def cancel_order(
+    order_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    order.status = OrderStatus.cancelled
+    await reverse_order_redemption(db, order=order)
+    await write_audit_log(db, request=request, action="order.cancelled", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
+    await db.commit()
+    return await load_order_or_404(db, order.id)
