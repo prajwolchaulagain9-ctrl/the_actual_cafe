@@ -13,8 +13,8 @@ from app.core.cafe_scope import get_default_cafe_id, resolve_cafe_for_user
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import ensure_user_can_access_cafe, require_cafe_owner
-from app.models.domain import AuditStatus, Category, MenuItem, User
+from app.core.security import ensure_user_can_access_cafe, get_optional_current_user, require_cafe_owner
+from app.models.domain import AuditStatus, Category, MenuItem, User, UserRole
 from app.schemas.menu import (
     CategoryCreate,
     CategoryResponse,
@@ -39,8 +39,15 @@ def configure_cloudinary(settings: Settings) -> None:
 
 
 @router.get("/categories", response_model=list[CategoryResponse])
-async def list_categories(cafe_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db)) -> list[Category]:
-    resolved_cafe_id = cafe_id or await get_default_cafe_id(db)
+async def list_categories(
+    cafe_id: uuid.UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+) -> list[Category]:
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+        resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
+    else:
+        resolved_cafe_id = cafe_id or await get_default_cafe_id(db)
     return (
         await db.execute(
             select(Category)
@@ -111,8 +118,12 @@ async def list_menu_items(
     available_only: bool = Query(default=True),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_current_user),
 ) -> list[MenuItem]:
-    resolved_cafe_id = cafe_id or await get_default_cafe_id(db)
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+        resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
+    else:
+        resolved_cafe_id = cafe_id or await get_default_cafe_id(db)
     query = select(MenuItem).where(MenuItem.cafe_id == resolved_cafe_id).order_by(MenuItem.name_en)
     if available_only:
         query = query.where(MenuItem.is_available.is_(True))
