@@ -1,10 +1,10 @@
-# How CaféPro Nepal Works
+# How Swad-Sync Works
 
 This document is the implementation map for future coding work. It describes the current architecture, role rules, endpoint contracts, and the files most likely to matter.
 
 ## High-Level Architecture
 
-CaféPro Nepal is a multi-cafe platform with one backend API and one Next.js frontend.
+Swad-Sync is a multi-cafe platform with one backend API and one Next.js frontend.
 
 - Frontend: Next.js 14 App Router in `frontend/`
 - Backend: FastAPI in `backend/app/`

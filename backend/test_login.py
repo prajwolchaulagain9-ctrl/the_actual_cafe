@@ -3,7 +3,7 @@ import json
 
 def test_login():
     url = "http://localhost:8000/api/v1/auth/login"
-    payload = json.dumps({"email": "admin@cafepro.com", "password": "admin123"}).encode("utf-8")
+    payload = json.dumps({"email": "admin@swad-sync.com", "password": "admin123"}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req) as response:

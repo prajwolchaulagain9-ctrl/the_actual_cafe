@@ -67,7 +67,7 @@ export const useCartStore = create<CartState>()(
       getTotalPrice: () => get().items.reduce((total, item) => total + item.price * item.qty, 0),
     }),
     {
-      name: 'cafepro-cart-storage',
+      name: 'swad-sync-cart-storage',
       storage: createJSONStorage(() => sessionStorage), 
     }
   )

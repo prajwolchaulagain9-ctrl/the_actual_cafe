@@ -1,4 +1,4 @@
-# CafePro Nepal Project Context
+# Swad-Sync Project Context
 
 Read this first when starting work on the repo. It is intentionally compact and points to the files that matter most.
 

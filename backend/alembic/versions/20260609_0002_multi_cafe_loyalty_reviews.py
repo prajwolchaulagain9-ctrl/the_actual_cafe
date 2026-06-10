@@ -55,13 +55,13 @@ def upgrade() -> None:
         sa.text(
             """
             INSERT INTO cafes (id, name, slug, description, is_active, created_at, updated_at)
-            VALUES (:id, 'CaféPro Nepal', 'cafepro-nepal', 'Default cafe workspace', true, now(), now())
+            VALUES (:id, 'Swad-Sync', 'swad-sync', 'Default cafe workspace', true, now(), now())
             ON CONFLICT (slug) DO NOTHING
             """
         ),
         {"id": default_cafe_id},
     )
-    default_cafe_id = bind.execute(sa.text("SELECT id FROM cafes WHERE slug = 'cafepro-nepal'")).scalar()
+    default_cafe_id = bind.execute(sa.text("SELECT id FROM cafes WHERE slug = 'swad-sync'")).scalar()
 
     op.add_column("users", sa.Column("cafe_id", postgresql.UUID(as_uuid=True), nullable=True))
     op.create_index("ix_users_cafe_id", "users", ["cafe_id"])

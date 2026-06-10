@@ -46,8 +46,8 @@ CAFE_DEMOS = [
         "phone": "9801000001",
         "email": "hello@himalayanbrew.demo",
         "image_url": "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Aarav Shrestha", "owner.himalayan@cafepro.com"),
-        "staff": [("Maya Gurung", "staff.himalayan@cafepro.com"), ("Nischal Rai", "barista.himalayan@cafepro.com")],
+        "owner": ("Aarav Shrestha", "owner.himalayan@swad-sync.com"),
+        "staff": [("Maya Gurung", "staff.himalayan@swad-sync.com"), ("Nischal Rai", "barista.himalayan@swad-sync.com")],
         "categories": [
             ("Signature Coffee", "सिग्नेचर कफी"),
             ("Breakfast", "ब्रेकफास्ट"),
@@ -70,8 +70,8 @@ CAFE_DEMOS = [
         "phone": "9801000002",
         "email": "hello@patancourtyard.demo",
         "image_url": "https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Sanjana Maharjan", "owner.patan@cafepro.com"),
-        "staff": [("Rabin Tamang", "staff.patan@cafepro.com"), ("Kriti Shakya", "cashier.patan@cafepro.com")],
+        "owner": ("Sanjana Maharjan", "owner.patan@swad-sync.com"),
+        "staff": [("Rabin Tamang", "staff.patan@swad-sync.com"), ("Kriti Shakya", "cashier.patan@swad-sync.com")],
         "categories": [
             ("Newari Bites", "नेवारी खाजा"),
             ("Tea & Infusions", "चिया"),
@@ -94,8 +94,8 @@ CAFE_DEMOS = [
         "phone": "9801000003",
         "email": "hello@lakesideroastery.demo",
         "image_url": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Kiran Gurung", "owner.pokhara@cafepro.com"),
-        "staff": [("Pema Lama", "staff.pokhara@cafepro.com"), ("Asha KC", "barista.pokhara@cafepro.com")],
+        "owner": ("Kiran Gurung", "owner.pokhara@swad-sync.com"),
+        "staff": [("Pema Lama", "staff.pokhara@swad-sync.com"), ("Asha KC", "barista.pokhara@swad-sync.com")],
         "categories": [
             ("Roastery", "रोस्टरी"),
             ("Sandwiches", "स्यान्डविच"),
@@ -114,12 +114,12 @@ CAFE_DEMOS = [
 ]
 
 CUSTOMERS = [
-    ("Riya Karki", "customer.riya@cafepro.com", "9810000001"),
-    ("Prabin Adhikari", "customer.prabin@cafepro.com", "9810000002"),
-    ("Nima Sherpa", "customer.nima@cafepro.com", "9810000003"),
-    ("Anu Thapa", "customer.anu@cafepro.com", "9810000004"),
-    ("Sujal Basnet", "customer.sujal@cafepro.com", "9810000005"),
-    ("Mina Rai", "customer.mina@cafepro.com", "9810000006"),
+    ("Riya Karki", "customer.riya@swad-sync.com", "9810000001"),
+    ("Prabin Adhikari", "customer.prabin@swad-sync.com", "9810000002"),
+    ("Nima Sherpa", "customer.nima@swad-sync.com", "9810000003"),
+    ("Anu Thapa", "customer.anu@swad-sync.com", "9810000004"),
+    ("Sujal Basnet", "customer.sujal@swad-sync.com", "9810000005"),
+    ("Mina Rai", "customer.mina@swad-sync.com", "9810000006"),
 ]
 
 REVIEW_COMMENTS = [
@@ -388,10 +388,10 @@ async def seed_db():
         platform_admin = await get_or_create_user(
             db,
             name="Platform Admin",
-            email="admin@cafepro.com",
+            email="admin@swad-sync.com",
             role=UserRole.platform_admin,
         )
-        await get_or_create_user(db, name="System Admin", email="system@cafepro.com", role=UserRole.admin)
+        await get_or_create_user(db, name="System Admin", email="system@swad-sync.com", role=UserRole.admin)
 
         cafes = []
         for demo in CAFE_DEMOS:
@@ -400,7 +400,7 @@ async def seed_db():
         if not (await db.execute(select(LoyaltyRule))).scalar_one_or_none():
             db.add(
                 LoyaltyRule(
-                    name="CaféPro Rewards",
+                    name="Swad-Sync Rewards",
                     earn_rate=Decimal("0.0200"),
                     redeem_rate=Decimal("1.0000"),
                     minimum_points=50,
@@ -419,8 +419,8 @@ async def seed_db():
         await db.commit()
         print("Demo database seeding complete.")
         print("Logins:")
-        print(f"  platform admin: admin@cafepro.com / {PASSWORD}")
-        print(f"  system admin:   system@cafepro.com / {PASSWORD}")
+        print(f"  platform admin: admin@swad-sync.com / {PASSWORD}")
+        print(f"  system admin:   system@swad-sync.com / {PASSWORD}")
         for demo in CAFE_DEMOS:
             print(f"  cafe owner:     {demo['owner'][1]} / {PASSWORD}")
         print(f"  staff sample:   {CAFE_DEMOS[0]['staff'][0][1]} / {PASSWORD}")

@@ -46,7 +46,7 @@ export default function LandingPage() {
             <span className="text-white font-fraunces text-2xl font-bold">CP</span>
           </div>
           <h1 className="text-white font-fraunces text-3xl font-semibold tracking-wide shadow-black/50 drop-shadow-md">SwadSync</h1>
-          <p className="text-white/90 font-devanagari text-[16px] mt-1 shadow-black/50 drop-shadow-md">क्याफेप्रो नेपाल</p>
+          <p className="text-white/90 font-devanagari text-[16px] mt-1 shadow-black/50 drop-shadow-md">स्वाद-सिंक</p>
         </div>
       </motion.div>
 

@@ -24,14 +24,14 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen w-full bg-paper flex flex-col md:flex-row font-sora">
       <div className="md:hidden h-14 bg-ink text-white flex items-center justify-between px-4 sticky top-0 z-40">
-        <h1 className="font-bold text-lg">CaféPro Staff</h1>
+        <h1 className="font-bold text-lg">Swad-Sync Staff</h1>
         <button onClick={handleLogout} className="p-2 text-white/80 hover:text-white"><LogOut size={20} /></button>
       </div>
 
       <div className="hidden md:flex w-24 lg:w-64 bg-ink flex-col h-screen sticky top-0 z-40">
         <div className="h-20 flex items-center justify-center lg:justify-start lg:px-6 border-b border-white/10">
           <div className="w-10 h-10 bg-saffron rounded-xl flex items-center justify-center font-bold text-white shrink-0">CP</div>
-          <h1 className="font-bold text-white ml-3 hidden lg:block">CaféPro Staff</h1>
+          <h1 className="font-bold text-white ml-3 hidden lg:block">Swad-Sync Staff</h1>
         </div>
         <div className="flex-1 py-6 px-3 flex flex-col gap-2">
           {navItems.map((item) => (

@@ -93,7 +93,7 @@ export default function LoginForm() {
           <span className="text-white font-fraunces text-2xl font-bold">CP</span>
         </div>
         <h1 className="font-fraunces text-[28px] text-ink font-semibold">SwadSync</h1>
-        <p className="font-devanagari text-ink-soft text-sm mt-1 opacity-85">क्याफेप्रो नेपाल</p>
+        <p className="font-devanagari text-ink-soft text-sm mt-1 opacity-85">स्वाद-सिंक</p>
       </div>
 
       <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">

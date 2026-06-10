@@ -21,13 +21,13 @@ cd D:\actual_product\cafepro-nepal\backend
 Demo logins:
 
 ```text
-platform admin: admin@cafepro.com / demo1234
-system admin:   system@cafepro.com / demo1234
-owner:          owner.himalayan@cafepro.com / demo1234
-owner:          owner.patan@cafepro.com / demo1234
-owner:          owner.pokhara@cafepro.com / demo1234
-staff:          staff.himalayan@cafepro.com / demo1234
-customer:       customer.riya@cafepro.com / demo1234
+platform admin: admin@swad-sync.com / demo1234
+system admin:   system@swad-sync.com / demo1234
+owner:          owner.himalayan@swad-sync.com / demo1234
+owner:          owner.patan@swad-sync.com / demo1234
+owner:          owner.pokhara@swad-sync.com / demo1234
+staff:          staff.himalayan@swad-sync.com / demo1234
+customer:       customer.riya@swad-sync.com / demo1234
 ```
 
 Manual startup:
@@ -209,13 +209,13 @@ The demo seed is idempotent for core cafes/users/menu rows and creates realistic
 Demo logins:
 
 ```text
-platform admin: admin@cafepro.com / demo1234
-system admin:   system@cafepro.com / demo1234
-owner:          owner.himalayan@cafepro.com / demo1234
-owner:          owner.patan@cafepro.com / demo1234
-owner:          owner.pokhara@cafepro.com / demo1234
-staff:          staff.himalayan@cafepro.com / demo1234
-customer:       customer.riya@cafepro.com / demo1234
+platform admin: admin@swad-sync.com / demo1234
+system admin:   system@swad-sync.com / demo1234
+owner:          owner.himalayan@swad-sync.com / demo1234
+owner:          owner.patan@swad-sync.com / demo1234
+owner:          owner.pokhara@swad-sync.com / demo1234
+staff:          staff.himalayan@swad-sync.com / demo1234
+customer:       customer.riya@swad-sync.com / demo1234
 ```
 
 Frontend manually:

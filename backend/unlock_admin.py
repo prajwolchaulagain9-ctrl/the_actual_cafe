@@ -24,14 +24,14 @@ def unlock():
     with engine.connect() as conn:
         result = conn.execute(text(
             "UPDATE users SET failed_login_attempts = 0, locked_until = NULL "
-            "WHERE email = 'admin@cafepro.com' RETURNING id, email, locked_until"
+            "WHERE email = 'admin@swad-sync.com' RETURNING id, email, locked_until"
         ))
         row = result.fetchone()
         conn.commit()
         if row:
             print(f"✅ Unlocked DB account: {row[1]}")
         else:
-            print("⚠️  admin@cafepro.com not found in DB")
+            print("⚠️  admin@swad-sync.com not found in DB")
 
     # 2) Clear Redis lock keys
     try:

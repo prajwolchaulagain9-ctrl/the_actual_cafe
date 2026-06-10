@@ -1,7 +1,7 @@
 'use client';
 
 export function getGuestSessionId(): string {
-  const key = 'cafepro-guest-session';
+  const key = 'swad-sync-guest-session';
   const existing = sessionStorage.getItem(key);
   if (existing) return existing;
   const id = `guest:${crypto.randomUUID()}`;
@@ -10,11 +10,11 @@ export function getGuestSessionId(): string {
 }
 
 export function setQrContext(cafeId: string, tableId: string, qrToken: string): void {
-  sessionStorage.setItem('cafepro-qr-context', JSON.stringify({ cafeId, tableId, qrToken }));
+  sessionStorage.setItem('swad-sync-qr-context', JSON.stringify({ cafeId, tableId, qrToken }));
 }
 
 export function getQrContext(): { cafeId: string; tableId: string; qrToken: string } | null {
-  const raw = sessionStorage.getItem('cafepro-qr-context');
+  const raw = sessionStorage.getItem('swad-sync-qr-context');
   if (!raw) return null;
   try {
     return JSON.parse(raw);

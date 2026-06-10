@@ -1,6 +1,6 @@
-# CafePro Nepal Frontend
+# Swad-Sync Frontend
 
-This is the Next.js 14 App Router frontend for CafePro Nepal. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
+This is the Next.js 14 App Router frontend for Swad-Sync. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
 
 Read the root `PROJECT_CONTEXT.md` first for the full product map.
 
