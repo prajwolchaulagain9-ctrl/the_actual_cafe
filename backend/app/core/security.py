@@ -107,7 +107,7 @@ def set_auth_cookies(
     csrf_token: str,
     settings: Settings,
 ) -> None:
-    is_prod = settings.environment == "production"
+    is_prod = settings.environment.strip().lower() == "production"
     samesite_policy = "none" if is_prod else "lax"
     
     response.set_cookie(
@@ -140,7 +140,7 @@ def set_auth_cookies(
 
 
 def clear_auth_cookies(response: Response, settings: Settings | None = None) -> None:
-    is_prod = settings.environment == "production" if settings else False
+    is_prod = settings.environment.strip().lower() == "production" if settings else False
     samesite_policy = "none" if is_prod else "lax"
     for name, path in ((ACCESS_COOKIE, "/"), (REFRESH_COOKIE, "/api/v1/auth"), (CSRF_COOKIE, "/")):
         response.delete_cookie(name, path=path, secure=is_prod, samesite=samesite_policy)
