@@ -37,6 +37,7 @@ api.interceptors.response.use(
     const isAuthRequest =
       requestUrl.includes('/auth/login') ||
       requestUrl.includes('/auth/register-customer') ||
+      requestUrl.includes('/auth/me') ||
       requestUrl.includes('/auth/refresh') ||
       requestUrl.includes('/auth/google');
 

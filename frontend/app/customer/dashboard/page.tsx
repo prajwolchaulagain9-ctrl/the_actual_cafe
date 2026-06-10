@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Cookies from 'js-cookie';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -15,11 +16,16 @@ export default function CustomerDashboardPage() {
   const [customerName, setCustomerName] = useState<string | null>(null);
 
   useEffect(() => {
+    const loadCustomerName = () => {
+      if (!Cookies.get('access_token')) return Promise.resolve(null);
+      return getMe()
+        .then((user) => (user.role === 'customer' ? user.name : null))
+        .catch(() => null);
+    };
+
     Promise.all([
       listCafes(),
-      getMe()
-        .then((user) => (user.role === 'customer' ? user.name : null))
-        .catch(() => null),
+      loadCustomerName(),
     ])
       .then(([rows, name]) => {
         setCafes(rows);
