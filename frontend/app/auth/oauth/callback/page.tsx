@@ -16,6 +16,9 @@ type AuthCheckError = {
 };
 
 function apiBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    return `${window.location.origin}/api/v1`;
+  }
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 }
 

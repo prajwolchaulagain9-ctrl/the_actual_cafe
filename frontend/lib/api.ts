@@ -6,8 +6,22 @@ function normalizeBaseUrl(url: string): string {
   return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
 }
 
+function defaultApiUrl(): string {
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    return '/api/v1';
+  }
+  return 'http://localhost:8000/api/v1';
+}
+
+function apiBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    return '/api/v1';
+  }
+  return process.env.NEXT_PUBLIC_API_URL || defaultApiUrl();
+}
+
 const api = axios.create({
-  baseURL: normalizeBaseUrl(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'),
+  baseURL: normalizeBaseUrl(apiBaseUrl()),
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
