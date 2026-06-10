@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.core.cafe_scope import slugify
 from app.core.database import AsyncSessionLocal
@@ -254,7 +254,7 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
         ("Packaging Cups", "pcs", 420, 100, 8),
         ("Local Honey", "kg", 6, 2, 850),
     ]
-    if not (await db.execute(select(Inventory).where(Inventory.cafe_id == cafe.id))).scalar_one_or_none():
+    if not (await db.execute(select(Inventory).where(Inventory.cafe_id == cafe.id).limit(1))).scalar_one_or_none():
         for name, unit, stock, threshold, cost in inventory_names:
             db.add(
                 Inventory(
@@ -271,16 +271,17 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
 
 
 async def seed_activity(db, cafe: Cafe) -> None:
-    order_count = await db.scalar(select(func.count(Order.id)).where(Order.cafe_id == cafe.id))
-    if order_count and order_count >= 12:
-        return
-
     users = []
     for name, email, phone in CUSTOMERS:
         user = await get_or_create_user(db, name=name, email=email, role=UserRole.customer, phone=phone)
         users.append((user, phone))
         exists = (
-            await db.execute(select(Customer).where(Customer.cafe_id == cafe.id, Customer.user_id == user.id))
+            await db.execute(
+                select(Customer).where(
+                    Customer.cafe_id == cafe.id,
+                    or_(Customer.user_id == user.id, Customer.phone == phone),
+                )
+            )
         ).scalar_one_or_none()
         if not exists:
             db.add(
@@ -294,8 +295,16 @@ async def seed_activity(db, cafe: Cafe) -> None:
                     total_spent=Decimal("0.00"),
                 )
             )
+        else:
+            exists.user_id = user.id
+            exists.name = name
+            exists.email = email
 
     await db.flush()
+    order_count = await db.scalar(select(func.count(Order.id)).where(Order.cafe_id == cafe.id))
+    if order_count and order_count >= 12:
+        return
+
     menu_items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id))).scalars().all()
     tables = (await db.execute(select(Table).where(Table.cafe_id == cafe.id))).scalars().all()
     staff = (await db.execute(select(User).where(User.cafe_id == cafe.id, User.role == UserRole.staff))).scalars().all()
