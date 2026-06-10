@@ -1,21 +1,30 @@
 'use client';
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, Home, ShoppingBag, Timer } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
+import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
+import { getMe } from '@/lib/services/authService';
 
 export default function MenuLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { getTotalItems } = useCartStore();
+  const { getTotalItems, lastOrderId } = useCartStore();
   const cartCount = getTotalItems();
+  const [customerName, setCustomerName] = useState<string | null>(null);
 
   const isHero = pathname === '/menu';
+
+  useEffect(() => {
+    getMe()
+      .then((user) => setCustomerName(user.role === 'customer' ? user.name : null))
+      .catch(() => setCustomerName(null));
+  }, []);
 
   const navItems = useMemo(() => [
     { label: 'Menu', icon: Home, path: '/menu/browse' },
     { label: 'Cart', icon: ShoppingBag, path: '/menu/cart', badge: cartCount },
-    { label: 'Track', icon: Timer, path: '/menu/track/ORD-147' },
+    { label: 'Track', icon: Timer, path: lastOrderId ? `/menu/track/${lastOrderId}` : null, disabled: !lastOrderId },
     {
       label: 'Waiter',
       icon: Bell,
@@ -26,10 +35,18 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
         }
       },
     },
-  ], [cartCount]);
+  ], [cartCount, lastOrderId]);
 
   return (
     <div className="min-h-screen w-full bg-paper pt-safe relative pb-safe">
+      {!isHero && (
+        <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-border">
+          <div className="max-w-5xl mx-auto min-h-16 px-4 py-2 flex items-center justify-end">
+            <CustomerAccountNav customerName={customerName} lastOrderId={lastOrderId} />
+          </div>
+        </div>
+      )}
+
       <main className={`w-full h-full ${!isHero ? 'pb-20' : ''}`}>
         {children}
       </main>
@@ -40,8 +57,9 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
             {navItems.map((item) => (
               <button 
                 key={item.label}
-                onClick={() => item.action ? item.action() : router.push(item.path)}
-                className={`flex flex-col items-center justify-center w-full h-full gap-1 ${item.path !== '#' && pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft hover:text-ink'}`}
+                onClick={() => item.action ? item.action() : item.path ? router.push(item.path) : undefined}
+                disabled={item.disabled}
+                className={`flex flex-col items-center justify-center w-full h-full gap-1 disabled:opacity-40 disabled:cursor-not-allowed ${item.path && pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft hover:text-ink'}`}
               >
                 <div className="relative">
                   <item.icon size={24} />

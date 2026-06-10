@@ -12,7 +12,9 @@ interface CartState {
   cafeId: string | null;
   tableId: string | null;
   qrToken: string | null;
+  lastOrderId: string | null;
   setContext: (context: { cafeId?: string | null; tableId?: string | null; qrToken?: string | null }) => void;
+  setLastOrderId: (orderId: string | null) => void;
   addItem: (item: Item, qty?: number) => void;
   removeItem: (itemId: string) => void;
   updateQty: (itemId: string, qty: number) => void;
@@ -29,11 +31,13 @@ export const useCartStore = create<CartState>()(
       cafeId: null,
       tableId: null,
       qrToken: null,
+      lastOrderId: null,
       setContext: (context) => set((state) => ({
         cafeId: context.cafeId !== undefined ? context.cafeId : state.cafeId,
         tableId: context.tableId !== undefined ? context.tableId : state.tableId,
         qrToken: context.qrToken !== undefined ? context.qrToken : state.qrToken,
       })),
+      setLastOrderId: (orderId) => set({ lastOrderId: orderId }),
       addItem: (item, qty = 1) => {
         set((state) => {
           const existing = state.items.find((i) => i.id === item.id);

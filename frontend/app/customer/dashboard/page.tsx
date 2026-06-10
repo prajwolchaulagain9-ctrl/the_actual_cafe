@@ -4,15 +4,18 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { LogIn, MapPin, ShieldCheck, Star, Store, UserRound } from 'lucide-react';
+import { Gift, MapPin, MessageSquare, ReceiptText, ShieldCheck, Star, Store } from 'lucide-react';
 import { listCafes, type CafePublic } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
 import { EmptyState, LoadingSkeleton } from '@/components/shared';
+import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
+import { useCartStore } from '@/store/cartStore';
 
 export default function CustomerDashboardPage() {
   const [cafes, setCafes] = useState<CafePublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [customerName, setCustomerName] = useState<string | null>(null);
+  const { lastOrderId } = useCartStore();
 
   useEffect(() => {
     Promise.all([
@@ -47,16 +50,7 @@ export default function CustomerDashboardPage() {
               <div className="w-10 h-10 bg-saffron rounded-lg flex items-center justify-center font-bold">CP</div>
               <span className="font-jakarta font-bold">SwadSync</span>
             </div>
-            {customerName ? (
-              <div className="min-h-11 max-w-[48vw] px-4 rounded-lg bg-white/15 border border-white/25 backdrop-blur-md flex items-center gap-2 text-sm font-semibold">
-                <UserRound size={16} className="shrink-0" />
-                <span className="truncate">{customerName}</span>
-              </div>
-            ) : (
-              <Link href="/auth/login" className="min-h-11 px-4 rounded-lg bg-white/15 border border-white/25 backdrop-blur-md flex items-center gap-2 text-sm font-semibold">
-                <LogIn size={16} /> Sign in
-              </Link>
-            )}
+            <CustomerAccountNav customerName={customerName} lastOrderId={lastOrderId} tone="dark" />
           </div>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
             <h1 className="font-fraunces text-4xl md:text-5xl font-semibold leading-tight max-w-2xl">Order from your cafe, earn rewards, and leave reviews.</h1>
@@ -65,8 +59,24 @@ export default function CustomerDashboardPage() {
         </div>
       </section>
 
-      <section className="max-w-5xl mx-auto px-4 py-6 md:py-8">
+      <section id="cafes" className="max-w-5xl mx-auto px-4 py-6 md:py-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+          {customerName && (
+            <>
+              <Link href={lastOrderId ? `/menu/track/${lastOrderId}` : '#cafes'} className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
+                <ReceiptText size={20} className="text-saffron" />
+                <span className="text-sm font-semibold text-ink">{lastOrderId ? 'Track latest order' : 'Start an order'}</span>
+              </Link>
+              <a href="#cafes" className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
+                <MessageSquare size={20} className="text-forest" />
+                <span className="text-sm font-semibold text-ink">Review after ordering</span>
+              </a>
+              <a href="#cafes" className="bg-white border border-border rounded-lg p-4 flex items-center gap-3 hover:shadow-card transition-shadow">
+                <Gift size={20} className="text-crimson" />
+                <span className="text-sm font-semibold text-ink">Use loyalty points</span>
+              </a>
+            </>
+          )}
           {[
             { icon: Store, label: 'Multi-cafe menus' },
             { icon: ShieldCheck, label: 'Login for loyalty points' },

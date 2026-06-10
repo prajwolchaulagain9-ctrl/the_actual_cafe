@@ -9,7 +9,7 @@ import { EmptyState, PriceTag, Toast, type ToastType } from '@/components/shared
 
 export default function CartPage() {
   const router = useRouter();
-  const { items, updateQty, removeItem, getTotalPrice, clearCart } = useCartStore();
+  const { items, updateQty, removeItem, getTotalPrice, clearCart, setLastOrderId } = useCartStore();
   
   const [notes, setNotes] = useState('');
   const [phone, setPhone] = useState('');
@@ -26,9 +26,11 @@ export default function CartPage() {
   const handlePlaceOrder = () => {
     setIsOrdering(true);
     setTimeout(() => {
+      const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+      setLastOrderId(orderId);
       setIsOrdering(false);
       clearCart();
-      router.push('/menu/track/ORD-147');
+      router.push(`/menu/track/${orderId}`);
     }, 1500);
   };
 

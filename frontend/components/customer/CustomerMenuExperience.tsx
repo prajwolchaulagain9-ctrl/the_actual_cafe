@@ -1,12 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, ShieldAlert, Star, UserRound } from 'lucide-react';
+import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, ShieldAlert, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
+import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
@@ -36,7 +36,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const qrToken = searchParams.get('qr');
-  const { items, addItem, updateQty, removeItem, clearCart, setContext, getTotalItems, getTotalPrice } = useCartStore();
+  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
 
   const [data, setData] = useState<CafePublicMenu | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -127,6 +127,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
         })),
       });
       setLastOrder(order);
+      setLastOrderId(order.id);
       clearCart();
       setCheckoutOpen(false);
     } finally {
@@ -168,14 +169,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
             <h1 className="font-fraunces text-lg font-semibold text-ink truncate">{data.cafe.name}</h1>
             <p className="text-xs text-ink-soft truncate">{data.table ? `Table ${data.table.name}` : data.cafe.address || 'Takeaway menu'}</p>
           </div>
-          {isLoggedIn ? (
-            <div className="min-h-11 max-w-[34vw] px-3 rounded-lg border border-border text-sm font-semibold flex items-center gap-2 text-ink">
-              <UserRound size={16} className="shrink-0" />
-              <span className="truncate">{customerName || 'Customer'}</span>
-            </div>
-          ) : (
-            <Link href="/auth/login" className="min-h-11 px-3 rounded-lg border border-border text-sm font-semibold flex items-center">Login</Link>
-          )}
+          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} cafeId={cafeId} lastOrderId={lastOrder?.id} />
         </div>
       </header>
 
