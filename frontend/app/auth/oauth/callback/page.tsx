@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { getMe } from '@/lib/services/authService';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { completeOAuthSignIn, getMe } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { useAuthStore } from '@/store/authStore';
 
@@ -26,8 +26,9 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export default function OAuthCallbackPage() {
+function OAuthCallbackContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
 
@@ -35,10 +36,14 @@ export default function OAuthCallbackPage() {
     let active = true;
 
     async function finishSignIn() {
+      const ticket = searchParams?.get('ticket');
       let lastError: AuthCheckError | null = null;
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
+          if (ticket && attempt === 0) {
+            await completeOAuthSignIn(ticket);
+          }
           const user = await getMe();
           if (!active) return;
           const role = user.role.toUpperCase() as AppRole;
@@ -61,7 +66,7 @@ export default function OAuthCallbackPage() {
     return () => {
       active = false;
     };
-  }, [router, setUser]);
+  }, [router, searchParams, setUser]);
 
   return (
     <main className="min-h-screen bg-paper flex items-center justify-center px-4">
@@ -83,5 +88,23 @@ export default function OAuthCallbackPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function OAuthCallbackPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-paper flex items-center justify-center px-4">
+          <div className="w-full max-w-sm bg-white border border-border rounded-2xl shadow-card p-6 text-center">
+            <Loader2 size={28} className="mx-auto animate-spin text-saffron" />
+            <h1 className="mt-4 font-jakarta text-xl font-bold text-ink">Continuing sign-in</h1>
+            <p className="mt-2 text-sm text-ink-soft">Checking your Google session...</p>
+          </div>
+        </main>
+      }
+    >
+      <OAuthCallbackContent />
+    </Suspense>
   );
 }

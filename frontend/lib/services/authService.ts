@@ -36,6 +36,11 @@ export async function registerCustomer(payload: CustomerRegisterRequest): Promis
   return res.data;
 }
 
+export async function completeOAuthSignIn(ticket: string): Promise<{ message: string }> {
+  const res = await api.post('/auth/oauth/complete', { ticket });
+  return res.data;
+}
+
 // POST /api/v1/auth/logout
 export async function logout(): Promise<void> {
   await api.post('/auth/logout');

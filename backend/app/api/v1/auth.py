@@ -1,7 +1,8 @@
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
@@ -34,7 +35,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.domain import AuditStatus, PasswordHistory, User, UserRole
-from app.schemas.auth import AuthMeResponse, AuthMessageResponse, CustomerRegisterRequest, LoginRequest, PasswordChangeRequest, PasswordSetRequest, UserResponse, validate_password_policy
+from app.schemas.auth import AuthMeResponse, AuthMessageResponse, CustomerRegisterRequest, LoginRequest, OAuthCompleteRequest, PasswordChangeRequest, PasswordSetRequest, UserResponse, validate_password_policy
 from app.utils.audit import write_audit_log
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -43,10 +44,18 @@ PERMANENT_LOCK_UNTIL = datetime(9999, 12, 31, tzinfo=UTC)
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+OAUTH_TICKET_TTL_SECONDS = 90
 
 
 def now_utc() -> datetime:
     return datetime.now(UTC)
+
+
+def with_query_param(url: str, key: str, value: str) -> str:
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query[key] = value
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 async def _record_failed_login(db: AsyncSession, redis: Redis, request: Request, user: User | None) -> None:
@@ -264,9 +273,50 @@ async def google_oauth_callback(
     user.last_login_at = now_utc()
     await db.commit()
 
-    response = RedirectResponse(settings.frontend_auth_redirect_url)
+    ticket = token_urlsafe(48)
+    ticket_key = f"oauth-ticket:google:{sanitize_redis_value(ticket)}"
+    await redis.set(
+        ticket_key,
+        json.dumps(
+            {
+                "access_token": app_access_token,
+                "refresh_token": refresh_token,
+                "csrf_token": csrf_token,
+            }
+        ),
+        ex=OAUTH_TICKET_TTL_SECONDS,
+    )
+
+    response = RedirectResponse(with_query_param(settings.frontend_auth_redirect_url, "ticket", ticket))
     set_auth_cookies(response, access_token=app_access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
     return response
+
+
+@router.post("/oauth/complete", response_model=AuthMessageResponse)
+@limiter.limit("20/hour")
+async def complete_oauth_sign_in(
+    request: Request,
+    response: Response,
+    payload: OAuthCompleteRequest,
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    ticket_key = f"oauth-ticket:google:{sanitize_redis_value(payload.ticket)}"
+    ticket_payload = await redis.get(ticket_key)
+    if not ticket_payload:
+        raise HTTPException(status_code=401, detail={"code": "OAUTH_SESSION_EXPIRED", "message": "Google sign-in expired. Please try again."})
+    await redis.delete(ticket_key)
+
+    try:
+        tokens = json.loads(ticket_payload)
+        access_token = str(tokens["access_token"])
+        refresh_token = str(tokens["refresh_token"])
+        csrf_token = str(tokens["csrf_token"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=401, detail={"code": "OAUTH_SESSION_INVALID", "message": "Google sign-in failed. Please try again."}) from exc
+
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    return AuthMessageResponse(message="Google sign-in completed.")
 
 
 @router.post("/refresh", response_model=AuthMessageResponse)

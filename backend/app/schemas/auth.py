@@ -43,6 +43,10 @@ class PasswordSetRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class OAuthCompleteRequest(BaseModel):
+    ticket: str = Field(min_length=16, max_length=256, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class UserResponse(BaseModel):
     id: uuid.UUID
     cafe_id: uuid.UUID | None = None
