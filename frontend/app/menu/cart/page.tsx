@@ -2,36 +2,66 @@
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Phone, Loader2 } from 'lucide-react';
+import { ChevronLeft, Phone, Loader2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '@/store/cartStore';
 import { EmptyState, PriceTag, Toast, type ToastType } from '@/components/shared';
+import { createOrder } from '@/lib/services/orderService';
+import { useAuthStore } from '@/store/authStore';
 
 export default function CartPage() {
   const router = useRouter();
-  const { items, updateQty, removeItem, getTotalPrice, clearCart, setLastOrderId } = useCartStore();
-  
+  const { items, updateQty, removeItem, getTotalPrice, clearCart, setLastOrderId, cafeId, tableId, qrToken } = useCartStore();
+  const { user } = useAuthStore();
+
   const [notes, setNotes] = useState('');
   const [phone, setPhone] = useState('');
   const [isOrdering, setIsOrdering] = useState(false);
-  const [toast, setToast] = useState<{msg: string, type: ToastType} | null>(null);
-  
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [mounted, setMounted] = useState(false);
+
   useEffect(() => setMounted(true), []);
 
   const subtotal = getTotalPrice();
   const vat = subtotal * 0.13;
   const total = subtotal + vat;
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
+    if (!cafeId && !qrToken) {
+      setToast({ msg: 'No cafe selected. Please go back and choose a cafe.', type: 'error' });
+      return;
+    }
+
     setIsOrdering(true);
-    setTimeout(() => {
-      const orderId = `ORD-${Date.now().toString().slice(-6)}`;
-      setLastOrderId(orderId);
-      setIsOrdering(false);
+    try {
+      const orderPayload = {
+        cafe_id: cafeId || undefined,
+        table_id: tableId || undefined,
+        qr_token: qrToken || undefined,
+        order_type: (tableId || qrToken ? 'dine_in' : 'takeaway') as 'dine_in' | 'takeaway',
+        notes: notes.trim() || undefined,
+        items: items.map((item) => ({
+          menu_item_id: item.id,
+          quantity: item.qty,
+          special_instructions: item.specialInstructions || undefined,
+        })),
+      };
+
+      const order = await createOrder(orderPayload);
+      setLastOrderId(order.id);
       clearCart();
-      router.push(`/menu/track/${orderId}`);
-    }, 1500);
+      router.push(`/menu/track/${order.id}`);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { error?: { code?: string; message?: string } } } })?.response?.data?.error;
+      if (detail?.code === 'LOGIN_REQUIRED') {
+        setToast({ msg: 'Please log in to place an order.', type: 'error' });
+        setTimeout(() => router.push('/auth/login'), 1500);
+      } else {
+        setToast({ msg: detail?.message || 'Could not place order. Please try again.', type: 'error' });
+      }
+    } finally {
+      setIsOrdering(false);
+    }
   };
 
   if (!mounted) return null;
@@ -46,9 +76,9 @@ export default function CartPage() {
           <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">Your Order</h1>
         </div>
         <div className="flex-1 flex items-center justify-center pt-20">
-          <EmptyState 
-            icon="☕" 
-            title="Your cart is empty" 
+          <EmptyState
+            icon="☕"
+            title="Your cart is empty"
             actionLabel="Browse Menu"
             onAction={() => router.push('/menu/browse')}
           />
@@ -70,10 +100,21 @@ export default function CartPage() {
       </div>
 
       <div className="p-4 flex flex-col gap-4">
+        {/* Not authenticated and no QR context warning */}
+        {!user && !qrToken && (
+          <div className="bg-turmeric-light border border-turmeric/30 rounded-xl px-4 py-3 flex items-start gap-3">
+            <AlertCircle size={18} className="text-turmeric shrink-0 mt-0.5" />
+            <p className="text-sm text-ink-soft">
+              You&apos;re not logged in. <button onClick={() => router.push('/auth/login')} className="font-semibold text-saffron underline">Log in</button> to earn loyalty points, or continue as guest if ordering from a table QR.
+            </p>
+          </div>
+        )}
+
+        {/* Cart items */}
         <div className="bg-white rounded-2xl shadow-sm border border-border overflow-hidden">
           <AnimatePresence>
             {items.map((item, idx) => (
-              <motion.div 
+              <motion.div
                 key={item.id}
                 layout
                 initial={{ opacity: 0, height: 0 }}
@@ -92,10 +133,7 @@ export default function CartPage() {
                   <div className="mt-auto flex items-center justify-between pt-2">
                     <span className="text-[13px] text-ink-soft">₨ {item.price}</span>
                     <div className="flex items-center gap-3 bg-paper-dark rounded-pill px-2 py-0.5">
-                      <button onClick={() => {
-                        if(item.qty <= 1) removeItem(item.id);
-                        else updateQty(item.id, item.qty - 1);
-                      }} className="w-6 h-6 flex items-center justify-center font-bold text-ink">-</button>
+                      <button onClick={() => { if (item.qty <= 1) removeItem(item.id); else updateQty(item.id, item.qty - 1); }} className="w-6 h-6 flex items-center justify-center font-bold text-ink">-</button>
                       <span className="text-sm font-bold text-ink w-3 text-center">{item.qty}</span>
                       <button onClick={() => updateQty(item.id, item.qty + 1)} className="w-6 h-6 flex items-center justify-center font-bold text-ink">+</button>
                     </div>
@@ -107,30 +145,36 @@ export default function CartPage() {
           </AnimatePresence>
         </div>
 
+        {/* Kitchen notes */}
         <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
           <label className="text-sm font-semibold text-ink">Anything else for the kitchen?</label>
-          <textarea 
+          <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value.slice(0, 200))}
+            placeholder="e.g. no onions, extra sauce…"
             className="w-full h-[80px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm"
           />
           <div className="text-right text-[10px] text-ink-soft">{notes.length}/200</div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
-          <div className="flex items-center gap-2 mb-1">
-            <Phone size={16} className="text-ink-soft" />
-            <label className="text-sm font-semibold text-ink">Your number <span className="font-normal text-ink-soft">(optional — for points)</span></label>
+        {/* Phone (optional, for guest loyalty hint) */}
+        {!user && (
+          <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
+            <div className="flex items-center gap-2 mb-1">
+              <Phone size={16} className="text-ink-soft" />
+              <label className="text-sm font-semibold text-ink">Your number <span className="font-normal text-ink-soft">(optional — for points)</span></label>
+            </div>
+            <input
+              type="tel"
+              placeholder="+977 98XXXXXXXX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="w-full h-12 px-4 rounded-xl border border-border focus:border-saffron outline-none text-base"
+            />
           </div>
-          <input 
-            type="tel"
-            placeholder="+977 98XXXXXXXX"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full h-12 px-4 rounded-xl border border-border focus:border-saffron outline-none text-base"
-          />
-        </div>
+        )}
 
+        {/* Totals */}
         <div className="bg-paper-dark rounded-2xl p-4 flex flex-col gap-2 mt-2">
           <div className="flex justify-between text-sm text-ink-soft">
             <span>Subtotal</span>
@@ -149,8 +193,10 @@ export default function CartPage() {
         </div>
       </div>
 
-      <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-border z-40">
-        <button 
+      {/* Sticky place order button */}
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-border z-40">
+        <button
+          id="place-order-btn"
           onClick={handlePlaceOrder}
           disabled={isOrdering}
           className="w-full h-[56px] bg-saffron text-white rounded-xl font-fraunces text-[17px] shadow-elevated active:bg-saffron-dark transition-colors flex items-center justify-center disabled:opacity-80"

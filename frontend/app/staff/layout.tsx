@@ -1,13 +1,18 @@
 'use client';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardList, LayoutDashboard, LayoutGrid, ChefHat, LogOut } from 'lucide-react';
+import { Bell, ClipboardList, LayoutDashboard, LayoutGrid, ChefHat, LogOut, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { io, Socket } from 'socket.io-client';
+
+type WaiterAlert = { order_id: string; table_name: string | null; message: string; ts: number };
 
 export default function StaffLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { logout } = useAuthStore();
+  const socketRef = useRef<Socket | null>(null);
+  const [waiterAlerts, setWaiterAlerts] = useState<WaiterAlert[]>([]);
 
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' },
@@ -17,17 +22,71 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   ];
 
   const handleLogout = () => {
+    socketRef.current?.disconnect();
     logout();
     router.push('/auth/login');
   };
 
+  // Connect to Socket.io and listen for waiter:call
+  useEffect(() => {
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
+
+    // access_token is httpOnly — we cannot read it via document.cookie.
+    // Instead connect with withCredentials:true so the browser sends all cookies
+    // during the WebSocket upgrade; the server extracts access_token from the header.
+    const socket = io(socketUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      withCredentials: true,
+      reconnectionAttempts: 5,
+    });
+
+    socket.on('waiter:call', (data: Omit<WaiterAlert, 'ts'>) => {
+      setWaiterAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.slice(0, 4)]);
+      // Play a soft notification sound if supported
+      try {
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      } catch { /* audio not available */ }
+    });
+
+    socketRef.current = socket;
+    return () => { socket.disconnect(); };
+  }, []);
+
+  const dismissAlert = (ts: number) =>
+    setWaiterAlerts((prev) => prev.filter((a) => a.ts !== ts));
+
   return (
     <div className="min-h-screen w-full bg-paper flex flex-col md:flex-row font-sora">
+      {/* Mobile top bar */}
       <div className="md:hidden h-14 bg-ink text-white flex items-center justify-between px-4 sticky top-0 z-40">
         <h1 className="font-bold text-lg">Swad-Sync Staff</h1>
-        <button onClick={handleLogout} className="p-2 text-white/80 hover:text-white"><LogOut size={20} /></button>
+        <div className="flex items-center gap-2">
+          {waiterAlerts.length > 0 && (
+            <button
+              onClick={() => router.push('/staff/kitchen')}
+              className="relative p-2 text-turmeric"
+            >
+              <Bell size={20} />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-crimson rounded-full" />
+            </button>
+          )}
+          <button onClick={handleLogout} className="p-2 text-white/80 hover:text-white">
+            <LogOut size={20} />
+          </button>
+        </div>
       </div>
 
+      {/* Desktop sidebar */}
       <div className="hidden md:flex w-24 lg:w-64 bg-ink flex-col h-screen sticky top-0 z-40">
         <div className="h-20 flex items-center justify-center lg:justify-start lg:px-6 border-b border-white/10">
           <div className="w-10 h-10 bg-saffron rounded-xl flex items-center justify-center font-bold text-white shrink-0">CP</div>
@@ -44,6 +103,11 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             >
               <item.icon size={24} />
               <span className="font-medium hidden lg:block">{item.label}</span>
+              {item.label === 'Kitchen' && waiterAlerts.length > 0 && (
+                <span className="ml-auto hidden lg:flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
+                  {waiterAlerts.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -55,21 +119,40 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
 
+      {/* Main content */}
       <main className="flex-1 flex flex-col min-h-0 overflow-auto pb-20 md:pb-0">
+        {/* Waiter alert bar (desktop) */}
+        {waiterAlerts.length > 0 && (
+          <div className="hidden md:block">
+            {waiterAlerts.slice(0, 2).map((alert) => (
+              <div key={alert.ts} className="bg-turmeric-light border-b border-turmeric/40 px-6 py-2.5 flex items-center gap-3">
+                <Bell size={16} className="text-turmeric shrink-0" />
+                <p className="text-sm font-semibold text-ink flex-1">{alert.message}</p>
+                <button onClick={() => dismissAlert(alert.ts)} className="text-ink-soft hover:text-ink">
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {children}
       </main>
 
+      {/* Mobile bottom nav */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-border flex items-center justify-around h-16 pb-safe z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         {navItems.map((item) => (
           <button
             key={item.label}
             onClick={() => router.push(item.path)}
-            className={`flex flex-col items-center justify-center w-full h-full gap-1 ${
+            className={`relative flex flex-col items-center justify-center w-full h-full gap-1 ${
               pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'
             }`}
           >
             <item.icon size={22} className={pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'} />
             <span className="text-[10px] font-medium">{item.label}</span>
+            {item.label === 'Kitchen' && waiterAlerts.length > 0 && (
+              <span className="absolute top-1.5 right-[22%] w-2 h-2 bg-crimson rounded-full" />
+            )}
           </button>
         ))}
       </div>

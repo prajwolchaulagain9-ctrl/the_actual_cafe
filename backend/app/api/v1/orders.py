@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
 from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_customer, require_staff, user_is_platform_admin
+from app.socket.server import sio
 from app.models.domain import (
     AuditStatus,
     Kot,
@@ -372,3 +373,48 @@ async def cancel_order(
     await write_audit_log(db, request=request, action="order.cancelled", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     await db.commit()
     return await load_order_or_404(db, order.id)
+
+
+@router.post("/{order_id}/call-waiter")
+@limiter.limit("3/minute")
+async def call_waiter(
+    request: Request,
+    order_id: uuid.UUID,
+    access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Customer or QR guest notifies the waiter from the order tracking page."""
+    user = await optional_user_from_cookie(access_token, db, settings)
+    order = await load_order_or_404(db, order_id)
+
+    # Allow only the owning customer or a QR guest whose session matches
+    if user and is_customer_user(user):
+        if order.customer_user_id != user.id:
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Not your order."})
+    elif not order.guest_session_id:
+        # Not a logged-in customer and not a QR-guest order → reject
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Not your order."})
+
+    # Rate-limit: one call per order per 2 minutes
+    rate_key = f"waiter_call:{sanitize_redis_value(str(order_id))}"
+    count = await redis.incr(rate_key)
+    if count == 1:
+        await redis.expire(rate_key, 120)
+    if count > 1:
+        raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Waiter already notified. Please wait 2 minutes."})
+
+    table_name = order.table.name if order.table else None
+    await sio.emit(
+        "waiter:call",
+        {
+            "order_id": str(order_id),
+            "table_name": table_name,
+            "table_id": str(order.table_id) if order.table_id else None,
+            "cafe_id": str(order.cafe_id),
+            "message": f"Table {table_name or 'Takeaway'} needs assistance.",
+        },
+        room="waiters",
+    )
+    return {"ok": True, "message": "Waiter notified."}

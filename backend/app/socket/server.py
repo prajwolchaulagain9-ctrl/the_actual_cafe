@@ -1,6 +1,7 @@
 import time
 import uuid
 from collections import defaultdict, deque
+from http.cookies import SimpleCookie
 from typing import Any
 
 import socketio
@@ -9,7 +10,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
-from app.core.security import decode_token
+from app.core.security import ACCESS_COOKIE, decode_token
 from app.models.domain import AuditStatus, Table, User, UserRole
 from app.utils.audit import write_audit_log
 
@@ -57,10 +58,26 @@ async def audit_socket_failure(action: str, sid: str, data: Any = None) -> None:
         await db.commit()
 
 
+def _extract_cookie_from_environ(environ: dict, name: str) -> str | None:
+    """Extract a cookie value from the ASGI scope headers (WebSocket upgrade request)."""
+    headers: list[tuple[bytes, bytes]] = environ.get("headers", [])
+    for header_name, header_value in headers:
+        if header_name.lower() == b"cookie":
+            cookie: SimpleCookie = SimpleCookie()
+            try:
+                cookie.load(header_value.decode("utf-8", errors="ignore"))
+            except Exception:
+                return None
+            morsel = cookie.get(name)
+            return morsel.value if morsel else None
+    return None
+
+
 @sio.event
 async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
     auth = auth or {}
-    token = auth.get("token")
+    # Prefer explicit token in auth dict; fall back to httpOnly cookie from headers
+    token = auth.get("token") or _extract_cookie_from_environ(environ, ACCESS_COOKIE)
     qr_token = auth.get("qr_token")
     async with AsyncSessionLocal() as db:
         if token:
@@ -69,10 +86,10 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                 if payload.get("typ") != "access":
                     return False
                 user = await db.get(User, uuid.UUID(str(payload["sub"])))
-                if not user or user.role not in {UserRole.admin, UserRole.staff}:
+                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff}:
                     return False
-                await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value})
-                if user.role == UserRole.admin:
+                await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value, "cafe_id": str(user.cafe_id) if user.cafe_id else None})
+                if user.role in {UserRole.admin, UserRole.platform_admin}:
                     await sio.enter_room(sid, "admin")
                 await sio.enter_room(sid, "kitchen")
                 await sio.enter_room(sid, "waiters")
@@ -114,7 +131,7 @@ async def join_room(sid: str, data: dict) -> None:
         await sio.enter_room(sid, allowed)
         return
     if payload.room in {"admin", "kitchen", "waiters"}:
-        if payload.room == "admin" and session.get("role") != "admin":
+        if payload.room == "admin" and session.get("role") not in {"admin", "platform_admin"}:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
         await sio.enter_room(sid, payload.room)

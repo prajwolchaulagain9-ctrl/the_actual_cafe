@@ -105,3 +105,10 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
   const res = await api.patch(`/orders/${orderId}/status`, { status });
   return res.data;
 }
+
+// POST /api/v1/orders/:id/call-waiter — customer or QR guest notifies waiter
+export async function callWaiter(orderId: string): Promise<{ ok: boolean; message: string }> {
+  const res = await api.post(`/orders/${orderId}/call-waiter`);
+  return res.data;
+}
+

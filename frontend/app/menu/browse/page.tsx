@@ -1,13 +1,14 @@
 'use client';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Search, ChevronLeft, X, Loader2 } from 'lucide-react';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Search, ChevronLeft, X, Loader2, Store } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ItemCard, BottomSheet, CartButton, PriceTag } from '@/components/shared';
 import { useCartStore } from '@/store/cartStore';
 import { useFavoriteStore } from '@/store/favoriteStore';
-import { listMenuItems, listCategories, type MenuItemResponse, type CategoryResponse } from '@/lib/services/menuService';
+import { getPublicMenu, listCafes, type CafePublic } from '@/lib/services/cafeService';
+import type { MenuItemResponse, CategoryResponse } from '@/lib/services/menuService';
 import type { Item } from '@/components/shared/ItemCard';
 
 // Adapter: maps backend MenuItemResponse → frontend Item shape
@@ -22,54 +23,75 @@ function toItem(m: MenuItemResponse, categoryName: string): Item {
   };
 }
 
-export default function BrowsePage() {
+function BrowseContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const cafeIdParam = searchParams?.get('cafe') ?? null;
+
   const [activeCategory, setActiveCategory] = useState('All');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');  
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [sheetQty, setSheetQty] = useState(1);
   const [sheetInstructions, setSheetInstructions] = useState('');
   const [mounted, setMounted] = useState(false);
 
-  // Real data state
+  // Cafe picker state
+  const [cafes, setCafes] = useState<CafePublic[]>([]);
+  const [selectedCafeId, setSelectedCafeId] = useState<string | null>(cafeIdParam);
+  const [showCafePicker, setShowCafePicker] = useState(!cafeIdParam);
+  const [loadingCafes, setLoadingCafes] = useState(true);
+
+  // Menu state
   const [rawItems, setRawItems] = useState<MenuItemResponse[]>([]);
   const [apiCategories, setApiCategories] = useState<CategoryResponse[]>([]);
-  const [isLoadingMenu, setIsLoadingMenu] = useState(true);
+  const [cafeName, setCafeName] = useState<string>('');
+  const [isLoadingMenu, setIsLoadingMenu] = useState(false);
+
+  const { items: cartItems, addItem, updateQty, removeItem, getTotalItems, getTotalPrice, setContext } = useCartStore();
+  const favorites = useFavoriteStore((state) => state.favorites);
 
   useEffect(() => {
     setMounted(true);
-    Promise.all([listCategories(), listMenuItems()])
-      .then(([cats, items]) => {
-        setApiCategories(cats.filter(c => c.is_active));
-        setRawItems(items);
+    listCafes()
+      .then(setCafes)
+      .catch(console.error)
+      .finally(() => setLoadingCafes(false));
+  }, []);
+
+  // Load menu whenever selectedCafeId changes
+  useEffect(() => {
+    if (!selectedCafeId) return;
+    setIsLoadingMenu(true);
+    setActiveCategory('All');
+    getPublicMenu(selectedCafeId)
+      .then(({ cafe, categories, items }) => {
+        setCafeName(cafe.name);
+        setApiCategories(categories.filter((c) => c.is_active));
+        setRawItems(items as MenuItemResponse[]);
+        setContext({ cafeId: selectedCafeId });
       })
       .catch(console.error)
       .finally(() => setIsLoadingMenu(false));
-  }, []);
-
-  const { items: cartItems, addItem, updateQty, removeItem, getTotalItems, getTotalPrice } = useCartStore();
-  const favorites = useFavoriteStore(state => state.favorites);
+  }, [selectedCafeId, setContext]);
 
   const categoryNameById: Record<string, string> = {};
-  apiCategories.forEach(c => { categoryNameById[c.id] = c.name_en; });
+  apiCategories.forEach((c) => { categoryNameById[c.id] = c.name_en; });
 
-  const categoryLabels = ['All', 'Favorites', ...apiCategories.map(c => c.name_en)];
+  const categoryLabels = ['All', 'Favorites', ...apiCategories.map((c) => c.name_en)];
 
-  const allItems: Item[] = rawItems.map(m => toItem(m, categoryNameById[m.category_id] || 'Other'));
+  const allItems: Item[] = rawItems.map((m) => toItem(m, categoryNameById[m.category_id] || 'Other'));
 
-  const filteredMenu = allItems.filter(item => {
+  const filteredMenu = allItems.filter((item) => {
     if (activeCategory === 'Favorites') return favorites.includes(item.id);
     if (activeCategory !== 'All' && item.category !== activeCategory) return false;
     if (searchQuery && !item.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   });
 
-  const getCartQty = (id: string) => cartItems.find(i => i.id === id)?.qty || 0;
+  const getCartQty = (id: string) => cartItems.find((i) => i.id === id)?.qty || 0;
 
-  const handleQuickAdd = (item: Item) => {
-    addItem(item, 1);
-  };
+  const handleQuickAdd = (item: Item) => addItem(item, 1);
 
   const handleSheetAdd = () => {
     if (selectedItem) {
@@ -81,8 +103,74 @@ export default function BrowsePage() {
     }
   };
 
+  const handleSelectCafe = (cafe: CafePublic) => {
+    setSelectedCafeId(cafe.id);
+    setShowCafePicker(false);
+    // Update URL without navigation
+    const url = new URL(window.location.href);
+    url.searchParams.set('cafe', cafe.id);
+    window.history.replaceState({}, '', url.toString());
+  };
+
   if (!mounted) return null;
 
+  // Cafe picker screen
+  if (showCafePicker) {
+    return (
+      <div className="flex flex-col min-h-full bg-paper">
+        <div className="h-14 px-4 flex items-center border-b border-border bg-white sticky top-0 z-30">
+          <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
+            <ChevronLeft size={24} />
+          </button>
+          <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">Choose a Cafe</h1>
+        </div>
+
+        <div className="p-5">
+          <p className="text-sm text-ink-soft mb-4">Select a cafe to browse their menu.</p>
+
+          {loadingCafes ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-3 text-ink-soft">
+              <Loader2 size={32} className="animate-spin text-saffron" />
+              <p className="text-sm">Loading cafes…</p>
+            </div>
+          ) : cafes.length === 0 ? (
+            <div className="text-center py-20 text-ink-soft">No cafes available.</div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {cafes.map((cafe) => (
+                <motion.button
+                  key={cafe.id}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => handleSelectCafe(cafe)}
+                  className="bg-white rounded-2xl border border-border p-4 flex items-center gap-4 text-left hover:border-saffron transition-colors shadow-sm"
+                >
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-paper-dark">
+                    {cafe.image_url ? (
+                      <Image src={cafe.image_url} alt={cafe.name} fill sizes="64px" className="object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Store size={24} className="text-ink-soft" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-ink truncate">{cafe.name}</h3>
+                    {cafe.address && <p className="text-xs text-ink-soft mt-0.5 truncate">{cafe.address}</p>}
+                    {cafe.description && (
+                      <p className="text-xs text-ink-soft mt-1 line-clamp-2">{cafe.description}</p>
+                    )}
+                  </div>
+                  <ChevronLeft size={18} className="text-ink-soft shrink-0 rotate-180" />
+                </motion.button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Menu browse screen
   return (
     <div className="flex flex-col min-h-full pb-20 relative bg-paper">
       <div className="sticky top-0 z-30 bg-paper/90 backdrop-blur-md border-b border-border">
@@ -90,7 +178,15 @@ export default function BrowsePage() {
           <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
             <ChevronLeft size={24} />
           </button>
-          <h1 className="font-fraunces text-xl font-semibold text-ink">Menu</h1>
+          <div className="flex flex-col items-center">
+            <h1 className="font-fraunces text-lg font-semibold text-ink leading-tight">{cafeName || 'Menu'}</h1>
+            <button
+              onClick={() => setShowCafePicker(true)}
+              className="text-[10px] text-saffron font-semibold hover:underline"
+            >
+              Change cafe
+            </button>
+          </div>
           <button onClick={() => setIsSearchOpen(!isSearchOpen)} className="p-2 -mr-2 text-ink">
             <Search size={20} />
           </button>
@@ -98,14 +194,14 @@ export default function BrowsePage() {
 
         <AnimatePresence>
           {isSearchOpen && (
-            <motion.div 
+            <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               className="px-4 pb-3 overflow-hidden"
             >
               <div className="relative">
-                <input 
+                <input
                   type="text"
                   autoFocus
                   placeholder="Search drinks, food..."
@@ -124,13 +220,13 @@ export default function BrowsePage() {
         </AnimatePresence>
 
         <div className="px-4 py-3 flex gap-2 overflow-x-auto snap-x snap-mandatory hide-scrollbar">
-          {categoryLabels.map(cat => (
+          {categoryLabels.map((cat) => (
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
               className={`snap-start whitespace-nowrap h-[42px] px-4 rounded-pill font-medium text-sm transition-colors shadow-sm ${
-                activeCategory === cat 
-                  ? 'bg-saffron text-white font-bold' 
+                activeCategory === cat
+                  ? 'bg-saffron text-white font-bold'
                   : 'bg-paper-dark text-ink-soft'
               }`}
             >
@@ -143,16 +239,16 @@ export default function BrowsePage() {
       {isLoadingMenu ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3 text-ink-soft">
           <Loader2 size={32} className="animate-spin text-saffron" />
-          <p className="text-sm">Loading menu...</p>
+          <p className="text-sm">Loading menu…</p>
         </div>
       ) : (
         <div className="p-4 flex flex-col gap-4 overscroll-contain">
           {filteredMenu.map((item, i) => (
-            <motion.div 
+            <motion.div
               key={item.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
+              transition={{ delay: i * 0.04 }}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button')) return;
                 setSelectedItem(item);
@@ -160,7 +256,7 @@ export default function BrowsePage() {
                 setSheetInstructions('');
               }}
             >
-              <ItemCard 
+              <ItemCard
                 variant="customer-list"
                 item={item}
                 cartQty={getCartQty(item.id)}
@@ -175,9 +271,7 @@ export default function BrowsePage() {
             </motion.div>
           ))}
           {filteredMenu.length === 0 && (
-            <div className="py-10 text-center text-ink-soft font-dm-sans">
-              No items found.
-            </div>
+            <div className="py-10 text-center text-ink-soft font-dm-sans">No items found.</div>
           )}
         </div>
       )}
@@ -200,8 +294,10 @@ export default function BrowsePage() {
               <PriceTag amount={selectedItem.price} size="lg" className="mb-6" />
 
               <div className="mb-6">
-                <label className="block text-sm font-semibold text-ink mb-2">Any special requests? <span className="font-normal text-ink-soft">(optional)</span></label>
-                <textarea 
+                <label className="block text-sm font-semibold text-ink mb-2">
+                  Any special requests? <span className="font-normal text-ink-soft">(optional)</span>
+                </label>
+                <textarea
                   value={sheetInstructions}
                   onChange={(e) => setSheetInstructions(e.target.value.slice(0, 200))}
                   placeholder="e.g. Extra hot, no sugar..."
@@ -218,7 +314,7 @@ export default function BrowsePage() {
                 </div>
               </div>
 
-              <button 
+              <button
                 onClick={handleSheetAdd}
                 className="w-full h-[56px] bg-saffron text-white rounded-xl font-fraunces text-[17px] active:bg-saffron-dark shadow-elevated transition-colors"
               >
@@ -229,11 +325,26 @@ export default function BrowsePage() {
         )}
       </BottomSheet>
 
-      <CartButton 
+      <CartButton
         itemCount={getTotalItems()}
         totalPrice={getTotalPrice()}
         onClick={() => router.push('/menu/cart')}
       />
     </div>
+  );
+}
+
+export default function BrowsePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-screen gap-3 text-ink-soft bg-paper">
+          <div className="w-8 h-8 border-4 border-saffron border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm">Loading menu…</p>
+        </div>
+      }
+    >
+      <BrowseContent />
+    </Suspense>
   );
 }
