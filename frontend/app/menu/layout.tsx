@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Home, ShoppingBag, Timer } from 'lucide-react';
+import { Home, ShoppingBag, Timer } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
 import { getMe } from '@/lib/services/authService';
@@ -9,11 +9,19 @@ import { getMe } from '@/lib/services/authService';
 export default function MenuLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { getTotalItems, lastOrderId } = useCartStore();
+  const { getTotalItems, lastOrderId, cafeId, tableId, qrToken } = useCartStore();
   const cartCount = getTotalItems();
   const [customerName, setCustomerName] = useState<string | null>(null);
 
   const isHero = pathname === '/menu';
+  const currentCafeMenuPath = useMemo(() => {
+    if (!cafeId) return '/customer/dashboard#cafes';
+    if (tableId) {
+      const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
+      return `/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`;
+    }
+    return `/customer/cafes/${cafeId}/menu`;
+  }, [cafeId, tableId, qrToken]);
 
   useEffect(() => {
     getMe()
@@ -22,20 +30,10 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
   }, []);
 
   const navItems = useMemo(() => [
-    { label: 'Menu', icon: Home, path: '/menu/browse' },
+    { label: 'Menu', icon: Home, path: currentCafeMenuPath },
     { label: 'Cart', icon: ShoppingBag, path: '/menu/cart', badge: cartCount },
     { label: 'Track', icon: Timer, path: lastOrderId ? `/menu/track/${lastOrderId}` : null, disabled: !lastOrderId },
-    {
-      label: 'Waiter',
-      icon: Bell,
-      path: '#',
-      action: () => {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('waiter_requested'));
-        }
-      },
-    },
-  ], [cartCount, lastOrderId]);
+  ], [cartCount, currentCafeMenuPath, lastOrderId]);
 
   return (
     <div className="min-h-screen w-full bg-paper pt-safe relative pb-safe">
@@ -57,7 +55,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
             {navItems.map((item) => (
               <button 
                 key={item.label}
-                onClick={() => item.action ? item.action() : item.path ? router.push(item.path) : undefined}
+                onClick={() => item.path ? router.push(item.path) : undefined}
                 disabled={item.disabled}
                 className={`flex flex-col items-center justify-center w-full h-full gap-1 disabled:opacity-40 disabled:cursor-not-allowed ${item.path && pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft hover:text-ink'}`}
               >

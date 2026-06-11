@@ -32,11 +32,21 @@ export const useCartStore = create<CartState>()(
       tableId: null,
       qrToken: null,
       lastOrderId: null,
-      setContext: (context) => set((state) => ({
-        cafeId: context.cafeId !== undefined ? context.cafeId : state.cafeId,
-        tableId: context.tableId !== undefined ? context.tableId : state.tableId,
-        qrToken: context.qrToken !== undefined ? context.qrToken : state.qrToken,
-      })),
+      setContext: (context) => set((state) => {
+        const nextCafeId = context.cafeId !== undefined ? context.cafeId : state.cafeId;
+        const nextTableId = context.tableId !== undefined ? context.tableId : state.tableId;
+        const nextQrToken = context.qrToken !== undefined ? context.qrToken : state.qrToken;
+        const contextChanged =
+          state.cafeId !== null &&
+          (state.cafeId !== nextCafeId || state.tableId !== nextTableId || state.qrToken !== nextQrToken);
+
+        return {
+          cafeId: nextCafeId,
+          tableId: nextTableId,
+          qrToken: nextQrToken,
+          items: contextChanged ? [] : state.items,
+        };
+      }),
       setLastOrderId: (orderId) => set({ lastOrderId: orderId }),
       addItem: (item, qty = 1) => {
         set((state) => {

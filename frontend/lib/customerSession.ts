@@ -9,6 +9,10 @@ export function getGuestSessionId(): string {
   return id;
 }
 
+export function getExistingGuestSessionId(): string | null {
+  return sessionStorage.getItem('swad-sync-guest-session');
+}
+
 export function setQrContext(cafeId: string, tableId: string, qrToken: string): void {
   sessionStorage.setItem('swad-sync-qr-context', JSON.stringify({ cafeId, tableId, qrToken }));
 }

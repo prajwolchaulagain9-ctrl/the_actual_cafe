@@ -69,7 +69,7 @@ function BrowseContent() {
         setCafeName(cafe.name);
         setApiCategories(categories.filter((c) => c.is_active));
         setRawItems(items as MenuItemResponse[]);
-        setContext({ cafeId: selectedCafeId });
+        setContext({ cafeId: selectedCafeId, tableId: null, qrToken: null });
       })
       .catch(console.error)
       .finally(() => setIsLoadingMenu(false));

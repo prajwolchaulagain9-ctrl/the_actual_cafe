@@ -4,9 +4,11 @@ import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { MapPin } from 'lucide-react';
 import { ThemeToggle } from '@/components/shared';
+import { useCartStore } from '@/store/cartStore';
 
 export default function LandingPage() {
   const router = useRouter();
+  const { cafeId, tableId, qrToken } = useCartStore();
   
   const featured = [
     { name: 'Everest Cappuccino', price: 250, img: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200' },
@@ -84,16 +86,21 @@ export default function LandingPage() {
 
         <div className="mt-2 pb-safe flex flex-col gap-3">
           <button 
-            onClick={() => router.push('/menu/browse')}
+            onClick={() => {
+              if (!cafeId) {
+                router.push('/customer/dashboard#cafes');
+                return;
+              }
+              if (tableId) {
+                const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
+                router.push(`/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`);
+                return;
+              }
+              router.push(`/customer/cafes/${cafeId}/menu`);
+            }}
             className="w-full h-[56px] bg-saffron text-white rounded-xl font-fraunces text-[17px] shadow-elevated active:bg-saffron-dark transition-colors flex items-center justify-center gap-2"
           >
             Browse Full Menu <span>→</span>
-          </button>
-          <button 
-            onClick={() => alert('Table Reservation flow coming soon!')}
-            className="w-full h-[56px] bg-transparent text-ink border-2 border-ink rounded-xl font-fraunces text-[17px] active:bg-paper-dark transition-colors flex items-center justify-center gap-2"
-          >
-            Reserve a Table
           </button>
           <p className="text-center text-[11px] text-ink-soft mt-3">Free Wi-Fi available · Open until 10 PM</p>
         </div>

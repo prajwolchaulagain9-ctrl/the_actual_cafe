@@ -36,7 +36,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const qrToken = searchParams.get('qr');
-  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
+  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, lastOrderId, getTotalItems, getTotalPrice } = useCartStore();
 
   const [data, setData] = useState<CafePublicMenu | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -169,7 +169,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
             <h1 className="font-fraunces text-lg font-semibold text-ink truncate">{data.cafe.name}</h1>
             <p className="text-xs text-ink-soft truncate">{data.table ? `Table ${data.table.name}` : data.cafe.address || 'Takeaway menu'}</p>
           </div>
-          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} cafeId={cafeId} lastOrderId={lastOrder?.id} />
+          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} cafeId={cafeId} lastOrderId={lastOrder?.id || lastOrderId} />
         </div>
       </header>
 

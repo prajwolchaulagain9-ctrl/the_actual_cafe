@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Phone, Loader2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +8,7 @@ import { useCartStore } from '@/store/cartStore';
 import { EmptyState, PriceTag, Toast, type ToastType } from '@/components/shared';
 import { createOrder } from '@/lib/services/orderService';
 import { useAuthStore } from '@/store/authStore';
+import { getGuestSessionId } from '@/lib/customerSession';
 
 export default function CartPage() {
   const router = useRouter();
@@ -21,6 +22,15 @@ export default function CartPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
+
+  const currentCafeMenuPath = useMemo(() => {
+    if (!cafeId) return '/customer/dashboard#cafes';
+    if (tableId) {
+      const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
+      return `/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`;
+    }
+    return `/customer/cafes/${cafeId}/menu`;
+  }, [cafeId, tableId, qrToken]);
 
   const subtotal = getTotalPrice();
   const vat = subtotal * 0.13;
@@ -38,8 +48,10 @@ export default function CartPage() {
         cafe_id: cafeId || undefined,
         table_id: tableId || undefined,
         qr_token: qrToken || undefined,
+        guest_session_id: !user && qrToken ? getGuestSessionId() : undefined,
         order_type: (tableId || qrToken ? 'dine_in' : 'takeaway') as 'dine_in' | 'takeaway',
         notes: notes.trim() || undefined,
+        customer_phone: phone.trim() || undefined,
         items: items.map((item) => ({
           menu_item_id: item.id,
           quantity: item.qty,
@@ -80,7 +92,7 @@ export default function CartPage() {
             icon="☕"
             title="Your cart is empty"
             actionLabel="Browse Menu"
-            onAction={() => router.push('/menu/browse')}
+            onAction={() => router.push(currentCafeMenuPath)}
           />
         </div>
       </div>

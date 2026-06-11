@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
-import { ItemCard, PriceTag } from '@/components/shared';
-import { useCartStore } from '@/store/cartStore';
+import { Loader2, Search } from 'lucide-react';
+import { ItemCard, PriceTag, Toast, type ToastType } from '@/components/shared';
+import { usePosStore } from '@/store/posStore';
 import { listCategories, listMenuItems, type CategoryResponse, type MenuItemResponse } from '@/lib/services/menuService';
+import { createOrder, type OrderType } from '@/lib/services/orderService';
+import { listTables, type Table } from '@/lib/services/tableService';
 import type { Item } from '@/components/shared/ItemCard';
 
 const fallbackImage = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200';
@@ -20,17 +22,24 @@ function toItem(item: MenuItemResponse, categoryName: string): Item {
 }
 
 export default function POSPage() {
-  const { items, addItem, updateQty, removeItem, getTotalPrice, clearCart } = useCartStore();
+  const { items, addItem, updateQty, removeItem, getTotalPrice, clearCart } = usePosStore();
   const [search, setSearch] = useState('');
   const [menuItems, setMenuItems] = useState<MenuItemResponse[]>([]);
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [orderType, setOrderType] = useState<OrderType>('takeaway');
+  const [tableId, setTableId] = useState('');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([listCategories(), listMenuItems()])
-      .then(([cats, items]) => {
+    Promise.all([listCategories(), listMenuItems(), listTables().catch(() => [])])
+      .then(([cats, items, tableRows]) => {
         setCategories(cats.filter((c) => c.is_active));
         setMenuItems(items);
+        setTables(tableRows);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -41,9 +50,35 @@ export default function POSPage() {
 
   const posItems = useMemo(() => menuItems.map((item) => toItem(item, categoryById[item.category_id] || 'Other')), [menuItems, categoryById]);
 
-  const handleCheckout = () => {
-    clearCart();
-    window.dispatchEvent(new CustomEvent('kot_sent'));
+  const handleCheckout = async () => {
+    if (items.length === 0 || submitting) return;
+    if (orderType === 'dine_in' && !tableId) {
+      setToast({ msg: 'Select a table for dine-in orders.', type: 'error' });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const order = await createOrder({
+        order_type: orderType,
+        table_id: orderType === 'dine_in' ? tableId : undefined,
+        notes: notes.trim() || undefined,
+        items: items.map((item) => ({
+          menu_item_id: item.id,
+          quantity: item.qty,
+        })),
+      });
+      clearCart();
+      setNotes('');
+      setTableId('');
+      setOrderType('takeaway');
+      setToast({ msg: `Order #${order.id.slice(0, 8)} sent to kitchen.`, type: 'success' });
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: { message?: string }; error?: { message?: string } } } })?.response?.data;
+      setToast({ msg: detail?.detail?.message || detail?.error?.message || 'Could not send order.', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -98,19 +133,45 @@ export default function POSPage() {
         </div>
 
         <div className="p-4 border-t border-border bg-paper-dark shrink-0 pb-safe md:pb-4">
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            {(['takeaway', 'dine_in'] as OrderType[]).map((type) => (
+              <button
+                key={type}
+                onClick={() => setOrderType(type)}
+                className={`min-h-10 rounded-lg border text-sm font-semibold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-white text-ink border-border'}`}
+              >
+                {type.replace('_', ' ')}
+              </button>
+            ))}
+          </div>
+          {orderType === 'dine_in' && (
+            <select value={tableId} onChange={(event) => setTableId(event.target.value)} className="mb-3 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-saffron">
+              <option value="">Select table</option>
+              {tables.map((table) => (
+                <option key={table.id} value={table.id}>{table.name}{table.floor ? ` - ${table.floor}` : ''}</option>
+              ))}
+            </select>
+          )}
+          <textarea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value.slice(0, 300))}
+            placeholder="Order notes"
+            className="mb-3 h-20 w-full resize-none rounded-lg border border-border bg-white p-3 text-sm outline-none focus:border-saffron"
+          />
           <div className="flex justify-between mb-4 items-end">
             <span className="font-bold text-ink text-lg">Total</span>
             <PriceTag amount={getTotalPrice()} className="text-2xl font-bold" />
           </div>
           <button 
-            disabled={items.length === 0}
+            disabled={items.length === 0 || submitting}
             onClick={handleCheckout}
             className="w-full h-[52px] bg-forest text-white rounded-xl font-bold text-lg disabled:opacity-50 transition-colors active:bg-forest-dark"
           >
-            Send to Kitchen (KOT)
+            {submitting ? <Loader2 size={22} className="animate-spin mx-auto" /> : 'Send to Kitchen'}
           </button>
         </div>
       </div>
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </div>
   );
 }

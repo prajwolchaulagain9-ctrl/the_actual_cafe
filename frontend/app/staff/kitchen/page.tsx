@@ -1,29 +1,22 @@
 'use client';
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Bell, CheckCircle2, Clock, Loader2, UtensilsCrossed } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, UtensilsCrossed } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
-
-type WaiterAlert = { order_id: string; table_name: string | null; message: string; ts: number };
 
 export default function KitchenPage() {
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
-  const [waiterAlerts, setWaiterAlerts] = useState<WaiterAlert[]>([]);
 
   const loadOrders = useCallback(() => {
-    Promise.all([
-      listRecentOrders({ status: 'pending', limit: 100 }),
-      listRecentOrders({ status: 'confirmed', limit: 100 }),
-      listRecentOrders({ status: 'preparing', limit: 100 }),
-      listRecentOrders({ status: 'ready', limit: 100 }),
-    ])
-      .then((rows) =>
-        setOrders(rows.flat().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)))
-      )
+    listRecentOrders({ limit: 100 })
+      .then((rows) => {
+        const activeRows = rows.filter((order) => ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status));
+        setOrders(activeRows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -33,15 +26,6 @@ export default function KitchenPage() {
     const interval = setInterval(loadOrders, 20_000);
     return () => clearInterval(interval);
   }, [loadOrders]);
-
-  // Auto-dismiss waiter alerts after 60 seconds
-  useEffect(() => {
-    if (waiterAlerts.length === 0) return;
-    const t = setTimeout(() => {
-      setWaiterAlerts((prev) => prev.filter((a) => Date.now() - a.ts < 60_000));
-    }, 5_000);
-    return () => clearTimeout(t);
-  }, [waiterAlerts]);
 
   const moveOrder = async (id: string, newStatus: OrderStatus) => {
     setMovingId(id);
@@ -58,10 +42,6 @@ export default function KitchenPage() {
     } finally {
       setMovingId(null);
     }
-  };
-
-  const dismissAlert = (ts: number) => {
-    setWaiterAlerts((prev) => prev.filter((a) => a.ts !== ts));
   };
 
   const queue = useMemo(
@@ -120,28 +100,6 @@ export default function KitchenPage() {
           </button>
         </div>
       </div>
-
-      {/* Waiter call alerts */}
-      <AnimatePresence>
-        {waiterAlerts.map((alert) => (
-          <motion.div
-            key={alert.ts}
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mb-3 bg-turmeric-light border border-turmeric/40 rounded-xl px-4 py-3 flex items-center gap-3 shrink-0"
-          >
-            <Bell size={20} className="text-turmeric shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-ink text-sm">{alert.message}</p>
-              {alert.table_name && <p className="text-xs text-ink-soft">Table: {alert.table_name}</p>}
-            </div>
-            <button onClick={() => dismissAlert(alert.ts)} className="text-ink-soft text-xs hover:text-ink shrink-0">
-              Dismiss
-            </button>
-          </motion.div>
-        ))}
-      </AnimatePresence>
 
       {/* 3-column board */}
       <div className="flex-1 flex gap-4 overflow-x-auto snap-x hide-scrollbar pb-4">

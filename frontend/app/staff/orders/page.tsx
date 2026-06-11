@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { listRecentOrders, updateOrderStatus, type OrderResponse } from '@/lib/services/orderService';
-import { StatusBadge, Toast, type ToastType } from '@/components/shared';
+import { Toast, type ToastType } from '@/components/shared';
 
 const STATUS_COLOR: Record<string, string> = {
   pending: 'text-crimson bg-crimson-light',

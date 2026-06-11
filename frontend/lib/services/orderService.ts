@@ -21,6 +21,7 @@ export interface OrderCreate {
   order_type: OrderType;
   notes?: string;
   kitchen_notes?: string;
+  customer_phone?: string;
   redeem_points?: number;
   items: OrderItemCreate[];
 }
@@ -77,6 +78,12 @@ export async function getMyOrder(orderId: string): Promise<OrderResponse> {
   return res.data;
 }
 
+// GET /api/v1/orders/guest/:id — QR guest order tracking
+export async function getGuestOrder(orderId: string, guestSessionId: string): Promise<OrderResponse> {
+  const res = await api.get(`/orders/guest/${orderId}`, { params: { guest_session_id: guestSessionId } });
+  return res.data;
+}
+
 // GET /api/v1/orders/me  — current customer's order history
 export async function listMyOrders(status?: string): Promise<OrderResponse[]> {
   const res = await api.get('/orders/me', { params: status ? { status } : {} });
@@ -107,8 +114,9 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
 }
 
 // POST /api/v1/orders/:id/call-waiter — customer or QR guest notifies waiter
-export async function callWaiter(orderId: string): Promise<{ ok: boolean; message: string }> {
-  const res = await api.post(`/orders/${orderId}/call-waiter`);
+export async function callWaiter(orderId: string, guestSessionId?: string): Promise<{ ok: boolean; message: string }> {
+  const res = await api.post(`/orders/${orderId}/call-waiter`, undefined, {
+    params: guestSessionId ? { guest_session_id: guestSessionId } : undefined,
+  });
   return res.data;
 }
-
