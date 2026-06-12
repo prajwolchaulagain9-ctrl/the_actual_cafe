@@ -2,7 +2,7 @@ import Cookies from 'js-cookie';
 
 export interface TokenPayload {
   sub: string;
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
+  role: string;
   exp: number;
   [key: string]: unknown;
 }
@@ -28,11 +28,11 @@ export function getSession(): TokenPayload | null {
   if (!token) return null;
   const decoded = decodeJwt(token);
   if (!decoded || (decoded.exp && decoded.exp * 1000 < Date.now())) return null;
-  return decoded;
+  return { ...decoded, role: decoded.role.toUpperCase() };
 }
 
 export function hasRole(requiredRoles: string[]): boolean {
   const session = getSession();
   if (!session) return false;
-  return requiredRoles.includes(session.role);
+  return requiredRoles.map((role) => role.toUpperCase()).includes(session.role);
 }

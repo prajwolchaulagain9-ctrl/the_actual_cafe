@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     google_oauth_redirect_uri: str | None = Field(default=None, alias="GOOGLE_OAUTH_REDIRECT_URI")
     frontend_auth_redirect_url: str = Field(default="http://localhost:3000/auth/oauth/callback", alias="FRONTEND_AUTH_REDIRECT_URL")
 
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
     @field_validator("database_url")
     @classmethod

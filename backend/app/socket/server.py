@@ -33,6 +33,11 @@ class WaiterCallPayload(BaseModel):
     customer_session_id: str = Field(max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
 
 
+GLOBAL_SOCKET_ROOMS = {"admin", "kitchen", "waiters"}
+KITCHEN_ROLES = {"admin", "platform_admin", "cafe_owner", "staff", "kitchen_staff"}
+WAITER_ROLES = {"admin", "platform_admin", "cafe_owner", "staff", "waiter"}
+
+
 def check_event_rate(sid: str) -> bool:
     now = time.monotonic()
     bucket = connection_events[sid]
@@ -141,14 +146,17 @@ async def join_room(sid: str, data: dict) -> None:
             return
         await sio.enter_room(sid, allowed)
         return
-    if payload.room in {"admin", "kitchen", "waiters"} or payload.room.startswith(("kitchen:", "waiters:")):
+    if payload.room in GLOBAL_SOCKET_ROOMS or payload.room.startswith(("kitchen:", "waiters:")):
         if payload.room == "admin" and session.get("role") not in {"admin", "platform_admin"}:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
-        if payload.room.startswith("kitchen:") and session.get("role") not in {"admin", "platform_admin", "cafe_owner", "staff", "kitchen_staff"}:
+        if payload.room in {"kitchen", "waiters"} and session.get("role") not in {"admin", "platform_admin"}:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
-        if payload.room.startswith("waiters:") and session.get("role") not in {"admin", "platform_admin", "cafe_owner", "staff", "waiter"}:
+        if payload.room.startswith("kitchen:") and session.get("role") not in KITCHEN_ROLES:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        if payload.room.startswith("waiters:") and session.get("role") not in WAITER_ROLES:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
         cafe_id = session.get("cafe_id")
@@ -172,7 +180,12 @@ async def waiter_call(sid: str, data: dict) -> None:
     if session.get("kind") != "customer" or session.get("qr_token") != payload.qr_token:
         await audit_socket_failure("suspicious_activity.detected", sid, data)
         return
-    await sio.emit("waiter:call", payload.model_dump(), room="waiters")
+    async with AsyncSessionLocal() as db:
+        table = (await db.execute(select(Table).where(Table.qr_token == payload.qr_token))).scalar_one_or_none()
+        if not table:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        await sio.emit("waiter:call", payload.model_dump(), room=f"waiters:{table.cafe_id}")
 
 
 socket_app = socketio.ASGIApp(sio)

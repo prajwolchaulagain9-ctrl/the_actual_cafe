@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -89,6 +89,15 @@ async def recalculate_order(db: AsyncSession, order: Order) -> None:
     order.subtotal = money(subtotal)
     order.vat_amount = money(order.subtotal * VAT_RATE)
     order.grand_total = money(order.subtotal + order.vat_amount - order.discount_amount)
+
+
+async def next_bill_number(db: AsyncSession) -> str:
+    bind = db.get_bind()
+    if bind and bind.dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
+    year = datetime.now(UTC).year
+    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
+    return f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
 
 
 def is_customer_user(user: User | None) -> bool:
@@ -399,9 +408,7 @@ async def pay_order(
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
     if not order.bill_number:
-        year = datetime.now(UTC).year
-        count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
-        order.bill_number = f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
+        order.bill_number = await next_bill_number(db)
     order.payment_method = payload.payment_method
     order.payment_status = payload.payment_status
     order.status = OrderStatus.billed

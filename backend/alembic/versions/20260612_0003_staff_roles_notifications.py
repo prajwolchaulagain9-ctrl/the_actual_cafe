@@ -25,8 +25,6 @@ def upgrade() -> None:
     notification_recipient_role.create(bind, checkfirst=True)
     notification_recipient_role_pg = postgresql.ENUM("waiter", "kitchen_staff", "customer", name="notification_recipient_role", create_type=False)
 
-    bind.execute(sa.text("UPDATE users SET role = 'waiter' WHERE role = 'staff'"))
-
     op.create_table(
         "notifications",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
