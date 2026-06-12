@@ -44,7 +44,7 @@ async def list_categories(
     db: AsyncSession = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> list[Category]:
-    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
     else:
         resolved_cafe_id = cafe_id or await get_default_cafe_id(db)
@@ -120,7 +120,7 @@ async def list_menu_items(
     settings: Settings = Depends(get_settings),
     user: User | None = Depends(get_optional_current_user),
 ) -> list[MenuItem]:
-    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
     else:
         resolved_cafe_id = cafe_id or await get_default_cafe_id(db)

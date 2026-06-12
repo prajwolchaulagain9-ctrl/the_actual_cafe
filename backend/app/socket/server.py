@@ -86,13 +86,21 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                 if payload.get("typ") != "access":
                     return False
                 user = await db.get(User, uuid.UUID(str(payload["sub"])))
-                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff}:
+                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.customer}:
                     return False
+                if user.role == UserRole.customer:
+                    await sio.save_session(sid, {"kind": "customer_user", "user_id": str(user.id), "role": user.role.value})
+                    await sio.enter_room(sid, f"customer:{user.id}")
+                    return True
                 await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value, "cafe_id": str(user.cafe_id) if user.cafe_id else None})
                 if user.role in {UserRole.admin, UserRole.platform_admin}:
                     await sio.enter_room(sid, "admin")
-                await sio.enter_room(sid, "kitchen")
-                await sio.enter_room(sid, "waiters")
+                    await sio.enter_room(sid, "kitchen")
+                    await sio.enter_room(sid, "waiters")
+                if user.cafe_id and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.kitchen_staff}:
+                    await sio.enter_room(sid, f"kitchen:{user.cafe_id}")
+                if user.cafe_id and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter}:
+                    await sio.enter_room(sid, f"waiters:{user.cafe_id}")
                 return True
             except Exception:
                 await audit_socket_failure("suspicious_activity.detected", sid)
@@ -101,8 +109,11 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
             table = (await db.execute(select(Table).where(Table.qr_token == qr_token))).scalar_one_or_none()
             if not table:
                 return False
-            await sio.save_session(sid, {"kind": "customer", "qr_token": qr_token})
+            guest_session_id = auth.get("guest_session_id")
+            await sio.save_session(sid, {"kind": "customer", "qr_token": qr_token, "guest_session_id": guest_session_id})
             await sio.enter_room(sid, f"table_{qr_token}")
+            if guest_session_id:
+                await sio.enter_room(sid, f"guest:{guest_session_id}")
             return True
     return False
 
@@ -130,8 +141,18 @@ async def join_room(sid: str, data: dict) -> None:
             return
         await sio.enter_room(sid, allowed)
         return
-    if payload.room in {"admin", "kitchen", "waiters"}:
+    if payload.room in {"admin", "kitchen", "waiters"} or payload.room.startswith(("kitchen:", "waiters:")):
         if payload.room == "admin" and session.get("role") not in {"admin", "platform_admin"}:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        if payload.room.startswith("kitchen:") and session.get("role") not in {"admin", "platform_admin", "cafe_owner", "staff", "kitchen_staff"}:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        if payload.room.startswith("waiters:") and session.get("role") not in {"admin", "platform_admin", "cafe_owner", "staff", "waiter"}:
+            await audit_socket_failure("suspicious_activity.detected", sid, data)
+            return
+        cafe_id = session.get("cafe_id")
+        if ":" in payload.room and session.get("role") not in {"admin", "platform_admin"} and payload.room.split(":", 1)[1] != cafe_id:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
         await sio.enter_room(sid, payload.room)

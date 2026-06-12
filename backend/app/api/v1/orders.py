@@ -13,7 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_customer, require_staff, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_customer, require_staff, require_waiter, user_is_platform_admin
 from app.socket.server import sio
 from app.models.domain import (
     AuditStatus,
@@ -29,6 +29,7 @@ from app.models.domain import (
 )
 from app.schemas.orders import OrderCreate, OrderItemsAdd, OrderPayRequest, OrderResponse, OrderStatusUpdate, OrderUpdate
 from app.services.loyalty import apply_redemption_to_order, award_order_points, reverse_order_redemption
+from app.services.notifications import create_order_event_notifications, customer_room, guest_room, notification_payload, room_for_role
 from app.utils.audit import write_audit_log
 from app.utils.validation import money
 
@@ -55,7 +56,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.staff} and user.cafe_id == order.cafe_id:
+    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff} and user.cafe_id == order.cafe_id:
         return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
         return
@@ -95,7 +96,33 @@ def is_customer_user(user: User | None) -> bool:
 
 
 def is_staff_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff})
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+
+
+def is_waiter_user(user: User | None) -> bool:
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter})
+
+
+def is_kitchen_user(user: User | None) -> bool:
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.kitchen_staff})
+
+
+async def emit_notifications(notifications: list) -> None:
+    for notification in notifications:
+        payload = notification_payload(notification)
+        if notification.recipient_role:
+            room = room_for_role(notification.recipient_role, notification.cafe_id)
+            await sio.emit("notification:new", payload, room=room)
+            if notification.event_type == "order.created":
+                await sio.emit("order:created", payload, room=room)
+            if notification.event_type == "order.ready":
+                await sio.emit("order:ready", payload, room=room)
+        if notification.recipient_user_id:
+            await sio.emit("notification:new", payload, room=customer_room(notification.recipient_user_id))
+            await sio.emit("order:status", payload, room=customer_room(notification.recipient_user_id))
+        if notification.guest_session_id:
+            await sio.emit("notification:new", payload, room=guest_room(notification.guest_session_id))
+            await sio.emit("order:status", payload, room=guest_room(notification.guest_session_id))
 
 
 @router.get("", response_model=list[OrderResponse])
@@ -115,7 +142,7 @@ async def list_orders(
         .offset(offset)
     )
     resolved_cafe_id = cafe_id
-    if user.role in {UserRole.cafe_owner, UserRole.staff}:
+    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         resolved_cafe_id = user.cafe_id
     if resolved_cafe_id:
         ensure_user_can_access_cafe(user, resolved_cafe_id)
@@ -161,15 +188,17 @@ async def create_order(
             raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table does not belong to this cafe."})
         cafe_id = table.cafe_id
     elif not cafe_id:
-        cafe_id = await get_default_cafe_id(db)
+        cafe_id = user.cafe_id if is_waiter_user(user) and user and user.cafe_id else await get_default_cafe_id(db)
 
     if not table_id and payload.order_type.value == "dine_in":
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
     if payload.guest_session_id and not qr_context:
         raise HTTPException(status_code=403, detail={"code": "QR_REQUIRED", "message": "Guest ordering is only available from a valid table QR link."})
-    if not is_staff_user(user) and not is_customer_user(user) and not qr_context:
+    if user and is_staff_user(user) and not is_waiter_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can create POS orders."})
+    if not is_waiter_user(user) and not is_customer_user(user) and not qr_context:
         raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
-    if is_staff_user(user):
+    if is_waiter_user(user):
         ensure_user_can_access_cafe(user, cafe_id)
 
     menu_ids = [item.menu_item_id for item in payload.items]
@@ -185,7 +214,7 @@ async def create_order(
     order = Order(
         cafe_id=cafe_id,
         table_id=table_id,
-        waiter_id=user.id if is_staff_user(user) else None,
+        waiter_id=user.id if is_waiter_user(user) else None,
         customer_user_id=user.id if is_customer_user(user) else None,
         customer_session_id=payload.customer_session_id,
         guest_session_id=payload.guest_session_id if qr_context and not is_customer_user(user) else None,
@@ -217,7 +246,9 @@ async def create_order(
         await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
     db.add(Kot(order_id=order.id))
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
+    notifications = await create_order_event_notifications(db, order, "order.created")
     await db.commit()
+    await emit_notifications(notifications)
     return await load_order_or_404(db, order.id)
 
 
@@ -253,6 +284,18 @@ async def get_my_order(
     return order
 
 
+@router.get("/guest/{order_id}", response_model=OrderResponse)
+async def get_guest_order(
+    order_id: uuid.UUID,
+    guest_session_id: str = Query(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9:-]+$"),
+    db: AsyncSession = Depends(get_db),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    if not order.guest_session_id or order.guest_session_id != guest_session_id:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Not your order."})
+    return order
+
+
 @router.get("/{order_id}", response_model=OrderResponse)
 async def get_order(order_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> Order:
     order = await load_order_or_404(db, order_id)
@@ -266,7 +309,7 @@ async def update_order(
     request: Request,
     payload: OrderUpdate,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_staff),
+    user: User = Depends(require_waiter),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -288,12 +331,23 @@ async def update_order_status(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
+    if payload.status in {OrderStatus.preparing, OrderStatus.ready} and not is_kitchen_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only kitchen staff can update kitchen preparation status."})
+    if payload.status in {OrderStatus.served, OrderStatus.billed} and not is_waiter_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can update service status."})
     old_value = {"status": order.status.value}
     order.status = payload.status
     if payload.status == OrderStatus.cancelled:
         await reverse_order_redemption(db, order=order)
     await write_audit_log(db, request=request, action="order.status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
+    event_by_status = {
+        OrderStatus.preparing: "order.preparing",
+        OrderStatus.ready: "order.ready",
+        OrderStatus.served: "order.served",
+    }
+    notifications = await create_order_event_notifications(db, order, event_by_status[payload.status]) if payload.status in event_by_status else []
     await db.commit()
+    await emit_notifications(notifications)
     return await load_order_or_404(db, order.id)
 
 
@@ -303,7 +357,7 @@ async def add_order_item(
     request: Request,
     payload: OrderItemsAdd,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_staff),
+    user: User = Depends(require_waiter),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -340,7 +394,7 @@ async def pay_order(
     request: Request,
     payload: OrderPayRequest,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_staff),
+    user: User = Depends(require_waiter),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -364,7 +418,7 @@ async def cancel_order(
     order_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_staff),
+    user: User = Depends(require_waiter),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -380,6 +434,7 @@ async def cancel_order(
 async def call_waiter(
     request: Request,
     order_id: uuid.UUID,
+    guest_session_id: str | None = Query(default=None, max_length=128, pattern=r"^[A-Za-z0-9:-]+$"),
     access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
@@ -393,7 +448,7 @@ async def call_waiter(
     if user and is_customer_user(user):
         if order.customer_user_id != user.id:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Not your order."})
-    elif not order.guest_session_id:
+    elif not order.guest_session_id or order.guest_session_id != guest_session_id:
         # Not a logged-in customer and not a QR-guest order → reject
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Not your order."})
 
@@ -406,6 +461,9 @@ async def call_waiter(
         raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Waiter already notified. Please wait 2 minutes."})
 
     table_name = order.table.name if order.table else None
+    notifications = await create_order_event_notifications(db, order, "waiter.called")
+    await db.commit()
+    await emit_notifications(notifications)
     await sio.emit(
         "waiter:call",
         {
@@ -415,6 +473,6 @@ async def call_waiter(
             "cafe_id": str(order.cafe_id),
             "message": f"Table {table_name or 'Takeaway'} needs assistance.",
         },
-        room="waiters",
+        room=f"waiters:{order.cafe_id}",
     )
     return {"ok": True, "message": "Waiter notified."}

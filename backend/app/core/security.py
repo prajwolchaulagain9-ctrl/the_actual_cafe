@@ -263,7 +263,19 @@ async def require_admin(user: User = Depends(get_current_user)) -> User:
 
 
 async def require_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff}:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_waiter(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
+async def require_kitchen_staff(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.kitchen_staff, UserRole.staff}:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
@@ -299,6 +311,6 @@ def user_is_platform_admin(user: User) -> bool:
 def ensure_user_can_access_cafe(user: User, cafe_id: uuid.UUID) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.staff} and user.cafe_id == cafe_id:
+    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff} and user.cafe_id == cafe_id:
         return
     raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})

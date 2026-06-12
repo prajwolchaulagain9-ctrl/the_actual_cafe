@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, CheckCircle2, Clock, Loader2, Bell } from 'lucide-react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { io } from 'socket.io-client';
 import { EmptyState, PriceTag, StatusBadge, Toast, type ToastType } from '@/components/shared';
-import { getExistingGuestSessionId } from '@/lib/customerSession';
+import { getExistingGuestSessionId, getQrContext } from '@/lib/customerSession';
 import { createReview } from '@/lib/services/reviewService';
 import { getMe } from '@/lib/services/authService';
 import { getMyOrder, getGuestOrder, callWaiter, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
@@ -87,6 +88,30 @@ export default function TrackPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     loadOrder();
   }, [loadOrder]);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
+    const guestSessionId = getExistingGuestSessionId();
+    const qrContext = getQrContext();
+    const socket = io(socketUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      withCredentials: true,
+      reconnectionAttempts: 5,
+      auth: !isLoggedInCustomer && qrContext?.qrToken
+        ? { qr_token: qrContext.qrToken, guest_session_id: guestSessionId }
+        : undefined,
+    });
+    socket.on('order:status', (event: { order_id?: string | null }) => {
+      if (!event.order_id || event.order_id === params.id) {
+        loadOrder();
+      }
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, [authChecked, isLoggedInCustomer, loadOrder, params.id]);
 
   // Live polling every 15 seconds
   useEffect(() => {

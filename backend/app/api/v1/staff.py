@@ -21,7 +21,7 @@ router = APIRouter(prefix="/staff", tags=["staff"])
 async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
     query = select(User).order_by(User.name)
     if not user_is_platform_admin(user):
-        query = query.where(User.cafe_id == user.cafe_id, User.role.in_([UserRole.cafe_owner, UserRole.staff]))
+        query = query.where(User.cafe_id == user.cafe_id, User.role.in_([UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff]))
     return (await db.execute(query)).scalars().all()
 
 
@@ -40,7 +40,7 @@ async def create_staff(
         if not user_is_platform_admin(admin):
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
         cafe_id = None
-    elif payload.role in {UserRole.cafe_owner, UserRole.staff}:
+    elif payload.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
     else:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})

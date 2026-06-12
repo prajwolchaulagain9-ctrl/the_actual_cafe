@@ -5,7 +5,7 @@ export interface UserResponse {
   cafe_id: string | null;
   name: string;
   email: string;
-  role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'customer';
+  role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'waiter' | 'kitchen_staff' | 'customer';
   phone: string | null;
   is_active: boolean;
   last_login_at: string | null;

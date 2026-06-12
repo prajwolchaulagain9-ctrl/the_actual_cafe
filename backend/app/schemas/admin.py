@@ -13,7 +13,7 @@ class StaffCreate(BaseModel):
     email: EmailStr
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
     cafe_id: uuid.UUID | None = None
-    role: UserRole = UserRole.staff
+    role: UserRole = UserRole.waiter
 
     @field_validator("email")
     @classmethod

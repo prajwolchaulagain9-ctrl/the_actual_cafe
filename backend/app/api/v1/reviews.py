@@ -34,7 +34,7 @@ async def list_reviews(
         query = query.where(Review.status == status)
     elif not user or not user_is_platform_admin(user):
         query = query.where(Review.status == ReviewStatus.published)
-    if user and user.role in {UserRole.cafe_owner, UserRole.staff}:
+    if user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         if not user.cafe_id:
             return []
         query = query.where(Review.cafe_id == user.cafe_id)

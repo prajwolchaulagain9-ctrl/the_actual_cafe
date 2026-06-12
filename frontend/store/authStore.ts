@@ -5,7 +5,7 @@ interface User {
   cafe_id?: string | null;
   name: string;
   email: string;
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'CUSTOMER';
+  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
 }
 
 interface AuthState {

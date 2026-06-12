@@ -183,8 +183,9 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
         cafe.is_active = True
 
     owner.cafe_id = cafe.id
-    for staff_name, staff_email in demo["staff"]:
-        await get_or_create_user(db, name=staff_name, email=staff_email, role=UserRole.staff, cafe_id=cafe.id)
+    for index, (staff_name, staff_email) in enumerate(demo["staff"]):
+        role = UserRole.waiter if index == 0 else UserRole.kitchen_staff
+        await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
 
     if not (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe.id))).scalar_one_or_none():
         db.add(
@@ -307,7 +308,7 @@ async def seed_activity(db, cafe: Cafe) -> None:
 
     menu_items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id))).scalars().all()
     tables = (await db.execute(select(Table).where(Table.cafe_id == cafe.id))).scalars().all()
-    staff = (await db.execute(select(User).where(User.cafe_id == cafe.id, User.role == UserRole.staff))).scalars().all()
+    staff = (await db.execute(select(User).where(User.cafe_id == cafe.id, User.role.in_([UserRole.waiter, UserRole.staff])))).scalars().all()
     if not menu_items:
         return
 

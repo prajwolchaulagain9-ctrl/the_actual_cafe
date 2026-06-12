@@ -2,7 +2,7 @@ import Cookies from 'js-cookie';
 
 export interface TokenPayload {
   sub: string;
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'CUSTOMER';
+  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
   exp: number;
   [key: string]: unknown;
 }

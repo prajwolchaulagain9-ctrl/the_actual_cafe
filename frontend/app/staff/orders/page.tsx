@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { io } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
 
@@ -29,6 +30,23 @@ export default function OrdersPage() {
   };
 
   useEffect(() => { loadOrders(); }, []);
+
+  useEffect(() => {
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
+    const socket = io(socketUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      withCredentials: true,
+      reconnectionAttempts: 5,
+    });
+    socket.on('order:ready', () => {
+      loadOrders();
+      setToast({ msg: 'Order ready to serve.', type: 'success' });
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
 
   const handleMarkServed = async (orderId: string) => {
     setMovingId(orderId);
@@ -116,23 +134,6 @@ export default function OrdersPage() {
                           <CheckCircle2 size={12} />
                         )}
                         Mark Served
-                      </button>
-                    )}
-                    {order.status === 'preparing' && (
-                      <button
-                        onClick={async () => {
-                          setMovingId(order.id);
-                          try {
-                            const updated = await updateOrderStatus(order.id, 'ready');
-                            setOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)));
-                          } catch { setToast({ msg: 'Could not update status.', type: 'error' }); }
-                          finally { setMovingId(null); }
-                        }}
-                        disabled={movingId === order.id}
-                        className="px-3 py-1.5 bg-forest text-white text-xs font-bold rounded-lg hover:bg-forest-dark transition-colors disabled:opacity-50 whitespace-nowrap flex items-center gap-1"
-                      >
-                        {movingId === order.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                        Mark Ready
                       </button>
                     )}
                   </td>

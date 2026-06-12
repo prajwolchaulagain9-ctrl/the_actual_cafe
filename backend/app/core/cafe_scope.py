@@ -30,7 +30,7 @@ async def get_default_cafe_id(db: AsyncSession) -> uuid.UUID:
 async def resolve_cafe_for_user(db: AsyncSession, user: User, requested_cafe_id: uuid.UUID | None = None) -> uuid.UUID:
     if user.role in {UserRole.admin, UserRole.platform_admin}:
         return requested_cafe_id or await get_default_cafe_id(db)
-    if user.role in {UserRole.cafe_owner, UserRole.staff} and user.cafe_id:
+    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff} and user.cafe_id:
         if requested_cafe_id and requested_cafe_id != user.cafe_id:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
         return user.cafe_id

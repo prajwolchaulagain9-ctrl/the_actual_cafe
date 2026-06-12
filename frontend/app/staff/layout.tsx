@@ -4,21 +4,25 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Bell, ClipboardList, LayoutDashboard, LayoutGrid, ChefHat, LogOut, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { io, Socket } from 'socket.io-client';
+import { listNotifications, markNotificationRead, type NotificationResponse } from '@/lib/services/notificationService';
 
-type WaiterAlert = { order_id: string; table_name: string | null; message: string; ts: number };
+type StaffAlert = NotificationResponse & { ts: number };
 
 export default function StaffLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout } = useAuthStore();
+  const { logout, user } = useAuthStore();
   const socketRef = useRef<Socket | null>(null);
-  const [waiterAlerts, setWaiterAlerts] = useState<WaiterAlert[]>([]);
+  const [alerts, setAlerts] = useState<StaffAlert[]>([]);
+  const role = user?.role;
+  const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER'].includes(role);
+  const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'KITCHEN_STAFF'].includes(role);
 
   const navItems = [
-    { label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' },
-    { label: 'POS', icon: LayoutGrid, path: '/staff/pos' },
-    { label: 'Kitchen', icon: ChefHat, path: '/staff/kitchen' },
-    { label: 'Orders', icon: ClipboardList, path: '/staff/orders' },
+    ...(canUseService ? [{ label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' }] : []),
+    ...(canUseService ? [{ label: 'POS', icon: LayoutGrid, path: '/staff/pos' }] : []),
+    ...(canUseKitchen ? [{ label: 'Kitchen', icon: ChefHat, path: '/staff/kitchen' }] : []),
+    ...(canUseService ? [{ label: 'Orders', icon: ClipboardList, path: '/staff/orders' }] : []),
   ];
 
   const handleLogout = () => {
@@ -27,7 +31,6 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     router.push('/auth/login');
   };
 
-  // Connect to Socket.io and listen for waiter:call
   useEffect(() => {
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
 
@@ -41,9 +44,8 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       reconnectionAttempts: 5,
     });
 
-    socket.on('waiter:call', (data: Omit<WaiterAlert, 'ts'>) => {
-      setWaiterAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.slice(0, 4)]);
-      // Play a soft notification sound if supported
+    const pushAlert = (data: NotificationResponse) => {
+      setAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.filter((alert) => alert.id !== data.id).slice(0, 4)]);
       try {
         const ctx = new AudioContext();
         const osc = ctx.createOscillator();
@@ -56,14 +58,42 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
         osc.start();
         osc.stop(ctx.currentTime + 0.5);
       } catch { /* audio not available */ }
+    };
+
+    socket.on('notification:new', pushAlert);
+    socket.on('waiter:call', (data: { order_id: string; message: string }) => {
+      setAlerts((prev) => [{
+        id: `${data.order_id}-${Date.now()}`,
+        cafe_id: null,
+        order_id: data.order_id,
+        recipient_role: 'waiter',
+        recipient_user_id: null,
+        guest_session_id: null,
+        event_type: 'waiter.called',
+        title: 'Waiter requested',
+        message: data.message,
+        read_at: null,
+        created_at: new Date().toISOString(),
+        ts: Date.now(),
+      }, ...prev.slice(0, 4)]);
     });
 
     socketRef.current = socket;
     return () => { socket.disconnect(); };
   }, []);
 
-  const dismissAlert = (ts: number) =>
-    setWaiterAlerts((prev) => prev.filter((a) => a.ts !== ts));
+  useEffect(() => {
+    listNotifications({ unread_only: true, limit: 20 })
+      .then((rows) => setAlerts(rows.map((row) => ({ ...row, ts: Date.parse(row.created_at) || Date.now() }))))
+      .catch(() => undefined);
+  }, []);
+
+  const dismissAlert = (alert: StaffAlert) => {
+    setAlerts((prev) => prev.filter((a) => a.ts !== alert.ts));
+    if (alert.id.length === 36) {
+      markNotificationRead(alert.id).catch(() => undefined);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full bg-paper flex flex-col md:flex-row font-sora">
@@ -71,9 +101,9 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       <div className="md:hidden h-14 bg-ink text-white flex items-center justify-between px-4 sticky top-0 z-40">
         <h1 className="font-bold text-lg">Swad-Sync Staff</h1>
         <div className="flex items-center gap-2">
-          {waiterAlerts.length > 0 && (
+          {alerts.length > 0 && (
             <button
-              onClick={() => router.push('/staff/kitchen')}
+              onClick={() => router.push(canUseService ? '/staff/orders' : '/staff/kitchen')}
               className="relative p-2 text-turmeric"
             >
               <Bell size={20} />
@@ -103,9 +133,9 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             >
               <item.icon size={24} />
               <span className="font-medium hidden lg:block">{item.label}</span>
-              {item.label === 'Kitchen' && waiterAlerts.length > 0 && (
+              {alerts.length > 0 && item.label === (canUseService ? 'Orders' : 'Kitchen') && (
                 <span className="ml-auto hidden lg:flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
-                  {waiterAlerts.length}
+                  {alerts.length}
                 </span>
               )}
             </button>
@@ -122,13 +152,13 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       {/* Main content */}
       <main className="flex-1 flex flex-col min-h-0 overflow-auto pb-20 md:pb-0">
         {/* Waiter alert bar (desktop) */}
-        {waiterAlerts.length > 0 && (
+        {alerts.length > 0 && (
           <div className="hidden md:block">
-            {waiterAlerts.slice(0, 2).map((alert) => (
+            {alerts.slice(0, 2).map((alert) => (
               <div key={alert.ts} className="bg-turmeric-light border-b border-turmeric/40 px-6 py-2.5 flex items-center gap-3">
                 <Bell size={16} className="text-turmeric shrink-0" />
                 <p className="text-sm font-semibold text-ink flex-1">{alert.message}</p>
-                <button onClick={() => dismissAlert(alert.ts)} className="text-ink-soft hover:text-ink">
+                <button onClick={() => dismissAlert(alert)} className="text-ink-soft hover:text-ink">
                   <X size={16} />
                 </button>
               </div>
@@ -150,7 +180,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           >
             <item.icon size={22} className={pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'} />
             <span className="text-[10px] font-medium">{item.label}</span>
-            {item.label === 'Kitchen' && waiterAlerts.length > 0 && (
+            {alerts.length > 0 && item.label === (canUseService ? 'Orders' : 'Kitchen') && (
               <span className="absolute top-1.5 right-[22%] w-2 h-2 bg-crimson rounded-full" />
             )}
           </button>

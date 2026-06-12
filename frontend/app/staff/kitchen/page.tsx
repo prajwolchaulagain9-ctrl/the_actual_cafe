@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useMemo, useState, useCallback } from 'react';
-import { CheckCircle2, Clock, Loader2, UtensilsCrossed } from 'lucide-react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { Clock, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { io, Socket } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
 
@@ -10,11 +11,12 @@ export default function KitchenPage() {
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const socketRef = useRef<Socket | null>(null);
 
   const loadOrders = useCallback(() => {
     listRecentOrders({ limit: 100 })
       .then((rows) => {
-        const activeRows = rows.filter((order) => ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status));
+        const activeRows = rows.filter((order) => ['pending', 'confirmed', 'preparing'].includes(order.status));
         setOrders(activeRows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));
       })
       .finally(() => setLoading(false));
@@ -27,15 +29,29 @@ export default function KitchenPage() {
     return () => clearInterval(interval);
   }, [loadOrders]);
 
+  useEffect(() => {
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
+    const socket = io(socketUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      withCredentials: true,
+      reconnectionAttempts: 5,
+    });
+    socket.on('order:created', () => {
+      loadOrders();
+      setToast({ msg: 'New order received.', type: 'success' });
+    });
+    socketRef.current = socket;
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [loadOrders]);
+
   const moveOrder = async (id: string, newStatus: OrderStatus) => {
     setMovingId(id);
     try {
       const updated = await updateOrderStatus(id, newStatus);
-      if (newStatus === 'served') {
-        setOrders((cur) => cur.filter((o) => o.id !== id));
-        setToast({ msg: `Order #${id.slice(0, 8)} marked as Served`, type: 'success' });
-        return;
-      }
       setOrders((cur) => cur.map((o) => (o.id === id ? updated : o)));
     } catch {
       setToast({ msg: 'Failed to update order status.', type: 'error' });
@@ -65,15 +81,6 @@ export default function KitchenPage() {
           orders: orders.filter((o) => o.status === 'preparing'),
           action: { label: 'Mark Ready', nextStatus: 'ready' as OrderStatus, cls: 'bg-forest text-white hover:bg-forest-dark' },
         },
-        {
-          key: 'ready',
-          title: 'Ready to Serve',
-          color: 'text-forest',
-          border: 'border-forest',
-          bg: 'bg-forest-light',
-          orders: orders.filter((o) => o.status === 'ready'),
-          action: { label: 'Mark Served ✓', nextStatus: 'served' as OrderStatus, cls: 'bg-ink text-white hover:bg-ink/80' },
-        },
       ] as const,
     [orders]
   );
@@ -101,13 +108,13 @@ export default function KitchenPage() {
         </div>
       </div>
 
-      {/* 3-column board */}
+      {/* Kitchen board */}
       <div className="flex-1 flex gap-4 overflow-x-auto snap-x hide-scrollbar pb-4">
         {queue.map((column) => (
           <div key={column.key} className="snap-start min-w-[280px] flex-1 bg-paper-dark rounded-2xl p-4 flex flex-col">
             <div className="flex items-center justify-between mb-4 shrink-0">
               <h2 className={`font-bold flex items-center gap-2 ${column.color}`}>
-                {column.key === 'ready' ? <UtensilsCrossed size={18} /> : <Clock size={18} />}
+                <Clock size={18} />
                 {column.title}
               </h2>
               <span className="bg-white text-ink-soft px-2 py-0.5 rounded-md text-sm font-bold">
@@ -158,8 +165,6 @@ export default function KitchenPage() {
                     >
                       {movingId === order.id ? (
                         <Loader2 size={16} className="animate-spin" />
-                      ) : column.key === 'ready' ? (
-                        <><CheckCircle2 size={16} /> {column.action.label}</>
                       ) : (
                         column.action.label
                       )}

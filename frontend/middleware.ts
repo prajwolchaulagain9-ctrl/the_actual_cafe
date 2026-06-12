@@ -43,7 +43,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/staff')) {
-    if (role !== 'STAFF') {
+    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }

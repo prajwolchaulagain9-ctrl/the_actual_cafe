@@ -31,6 +31,8 @@ class UserRole(str, enum.Enum):
     cafe_owner = "cafe_owner"
     admin = "admin"
     staff = "staff"
+    waiter = "waiter"
+    kitchen_staff = "kitchen_staff"
     customer = "customer"
 
 
@@ -91,6 +93,12 @@ class DiscountType(str, enum.Enum):
 class AuditStatus(str, enum.Enum):
     success = "success"
     failure = "failure"
+
+
+class NotificationRecipientRole(str, enum.Enum):
+    waiter = "waiter"
+    kitchen_staff = "kitchen_staff"
+    customer = "customer"
 
 
 class LoyaltyLedgerType(str, enum.Enum):
@@ -305,6 +313,7 @@ class Order(Base):
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order")
     loyalty_ledger: Mapped[list["LoyaltyLedger"]] = relationship(back_populates="order")
     reward_redemptions: Mapped[list["RewardRedemption"]] = relationship(back_populates="order")
+    notifications: Mapped[list["Notification"]] = relationship(back_populates="order")
 
     __table_args__ = (
         CheckConstraint("subtotal >= 0", name="ck_orders_subtotal_nonnegative"),
@@ -484,6 +493,32 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     __table_args__ = (Index("ix_audit_logs_created_action", "created_at", "action"),)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id", ondelete="CASCADE"), index=True)
+    order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    recipient_role: Mapped[NotificationRecipientRole | None] = mapped_column(Enum(NotificationRecipientRole, name="notification_recipient_role"), index=True)
+    recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    guest_session_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(String(500), nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
+
+    cafe: Mapped[Cafe | None] = relationship()
+    order: Mapped[Order | None] = relationship(back_populates="notifications")
+    recipient_user: Mapped[User | None] = relationship()
+
+    __table_args__ = (
+        Index("ix_notifications_cafe_role_created", "cafe_id", "recipient_role", "created_at"),
+        Index("ix_notifications_user_created", "recipient_user_id", "created_at"),
+        Index("ix_notifications_guest_created", "guest_session_id", "created_at"),
+    )
 
 
 class LoyaltyRule(Base):

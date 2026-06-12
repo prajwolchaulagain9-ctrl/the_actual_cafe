@@ -1,7 +1,10 @@
 'use client';
 
+'use client';
+
 import Link from 'next/link';
 import { ChefHat, ClipboardList, LayoutGrid } from 'lucide-react';
+import { useAuthStore } from '@/store/authStore';
 
 const actions = [
   {
@@ -25,6 +28,14 @@ const actions = [
 ];
 
 export default function StaffDashboardPage() {
+  const role = useAuthStore((state) => state.user?.role);
+  const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER'].includes(role);
+  const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'KITCHEN_STAFF'].includes(role);
+  const visibleActions = actions.filter((action) => {
+    if (action.href === '/staff/kitchen') return canUseKitchen;
+    return canUseService;
+  });
+
   return (
     <div className="p-4 md:p-8 h-full overflow-auto bg-paper">
       <div className="mb-6">
@@ -34,7 +45,7 @@ export default function StaffDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {actions.map((action) => (
+        {visibleActions.map((action) => (
           <Link key={action.href} href={action.href} className="bg-white border border-border rounded-lg p-5 shadow-sm hover:shadow-card transition-shadow">
             <div className="w-11 h-11 rounded-lg bg-forest-light text-forest flex items-center justify-center">
               <action.icon size={22} />
