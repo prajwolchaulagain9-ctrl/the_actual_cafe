@@ -37,7 +37,11 @@ export default function CartPage() {
   const total = subtotal + vat;
 
   const handlePlaceOrder = async () => {
+    console.log("Place order button clicked!");
+    console.log("Current state:", { cafeId, tableId, qrToken, user, itemsCount: items.length });
+
     if (!cafeId && !qrToken) {
+      console.log("No cafe selected, showing toast and returning.");
       setToast({ msg: 'No cafe selected. Please go back and choose a cafe.', type: 'error' });
       return;
     }
@@ -59,11 +63,15 @@ export default function CartPage() {
         })),
       };
 
+      console.log("Creating order with payload:", orderPayload);
       const order = await createOrder(orderPayload);
+      console.log("Order created successfully:", order);
+      
       setLastOrderId(order.id);
       clearCart();
       router.push(`/menu/track/${order.id}`);
     } catch (err: unknown) {
+      console.error("Error creating order:", err);
       const data = (err as { response?: { data?: { detail?: { code?: string; message?: string }; error?: { code?: string; message?: string } } } })?.response?.data;
       const detail = data?.detail || data?.error;
       if (detail?.code === 'LOGIN_REQUIRED') {
@@ -74,6 +82,7 @@ export default function CartPage() {
       }
     } finally {
       setIsOrdering(false);
+      console.log("Order creation process finished.");
     }
   };
 

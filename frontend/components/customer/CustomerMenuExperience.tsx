@@ -105,6 +105,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   }, [isLoggedIn, total, redeemPoints, cafeId]);
 
   const placeOrder = async () => {
+    console.log("Place order clicked in CustomerMenuExperience");
     if (!isLoggedIn && !qrToken) {
       router.push('/auth/login');
       return;
@@ -112,6 +113,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
     if (!isLoggedIn && qrToken && !skipLogin) return;
     setPlacing(true);
     try {
+      console.log("Submitting order payload...");
       const order = await createOrder({
         cafe_id: cafeId,
         table_id: tableId,
@@ -126,10 +128,16 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
           special_instructions: item.specialInstructions,
         })),
       });
+      console.log("Order created:", order);
       setLastOrder(order);
       setLastOrderId(order.id);
       clearCart();
       setCheckoutOpen(false);
+    } catch (err: any) {
+      console.error("Error creating order in CustomerMenuExperience:", err);
+      const detail = err?.response?.data?.detail || err?.response?.data?.error;
+      const msg = detail?.message || detail || err.message || 'Could not place order. Please try again.';
+      alert(`Error placing order: ${msg}`);
     } finally {
       setPlacing(false);
     }
