@@ -134,10 +134,11 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
       setLastOrderId(order.id);
       clearCart();
       setCheckoutOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error creating order in CustomerMenuExperience:", err);
-      const detail = err?.response?.data?.detail || err?.response?.data?.error;
-      const msg = detail?.message || detail || err.message || 'Could not place order. Please try again.';
+      const errorObj = err as { response?: { data?: { detail?: string | { message?: string }; error?: string } }; message?: string };
+      const detail = errorObj.response?.data?.detail || errorObj.response?.data?.error;
+      const msg = (typeof detail === 'object' ? detail?.message : detail) || errorObj.message || 'Could not place order. Please try again.';
       alert(`Error placing order: ${msg}`);
     } finally {
       setPlacing(false);
