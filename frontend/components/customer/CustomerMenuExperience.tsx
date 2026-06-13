@@ -105,7 +105,6 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   }, [isLoggedIn, total, redeemPoints, cafeId]);
 
   const placeOrder = async () => {
-    alert("Button click registered!");
     console.log("Place order clicked in CustomerMenuExperience");
     if (!isLoggedIn && !qrToken) {
       router.push('/auth/login');
