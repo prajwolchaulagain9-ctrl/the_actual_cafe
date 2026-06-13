@@ -64,7 +64,8 @@ export default function CartPage() {
       clearCart();
       router.push(`/menu/track/${order.id}`);
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { error?: { code?: string; message?: string } } } })?.response?.data?.error;
+      const data = (err as { response?: { data?: { detail?: { code?: string; message?: string }; error?: { code?: string; message?: string } } } })?.response?.data;
+      const detail = data?.detail || data?.error;
       if (detail?.code === 'LOGIN_REQUIRED') {
         setToast({ msg: 'Please log in to place an order.', type: 'error' });
         setTimeout(() => router.push('/auth/login'), 1500);

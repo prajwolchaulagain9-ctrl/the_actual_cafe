@@ -315,7 +315,10 @@ function BrowseContent() {
               </div>
 
               <button
-                onClick={handleSheetAdd}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleSheetAdd();
+                }}
                 className="w-full h-[56px] bg-saffron text-white rounded-xl font-fraunces text-[17px] active:bg-saffron-dark shadow-elevated transition-colors"
               >
                 Add to Order · ₨ {selectedItem.price * sheetQty}

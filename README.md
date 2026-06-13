@@ -26,7 +26,8 @@ system admin:   system@swad-sync.com / demo1234
 owner:          owner.himalayan@swad-sync.com / demo1234
 owner:          owner.patan@swad-sync.com / demo1234
 owner:          owner.pokhara@swad-sync.com / demo1234
-staff:          staff.himalayan@swad-sync.com / demo1234
+waiter:         staff.himalayan@swad-sync.com / demo1234
+kitchen staff:   barista.himalayan@swad-sync.com / demo1234
 customer:       customer.riya@swad-sync.com / demo1234
 ```
 
@@ -228,7 +229,8 @@ system admin:   system@swad-sync.com / demo1234
 owner:          owner.himalayan@swad-sync.com / demo1234
 owner:          owner.patan@swad-sync.com / demo1234
 owner:          owner.pokhara@swad-sync.com / demo1234
-staff:          staff.himalayan@swad-sync.com / demo1234
+waiter:         staff.himalayan@swad-sync.com / demo1234
+kitchen staff:   barista.himalayan@swad-sync.com / demo1234
 customer:       customer.riya@swad-sync.com / demo1234
 ```
 

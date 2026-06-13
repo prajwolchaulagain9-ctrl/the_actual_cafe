@@ -71,8 +71,11 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
             <PriceTag amount={item.price} size="md" />
             
             {cartQty === 0 ? (
-              <button 
-                onClick={onAdd}
+              <button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onAdd?.();
+                }}
                 aria-label={`Add ${item.name}`}
                 className="w-11 h-11 rounded-full bg-saffron text-white flex items-center justify-center active:bg-saffron-dark transition-colors shadow-sm"
               >
@@ -80,7 +83,14 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
               </button>
             ) : (
               <div className="flex items-center bg-saffron-light rounded-full p-1 gap-2.5">
-                <button onClick={onDecrement} aria-label={`Remove one ${item.name}`} className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm">
+                <button
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onDecrement?.();
+                  }}
+                  aria-label={`Remove one ${item.name}`}
+                  className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm"
+                >
                   <Minus size={14} />
                 </button>
                 <span className="font-fraunces font-bold text-sm text-saffron-dark min-w-[12px] text-center">
@@ -94,7 +104,14 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
                     {cartQty}
                   </motion.span>
                 </span>
-                <button onClick={onIncrement} aria-label={`Add one ${item.name}`} className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm">
+                <button
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onIncrement?.();
+                  }}
+                  aria-label={`Add one ${item.name}`}
+                  className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm"
+                >
                   <Plus size={14} />
                 </button>
               </div>
