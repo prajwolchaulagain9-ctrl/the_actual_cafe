@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Fraunces, DM_Sans, Sora, Plus_Jakarta_Sans, Noto_Sans_Devanagari } from 'next/font/google';
+import SessionManager from '@/components/shared/SessionManager';
 import './globals.css';
 
 const fraunces = Fraunces({ 
@@ -46,6 +47,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${fraunces.variable} ${dmSans.variable} ${sora.variable} ${jakarta.variable} ${devanagari.variable} font-dm-sans antialiased`}>
+        <SessionManager />
         {children}
       </body>
     </html>
