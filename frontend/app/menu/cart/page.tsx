@@ -207,7 +207,7 @@ export default function CartPage() {
       </div>
 
       {/* Sticky place order button */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-border z-40">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-border z-[60]">
         <button
           id="place-order-btn"
           onClick={handlePlaceOrder}
