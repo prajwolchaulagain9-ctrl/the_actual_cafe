@@ -256,8 +256,8 @@ async def create_order(
     db.add(Kot(order_id=order.id))
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     notifications = await create_order_event_notifications(db, order, "order.created")
-    await db.commit()
     await emit_notifications(notifications)
+    await db.commit()
     return await load_order_or_404(db, order.id)
 
 
@@ -355,8 +355,8 @@ async def update_order_status(
         OrderStatus.served: "order.served",
     }
     notifications = await create_order_event_notifications(db, order, event_by_status[payload.status]) if payload.status in event_by_status else []
-    await db.commit()
     await emit_notifications(notifications)
+    await db.commit()
     return await load_order_or_404(db, order.id)
 
 
@@ -469,8 +469,8 @@ async def call_waiter(
 
     table_name = order.table.name if order.table else None
     notifications = await create_order_event_notifications(db, order, "waiter.called")
-    await db.commit()
     await emit_notifications(notifications)
+    await db.commit()
     await sio.emit(
         "waiter:call",
         {
