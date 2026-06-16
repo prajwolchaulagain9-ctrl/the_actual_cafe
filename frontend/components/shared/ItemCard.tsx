@@ -12,6 +12,8 @@ export interface Item {
   image: string;
   description: string;
   category: string;
+  /** Preparation time in minutes from the backend menu item. */
+  preparationTimeMins?: number;
 }
 
 interface ItemCardProps {

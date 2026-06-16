@@ -2,9 +2,11 @@ import api from '@/lib/api';
 
 export type OrderType = 'dine_in' | 'takeaway';
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'cancelled';
-export type OrderItemStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled';
-export type PaymentMethod = 'cash' | 'card' | 'qr';
-export type PaymentStatus = 'paid' | 'unpaid';
+// Must stay in sync with backend OrderItemStatus enum (no 'cancelled' value)
+export type OrderItemStatus = 'pending' | 'preparing' | 'ready' | 'served';
+// Must stay in sync with backend PaymentMethod enum
+export type PaymentMethod = 'cash' | 'card' | 'esewa' | 'khalti' | 'khata';
+export type PaymentStatus = 'paid' | 'unpaid' | 'partial';
 
 export interface OrderItemCreate {
   menu_item_id: string;

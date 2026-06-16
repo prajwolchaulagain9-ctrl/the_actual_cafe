@@ -18,6 +18,7 @@ function toItem(item: MenuItemResponse, categoryName: string): Item {
     image: item.image_url || fallbackImage,
     description: item.description_en || '',
     category: categoryName,
+    preparationTimeMins: item.preparation_time_mins,
   };
 }
 

@@ -5,6 +5,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from redis.asyncio import Redis
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -256,8 +257,8 @@ async def create_order(
     db.add(Kot(order_id=order.id))
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     notifications = await create_order_event_notifications(db, order, "order.created")
-    await emit_notifications(notifications)
     await db.commit()
+    await emit_notifications(notifications)
     return await load_order_or_404(db, order.id)
 
 
@@ -355,8 +356,8 @@ async def update_order_status(
         OrderStatus.served: "order.served",
     }
     notifications = await create_order_event_notifications(db, order, event_by_status[payload.status]) if payload.status in event_by_status else []
-    await emit_notifications(notifications)
     await db.commit()
+    await emit_notifications(notifications)
     return await load_order_or_404(db, order.id)
 
 
@@ -405,18 +406,25 @@ async def pay_order(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_waiter),
 ) -> Order:
-    order = await load_order_or_404(db, order_id)
-    ensure_order_access(order, user)
-    if not order.bill_number:
-        order.bill_number = await next_bill_number(db)
-    order.payment_method = payload.payment_method
-    order.payment_status = payload.payment_status
-    order.status = OrderStatus.billed
-    order.billed_at = datetime.now(UTC)
-    if payload.payment_status == PaymentStatus.paid:
-        await award_order_points(db, order=order)
-    await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
-    await db.commit()
+    for attempt in range(3):
+        order = await load_order_or_404(db, order_id)
+        ensure_order_access(order, user)
+        if not order.bill_number:
+            order.bill_number = await next_bill_number(db)
+        order.payment_method = payload.payment_method
+        order.payment_status = payload.payment_status
+        order.status = OrderStatus.billed
+        order.billed_at = datetime.now(UTC)
+        if payload.payment_status == PaymentStatus.paid:
+            await award_order_points(db, order=order)
+        await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
+        try:
+            await db.commit()
+            return await load_order_or_404(db, order.id)
+        except IntegrityError:
+            await db.rollback()
+            if attempt == 2:
+                raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "Could not generate a unique bill number. Please try again."})
     return await load_order_or_404(db, order.id)
 
 
@@ -469,8 +477,8 @@ async def call_waiter(
 
     table_name = order.table.name if order.table else None
     notifications = await create_order_event_notifications(db, order, "waiter.called")
-    await emit_notifications(notifications)
     await db.commit()
+    await emit_notifications(notifications)
     await sio.emit(
         "waiter:call",
         {

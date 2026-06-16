@@ -20,6 +20,7 @@ function toItem(m: MenuItemResponse, categoryName: string): Item {
     image: m.image_url || 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=300',
     description: m.description_en || '',
     category: categoryName,
+    preparationTimeMins: m.preparation_time_mins,
   };
 }
 
@@ -289,7 +290,7 @@ function BrowseContent() {
               <h2 className="font-fraunces text-[22px] font-bold text-ink mb-2 leading-tight">{selectedItem.name}</h2>
               <p className="font-dm-sans text-sm text-ink-soft leading-relaxed mb-3">{selectedItem.description}</p>
               <div className="flex items-center gap-1.5 text-xs text-saffron-dark bg-saffron-light/50 w-fit px-2 py-1 rounded mb-4">
-                <span>⏱</span> Ready in ~8 minutes
+                <span>⏱</span> Ready in ~{selectedItem.preparationTimeMins ?? 10} minutes
               </div>
               <PriceTag amount={selectedItem.price} size="lg" className="mb-6" />
 

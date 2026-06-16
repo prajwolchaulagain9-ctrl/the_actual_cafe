@@ -1,13 +1,14 @@
 'use client';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building2, Gift, LayoutDashboard, MessageSquare, LogOut } from 'lucide-react';
+import { Building2, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { logout } = useAuthStore();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
@@ -16,8 +17,19 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { label: 'Loyalty', icon: Gift, path: '/admin/loyalty' },
   ];
 
+  const handleNavClick = (path: string) => {
+    router.push(path);
+    setMobileNavOpen(false);
+  };
+
+  const handleLogout = () => {
+    logout();
+    router.push('/auth/login');
+  };
+
   return (
     <div className="min-h-screen w-full bg-paper flex font-jakarta">
+      {/* ── Desktop sidebar ─────────────────────────────────────── */}
       <div className="w-64 bg-white border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
         <div className="h-20 flex items-center px-6 border-b border-border shrink-0">
           <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white mr-3">CP</div>
@@ -38,21 +50,94 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           ))}
         </div>
         <div className="p-4 border-t border-border shrink-0">
-          <button onClick={() => { logout(); router.push('/auth/login'); }} className="flex items-center gap-3 p-3 rounded-xl text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-colors">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 p-3 rounded-xl text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-colors"
+          >
             <LogOut size={20} />
             Logout
           </button>
         </div>
       </div>
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative">
-        <div className="md:hidden h-16 border-b border-border bg-white flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
-           <div className="flex items-center gap-2">
-             <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white">CP</div>
-             <h1 className="font-bold text-lg text-ink">Admin Portal</h1>
-           </div>
-           <button onClick={() => { logout(); router.push('/auth/login'); }}><LogOut size={20} className="text-crimson" /></button>
+      {/* ── Mobile: backdrop overlay ─────────────────────────────── */}
+      {mobileNavOpen && (
+        <div
+          className="md:hidden fixed inset-0 bg-black/50 z-50 backdrop-blur-sm"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* ── Mobile: slide-in drawer ──────────────────────────────── */}
+      <div
+        className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+        aria-label="Navigation menu"
+      >
+        <div className="h-16 flex items-center justify-between px-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white">CP</div>
+            <span className="font-bold text-lg text-ink">Admin Portal</span>
+          </div>
+          <button
+            onClick={() => setMobileNavOpen(false)}
+            className="p-2 text-ink-soft hover:text-ink rounded-lg transition-colors"
+            aria-label="Close navigation menu"
+          >
+            <X size={20} />
+          </button>
         </div>
+
+        <div className="flex-1 py-4 px-3 flex flex-col gap-1 overflow-auto">
+          {navItems.map((item) => (
+            <button
+              key={item.label}
+              onClick={() => handleNavClick(item.path)}
+              className={`flex items-center gap-3 p-3 rounded-xl transition-colors text-sm font-semibold w-full text-left ${
+                pathname.includes(item.path) ? 'bg-forest text-white' : 'text-ink-soft hover:bg-paper-dark'
+              }`}
+            >
+              <item.icon size={20} />
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="p-4 border-t border-border shrink-0">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 p-3 rounded-xl text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-colors"
+          >
+            <LogOut size={20} />
+            Logout
+          </button>
+        </div>
+      </div>
+
+      {/* ── Main content ─────────────────────────────────────────── */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative">
+        {/* Mobile top bar */}
+        <div className="md:hidden h-16 border-b border-border bg-white flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileNavOpen(true)}
+              className="p-2 -ml-1 text-ink rounded-lg hover:bg-paper-dark transition-colors"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={22} />
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white">CP</div>
+              <h1 className="font-bold text-lg text-ink">Admin Portal</h1>
+            </div>
+          </div>
+          <button onClick={handleLogout} aria-label="Logout">
+            <LogOut size={20} className="text-crimson" />
+          </button>
+        </div>
+
         {children}
       </main>
     </div>

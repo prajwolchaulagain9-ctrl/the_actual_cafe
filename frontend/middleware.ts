@@ -123,10 +123,12 @@ function base64UrlEncode(bytes: Uint8Array): string {
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  const maxLen = Math.max(a.length, b.length);
+  // Always include a length mismatch as a diff bit — never short-circuit.
+  let diff = a.length === b.length ? 0 : 1;
+  for (let i = 0; i < maxLen; i += 1) {
+    // charCodeAt returns NaN for out-of-bounds, which XORs to non-zero.
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   }
   return diff === 0;
 }

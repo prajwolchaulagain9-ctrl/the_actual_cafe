@@ -16,7 +16,7 @@ interface NotificationState {
 export const useNotificationStore = create<NotificationState>((set) => ({
   notifications: [],
   addNotification: (message, type) => {
-    const id = Math.random().toString(36).substring(2, 9);
+    const id = crypto.randomUUID();
     set((state) => ({
       notifications: [...state.notifications, { id, message, type }]
     }));

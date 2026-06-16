@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
@@ -193,7 +194,7 @@ async def delete_menu_item(
     await db.commit()
     if public_id:
         configure_cloudinary(settings)
-        cloudinary.uploader.destroy(public_id, invalidate=True)
+        await asyncio.to_thread(cloudinary.uploader.destroy, public_id, invalidate=True)
     return {"message": "Menu item deleted."}
 
 
