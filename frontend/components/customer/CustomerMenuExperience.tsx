@@ -13,11 +13,11 @@ import { getMe } from '@/lib/services/authService';
 import { createOrder, type OrderResponse } from '@/lib/services/orderService';
 import { getMyLoyalty, previewRedemption, type LoyaltySummary, type RedeemPreview } from '@/lib/services/loyaltyService';
 import { createReview, listReviews, type Review } from '@/lib/services/reviewService';
+import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
 import { useCartStore } from '@/store/cartStore';
 import type { Item } from '@/components/shared/ItemCard';
 
 type Props = {
-  cafeId: string;
   tableId?: string;
 };
 
@@ -32,7 +32,7 @@ function toItem(item: CafePublicMenu['items'][number], category: string): Item {
   };
 }
 
-export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
+export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const qrToken = searchParams.get('qr');
@@ -49,6 +49,9 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   const [customerName, setCustomerName] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [redeemPoints, setRedeemPoints] = useState(0);
+  const [promoCode, setPromoCode] = useState('');
+  const [promo, setPromo] = useState<DiscountValidateResult | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [lastOrder, setLastOrder] = useState<OrderResponse | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
@@ -56,11 +59,11 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setContext({ cafeId, tableId: tableId || null, qrToken });
-    if (tableId && qrToken) setQrContext(cafeId, tableId, qrToken);
+    setContext({ tableId: tableId || null, qrToken });
+    if (tableId && qrToken) setQrContext(tableId, qrToken);
     Promise.all([
-      getPublicMenu(cafeId, tableId),
-      listReviews({ cafe_id: cafeId, status: 'published' }),
+      getPublicMenu(tableId),
+      listReviews({ status: 'published' }),
       getMe().then((user) => {
         const isCustomer = user.role === 'customer';
         setIsLoggedIn(isCustomer);
@@ -74,7 +77,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
         setLoyalty(loyaltySummary);
       })
       .finally(() => setLoading(false));
-  }, [cafeId, tableId, qrToken, setContext]);
+  }, [tableId, qrToken, setContext]);
 
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -94,18 +97,32 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
   const vat = subtotal * 0.13;
   const total = subtotal + vat;
   const appliedDiscount = Number(preview?.discount_amount || 0);
-  const finalTotal = Math.max(0, total - appliedDiscount);
+  const promoDiscount = Number(promo?.discount_amount || 0);
+  const finalTotal = Math.max(0, total - appliedDiscount - promoDiscount);
+
+  const applyPromo = async () => {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) return;
+    setPromoError(null);
+    try {
+      const result = await validateDiscount(code, subtotal);
+      setPromo(result);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      setPromo(null);
+      setPromoError(detail || 'Invalid coupon code.');
+    }
+  };
 
   useEffect(() => {
     if (!isLoggedIn || total <= 0) {
       setPreview(null);
       return;
     }
-    previewRedemption(total, redeemPoints, cafeId).then(setPreview).catch(() => setPreview(null));
-  }, [isLoggedIn, total, redeemPoints, cafeId]);
+    previewRedemption(total, redeemPoints).then(setPreview).catch(() => setPreview(null));
+  }, [isLoggedIn, total, redeemPoints]);
 
   const placeOrder = async () => {
-    console.log("Place order clicked in CustomerMenuExperience");
     if (!isLoggedIn && !qrToken) {
       router.push('/auth/login');
       return;
@@ -113,22 +130,20 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
     if (!isLoggedIn && qrToken && !skipLogin) return;
     setPlacing(true);
     try {
-      console.log("Submitting order payload...");
       const order = await createOrder({
-        cafe_id: cafeId,
         table_id: tableId,
         qr_token: qrToken || undefined,
         guest_session_id: !isLoggedIn && qrToken ? getGuestSessionId() : undefined,
         order_type: tableId ? 'dine_in' : 'takeaway',
         notes,
         redeem_points: isLoggedIn ? redeemPoints : 0,
+        discount_code: promo ? promoCode.trim().toUpperCase() : undefined,
         items: items.map((item) => ({
           menu_item_id: item.id,
           quantity: item.qty,
           special_instructions: item.specialInstructions,
         })),
       });
-      console.log("Order created:", order);
       setLastOrder(order);
       setLastOrderId(order.id);
       clearCart();
@@ -146,7 +161,7 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
 
   const submitReview = async () => {
     if (!reviewText.trim()) return;
-    const review = await createReview({ cafe_id: cafeId, order_id: lastOrder?.id, rating: reviewRating, comment: reviewText });
+    const review = await createReview({ order_id: lastOrder?.id, rating: reviewRating, comment: reviewText });
     setReviews((current) => [review, ...current]);
     setReviewText('');
   };
@@ -175,19 +190,19 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
             <ChevronLeft size={22} />
           </button>
           <div className="text-center min-w-0">
-            <h1 className="font-fraunces text-lg font-semibold text-ink truncate">{data.cafe.name}</h1>
-            <p className="text-xs text-ink-soft truncate">{data.table ? `Table ${data.table.name}` : data.cafe.address || 'Takeaway menu'}</p>
+            <h1 className="font-fraunces text-lg font-semibold text-ink truncate">{data.cafe?.name || 'Menu'}</h1>
+            <p className="text-xs text-ink-soft truncate">{data.table ? `Table ${data.table.name}` : data.cafe?.address || 'Takeaway menu'}</p>
           </div>
-          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} cafeId={cafeId} lastOrderId={lastOrder?.id || lastOrderId} />
+          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} lastOrderId={lastOrder?.id || lastOrderId} />
         </div>
       </header>
 
       <section className="max-w-5xl mx-auto px-4 py-5">
         <div className="relative h-44 md:h-64 rounded-lg overflow-hidden mb-4">
-          <Image src={data.cafe.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe.name} fill sizes="100vw" className="object-cover" />
+          <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-overlay/80 to-transparent" />
           <div className="absolute left-4 bottom-4 text-white">
-            <h2 className="font-fraunces text-2xl font-semibold">{data.cafe.name}</h2>
+            <h2 className="font-fraunces text-2xl font-semibold">{data.cafe?.name || 'Menu'}</h2>
             <p className="text-sm text-white/85">{data.average_rating ? `${data.average_rating} stars from ${data.review_count} reviews` : 'No reviews yet'}</p>
           </div>
         </div>
@@ -304,9 +319,24 @@ export default function CustomerMenuExperience({ cafeId, tableId }: Props) {
                   {preview && <p className="mt-2 text-xs text-ink-soft">{preview.message} Discount: Rs {Math.round(Number(preview.discount_amount))}</p>}
                 </div>
               )}
+              <div className="mt-4 rounded-lg bg-paper-dark p-4">
+                <p className="text-sm font-semibold text-ink">Promo code</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={promoCode}
+                    onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); }}
+                    placeholder="e.g. WELCOME10"
+                    className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
+                  />
+                  <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Apply</button>
+                </div>
+                {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
+                {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
+              </div>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
                 <div className="flex justify-between"><span>VAT 13%</span><PriceTag amount={vat} /></div>
+                {promoDiscount > 0 && <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><PriceTag amount={promoDiscount} /></div>}
                 {appliedDiscount > 0 && <div className="flex justify-between text-forest"><span>Loyalty discount</span><PriceTag amount={appliedDiscount} /></div>}
                 <div className="border-t border-border pt-2 flex justify-between font-bold text-lg"><span>Total</span><PriceTag amount={finalTotal} size="lg" /></div>
               </div>

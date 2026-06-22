@@ -20,7 +20,7 @@ type AuthError = {
   };
 };
 
-type LoginMode = 'customer' | 'staff';
+type LoginMode = 'customer' | 'staff' | 'super_admin';
 
 function normalizeRole(role: UserResponse['role']): AppRole {
   return role.toUpperCase() as AppRole;
@@ -34,12 +34,12 @@ function apiOrigin(): string {
   return raw.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
 }
 
-export default function LoginForm() {
+export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
 
-  const [mode, setMode] = useState<LoginMode>('customer');
+  const [mode, setMode] = useState<LoginMode>(forcedMode || 'customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -58,7 +58,29 @@ export default function LoginForm() {
       await login({ email, password });
       const user = await getMe();
       const uppercaseRole = normalizeRole(user.role);
-      setUser({ id: user.id, cafe_id: user.cafe_id, name: user.name, email: user.email, role: uppercaseRole });
+
+      if (forcedMode === 'customer' && uppercaseRole !== 'CUSTOMER') {
+        await import('@/lib/services/authService').then(m => m.logout().catch(() => {}));
+        setError({ type: 'invalid', message: 'Staff members must use their cafe-specific login link.' });
+        setIsLoading(false);
+        return;
+      }
+
+      if (forcedMode === 'staff' && (uppercaseRole === 'CUSTOMER' || uppercaseRole === 'PLATFORM_ADMIN')) {
+        await import('@/lib/services/authService').then(m => m.logout().catch(() => {}));
+        setError({ type: 'invalid', message: 'Invalid access route for this account type.' });
+        setIsLoading(false);
+        return;
+      }
+
+      if (forcedMode === 'super_admin' && uppercaseRole !== 'PLATFORM_ADMIN') {
+        await import('@/lib/services/authService').then(m => m.logout().catch(() => {}));
+        setError({ type: 'invalid', message: 'Super admin access only.' });
+        setIsLoading(false);
+        return;
+      }
+
+      setUser({ id: user.id, name: user.name, email: user.email, role: uppercaseRole });
       setShowRole(uppercaseRole);
 
       setTimeout(() => {
@@ -106,34 +128,36 @@ export default function LoginForm() {
       </div>
 
       {/* Mode toggle */}
-      <div className="w-full bg-paper-dark rounded-2xl p-1 flex mb-5 gap-1">
-        <button
-          id="login-mode-customer"
-          type="button"
-          onClick={() => { setMode('customer'); setError(null); }}
-          className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
-            mode === 'customer'
-              ? 'bg-white text-ink shadow-sm'
-              : 'text-ink-soft hover:text-ink'
-          }`}
-        >
-          <User size={16} />
-          Customer
-        </button>
-        <button
-          id="login-mode-staff"
-          type="button"
-          onClick={() => { setMode('staff'); setError(null); }}
-          className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
-            mode === 'staff'
-              ? 'bg-ink text-white shadow-sm'
-              : 'text-ink-soft hover:text-ink'
-          }`}
-        >
-          <ChefHat size={16} />
-          Staff / Owner
-        </button>
-      </div>
+      {!forcedMode && (
+        <div className="w-full bg-paper-dark rounded-2xl p-1 flex mb-5 gap-1">
+          <button
+            id="login-mode-customer"
+            type="button"
+            onClick={() => { setMode('customer'); setError(null); }}
+            className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
+              mode === 'customer'
+                ? 'bg-white text-ink shadow-sm'
+                : 'text-ink-soft hover:text-ink'
+            }`}
+          >
+            <User size={16} />
+            Customer
+          </button>
+          <button
+            id="login-mode-staff"
+            type="button"
+            onClick={() => { setMode('staff'); setError(null); }}
+            className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
+              mode === 'staff'
+                ? 'bg-ink text-white shadow-sm'
+                : 'text-ink-soft hover:text-ink'
+            }`}
+          >
+            <ChefHat size={16} />
+            Staff / Owner
+          </button>
+        </div>
+      )}
 
       <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
         <motion.h2
@@ -142,12 +166,14 @@ export default function LoginForm() {
           animate={{ opacity: 1, y: 0 }}
           className="font-jakarta text-[20px] font-bold text-ink mb-1 text-center"
         >
-          {isStaffMode ? 'Staff & Owner Login' : 'Welcome back'}
+          {mode === 'super_admin' ? 'Super Admin Login' : isStaffMode ? 'Staff & Owner Login' : 'Welcome back'}
         </motion.h2>
         <p className="text-center text-xs text-ink-soft mb-5">
-          {isStaffMode
-            ? 'Use your work credentials provided by the admin.'
-            : 'Sign in to your customer account.'}
+          {mode === 'super_admin'
+            ? 'Access the global management portal.'
+            : isStaffMode
+              ? 'Use your work credentials provided by the admin.'
+              : 'Sign in to your customer account.'}
         </p>
 
         {reason === 'expired' && (
@@ -165,7 +191,7 @@ export default function LoginForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={isStaffMode ? 'Work email address' : 'Email address'}
+              placeholder={mode !== 'customer' ? 'Work email address' : 'Email address'}
               className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
             />
           </div>
@@ -189,12 +215,18 @@ export default function LoginForm() {
             </button>
           </div>
 
+          <div className="flex justify-end">
+            <Link href="/auth/forgot-password" className="text-xs text-ink-soft hover:text-saffron transition-colors">
+              Forgot password?
+            </Link>
+          </div>
+
           <button
             id="login-submit"
             type="submit"
             disabled={isLoading}
             className={`w-full h-[52px] rounded-xl font-semibold text-base transition-colors flex items-center justify-center disabled:opacity-80 ${
-              isStaffMode
+              mode !== 'customer'
                 ? 'bg-ink text-white active:bg-ink/80'
                 : 'bg-saffron text-white active:bg-saffron-dark'
             }`}
@@ -204,7 +236,7 @@ export default function LoginForm() {
         </form>
 
         {/* Customer-only extras */}
-        {!isStaffMode && (
+        {mode === 'customer' && (
           <>
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />

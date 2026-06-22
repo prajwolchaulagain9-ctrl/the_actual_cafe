@@ -51,7 +51,6 @@ export default function RegisterForm() {
       const user = await getMe();
       setUser({
         id: user.id,
-        cafe_id: user.cafe_id,
         name: user.name,
         email: user.email,
         role: normalizeRole(user.role),

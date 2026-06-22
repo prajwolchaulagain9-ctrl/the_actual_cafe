@@ -47,7 +47,7 @@ function OAuthCallbackContent() {
           const user = await getMe();
           if (!active) return;
           const role = user.role.toUpperCase() as AppRole;
-          setUser({ id: user.id, cafe_id: user.cafe_id, name: user.name, email: user.email, role });
+          setUser({ id: user.id, name: user.name, email: user.email, role });
           router.replace(dashboardRouteForRole(role));
           return;
         } catch (err) {

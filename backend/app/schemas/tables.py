@@ -7,7 +7,6 @@ from app.utils.validation import SafeName
 
 
 class TableCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     name: SafeName = Field(max_length=100)
     capacity: int = Field(ge=1, le=99)
     floor: SafeName | None = Field(default=None, max_length=50)
@@ -25,7 +24,6 @@ class TableStatusUpdate(BaseModel):
 
 class TableResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     name: str
     capacity: int
     floor: str | None
@@ -38,7 +36,6 @@ class TableResponse(BaseModel):
 
 class PublicTableResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     name: str
     capacity: int
     floor: str | None

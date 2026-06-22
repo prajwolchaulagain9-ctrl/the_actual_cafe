@@ -4,7 +4,6 @@ import { logout as apiLogout } from '@/lib/services/authService';
 
 interface User {
   id: string;
-  cafe_id?: string | null;
   name: string;
   email: string;
   role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';

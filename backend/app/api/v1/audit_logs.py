@@ -1,12 +1,11 @@
 from datetime import datetime
-import uuid
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import ensure_user_can_access_cafe, require_admin, user_is_platform_admin
+from app.core.security import require_admin
 from app.models.domain import AuditLog, AuditStatus, User
 from app.schemas.admin import AuditLogResponse
 
@@ -15,7 +14,6 @@ router = APIRouter(prefix="/audit-logs", tags=["audit-logs"])
 
 @router.get("", response_model=list[AuditLogResponse])
 async def list_audit_logs(
-    cafe_id: uuid.UUID | None = None,
     action: str | None = Query(default=None, max_length=100),
     status: AuditStatus | None = None,
     date_from: datetime | None = None,
@@ -26,11 +24,6 @@ async def list_audit_logs(
     user: User = Depends(require_admin),
 ) -> list[AuditLog]:
     query = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
-    if cafe_id:
-        ensure_user_can_access_cafe(user, cafe_id)
-        query = query.where(AuditLog.cafe_id == cafe_id)
-    elif not user_is_platform_admin(user):
-        query = query.where(AuditLog.cafe_id == user.cafe_id)
     if action:
         query = query.where(AuditLog.action == action)
     if status:

@@ -4,7 +4,6 @@ export type ReviewStatus = 'pending' | 'published' | 'hidden';
 
 export interface Review {
   id: string;
-  cafe_id: string;
   customer_user_id: string;
   order_id: string | null;
   menu_item_id: string | null;
@@ -20,14 +19,13 @@ export interface Review {
 }
 
 export interface ReviewPayload {
-  cafe_id: string;
   order_id?: string | null;
   menu_item_id?: string | null;
   rating: number;
   comment: string;
 }
 
-export async function listReviews(params?: { cafe_id?: string; status?: ReviewStatus }): Promise<Review[]> {
+export async function listReviews(params?: { status?: ReviewStatus }): Promise<Review[]> {
   const res = await api.get('/reviews', { params });
   return res.data;
 }

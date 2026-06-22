@@ -4,9 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cafe_scope import resolve_cafe_for_user
 from app.core.database import get_db
-from app.core.security import ensure_user_can_access_cafe, require_staff
+from app.core.security import require_staff
 from app.models.domain import AuditStatus, Customer, KhataTransaction, KhataTransactionType, User
 from app.schemas.admin import CustomerCreate, CustomerResponse, KhataTransactionRequest
 from app.utils.audit import write_audit_log
@@ -15,17 +14,15 @@ router = APIRouter(prefix="/customers", tags=["customers"])
 
 
 @router.get("", response_model=list[CustomerResponse])
-async def list_customers(cafe_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[Customer]:
-    resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
+async def list_customers(db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[Customer]:
     return (
-        await db.execute(select(Customer).where(Customer.cafe_id == resolved_cafe_id).order_by(Customer.created_at.desc()))
+        await db.execute(select(Customer).order_by(Customer.created_at.desc()))
     ).scalars().all()
 
 
 @router.post("", response_model=CustomerResponse)
 async def create_customer(payload: CustomerCreate, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> Customer:
-    cafe_id = await resolve_cafe_for_user(db, user, payload.cafe_id)
-    customer = Customer(**payload.model_dump(exclude={"cafe_id"}), cafe_id=cafe_id)
+    customer = Customer(**payload.model_dump())
     db.add(customer)
     await db.commit()
     await db.refresh(customer)
@@ -37,7 +34,6 @@ async def get_customer(customer_id: uuid.UUID, db: AsyncSession = Depends(get_db
     customer = await db.get(Customer, customer_id)
     if not customer:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    ensure_user_can_access_cafe(staff, customer.cafe_id)
     return customer
 
 
@@ -45,7 +41,6 @@ async def _khata(customer_id: uuid.UUID, tx_type: KhataTransactionType, payload:
     customer = await db.get(Customer, customer_id)
     if not customer:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    ensure_user_can_access_cafe(staff, customer.cafe_id)
     if tx_type == KhataTransactionType.charge:
         customer.khata_balance += payload.amount
         action = "khata.charge_added"

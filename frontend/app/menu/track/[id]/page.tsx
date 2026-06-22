@@ -59,14 +59,14 @@ export default function TrackPage({ params }: { params: { id: string } }) {
       .then((row) => {
         setError(null);
         setOrder(row);
-        setContext({ cafeId: row.cafe_id, tableId: row.table_id });
+        setContext({ tableId: row.table_id });
         setLastOrderId(row.id);
         const stage = stageByStatus[row.status] ?? 0;
         setActiveStage(stage);
         hasLoadedOrderRef.current = true;
         if (stage >= 4 && !didConfettiRef.current) {
           didConfettiRef.current = true;
-          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#C45C1A', '#1A6B4A', '#E8A020'] });
+          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#92400E', '#B45309', '#15803D'] });
         }
       })
       .catch((err: unknown) => {
@@ -157,7 +157,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     if (!order || !reviewText.trim() || !isLoggedInCustomer || reviewing) return;
     setReviewing(true);
     try {
-      await createReview({ cafe_id: order.cafe_id, order_id: order.id, rating: reviewRating, comment: reviewText });
+      await createReview({ order_id: order.id, rating: reviewRating, comment: reviewText });
       setReviewText('');
       setToast({ msg: 'Review submitted! Thank you.', type: 'success' });
     } catch {

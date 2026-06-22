@@ -2,7 +2,6 @@ import api from '@/lib/api';
 
 export interface Table {
   id: string;
-  cafe_id: string;
   name: string;
   capacity: number;
   floor: string | null;
@@ -12,14 +11,13 @@ export interface Table {
 }
 
 export interface TablePayload {
-  cafe_id?: string;
   name: string;
   capacity: number;
   floor?: string | null;
 }
 
-export async function listTables(cafeId?: string): Promise<Table[]> {
-  const res = await api.get('/tables', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function listTables(): Promise<Table[]> {
+  const res = await api.get('/tables');
   return res.data;
 }
 

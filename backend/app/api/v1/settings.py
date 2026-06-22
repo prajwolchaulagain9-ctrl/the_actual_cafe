@@ -1,9 +1,7 @@
-import uuid
-
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cafe_scope import resolve_cafe_for_user
 from app.core.crypto import encrypt_value, mask_last4
 from app.core.database import get_db
 from app.core.security import require_cafe_manager, verify_password
@@ -14,12 +12,16 @@ from app.utils.audit import write_audit_log
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 
+async def get_cafe_settings(db: AsyncSession) -> CafeSettings | None:
+    return (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
+
+
 def settings_response(settings: CafeSettings) -> SettingsResponse:
     return SettingsResponse(
         id=settings.id,
-        cafe_id=settings.cafe_id,
         cafe_name=settings.cafe_name,
         cafe_name_ne=settings.cafe_name_ne,
+        description=settings.description,
         address=settings.address,
         phone=settings.phone,
         email=settings.email,
@@ -29,6 +31,8 @@ def settings_response(settings: CafeSettings) -> SettingsResponse:
         receipt_footer_en=settings.receipt_footer_en,
         receipt_footer_ne=settings.receipt_footer_ne,
         logo_url=settings.logo_url,
+        image_url=settings.image_url,
+        image_public_id=settings.image_public_id,
         timezone=settings.timezone,
         esewa_id=mask_last4(settings.esewa_id),
         khalti_public_key=mask_last4(settings.khalti_public_key),
@@ -36,11 +40,8 @@ def settings_response(settings: CafeSettings) -> SettingsResponse:
 
 
 @router.get("", response_model=SettingsResponse)
-async def get_settings_route(cafe_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> SettingsResponse:
-    resolved_cafe_id = await resolve_cafe_for_user(db, user, cafe_id)
-    from sqlalchemy import select
-
-    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == resolved_cafe_id))).scalar_one_or_none()
+async def get_settings_route(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> SettingsResponse:
+    settings = await get_cafe_settings(db)
     if not settings:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     return settings_response(settings)
@@ -56,15 +57,12 @@ async def update_settings(
 ) -> SettingsResponse:
     if not x_admin_password or not verify_password(x_admin_password, admin.password_hash):
         raise HTTPException(status_code=403, detail={"code": "ELEVATED_CONFIRMATION_REQUIRED", "message": "You don't have permission to do this."})
-    cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
-    from sqlalchemy import select
-
-    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe_id))).scalar_one_or_none()
+    settings = await get_cafe_settings(db)
     if not settings:
-        settings = CafeSettings(cafe_id=cafe_id, cafe_name=payload.cafe_name)
+        settings = CafeSettings(cafe_name=payload.cafe_name)
         db.add(settings)
     old_value = settings_response(settings).model_dump(mode="json") if settings.cafe_name else None
-    for key, value in payload.model_dump(exclude={"cafe_id", "pan_number", "esewa_id", "khalti_public_key"}).items():
+    for key, value in payload.model_dump(exclude={"pan_number", "esewa_id", "khalti_public_key"}).items():
         setattr(settings, key, value)
     if payload.pan_number is not None:
         settings.pan_number = encrypt_value(payload.pan_number)

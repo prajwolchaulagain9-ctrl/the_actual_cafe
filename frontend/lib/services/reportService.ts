@@ -31,47 +31,37 @@ export interface HourlyReportRow {
   orders: number;
 }
 
-export interface PlatformCafeReportRow {
-  cafe_id: string;
-  name: string;
-  is_active: boolean;
-  orders: number;
-  revenue: number | string;
-  paid_revenue: number | string;
-}
-
 export interface PlatformSummary {
   total_revenue: number | string;
   total_orders: number;
   avg_order_value: number | string;
-  active_cafes: number;
+  paid_revenue: number | string;
   customers: number;
   reviews: number;
-  cafes: PlatformCafeReportRow[];
 }
 
-export async function getReportSummary(cafeId?: string): Promise<ReportSummary> {
-  const res = await api.get('/reports/summary', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function getReportSummary(): Promise<ReportSummary> {
+  const res = await api.get('/reports/summary');
   return res.data;
 }
 
-export async function getPaymentReport(cafeId?: string): Promise<PaymentReportRow[]> {
-  const res = await api.get('/reports/payments', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function getPaymentReport(): Promise<PaymentReportRow[]> {
+  const res = await api.get('/reports/payments');
   return res.data;
 }
 
-export async function getItemReport(cafeId?: string): Promise<ItemReportRow[]> {
-  const res = await api.get('/reports/items', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function getItemReport(): Promise<ItemReportRow[]> {
+  const res = await api.get('/reports/items');
   return res.data;
 }
 
-export async function getStaffReport(cafeId?: string): Promise<StaffReportRow[]> {
-  const res = await api.get('/reports/staff', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function getStaffReport(): Promise<StaffReportRow[]> {
+  const res = await api.get('/reports/staff');
   return res.data;
 }
 
-export async function getHourlyHeatmap(cafeId?: string): Promise<HourlyReportRow[]> {
-  const res = await api.get('/reports/hourly-heatmap', { params: cafeId ? { cafe_id: cafeId } : {} });
+export async function getHourlyHeatmap(): Promise<HourlyReportRow[]> {
+  const res = await api.get('/reports/hourly-heatmap');
   return res.data;
 }
 

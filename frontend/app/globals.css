@@ -2,45 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design system: ui-ux-pro-max "Bakery/Cafe" palette (warm brown + cream).
+ * Primary #92400E espresso brown, secondary #B45309 amber, cream surfaces.
+ * Token names are preserved so every component restyles automatically;
+ * "forest"/"crimson" keep success/destructive semantics, tuned warm.
+ */
 :root {
-  --saffron: #C45C1A;
-  --saffron-light: #F4E4D4;
-  --saffron-dark: #8B3E0F;
-  --forest: #1A6B4A;
-  --forest-light: #D4EDE3;
-  --forest-dark: #0F4A32;
-  --turmeric: #E8A020;
-  --turmeric-light: #FEF3DC;
-  --crimson: #C0392B;
-  --crimson-light: #FDECEA;
-  --ink: #1C1208;
-  --ink-soft: #5C4A35;
-  --paper: #FDFAF6;
-  --paper-dark: #F2EDE5;
-  --border: #E8DDD0;
-  --border-strong: #C8B89E;
+  /* Primary — espresso brown (CTA / brand) */
+  --saffron: #92400E;
+  --saffron-light: #FBEAD7;
+  --saffron-dark: #7A3508;
+  /* Success — refined green (status semantics retained) */
+  --forest: #15803D;
+  --forest-light: #DCFCE7;
+  --forest-dark: #166534;
+  /* Secondary — amber/turmeric accent */
+  --turmeric: #B45309;
+  --turmeric-light: #FEF3C7;
+  /* Destructive */
+  --crimson: #DC2626;
+  --crimson-light: #FEF2F2;
+  /* Text — deep roast on cream */
+  --ink: #44260F;
+  --ink-soft: #6B4220;
+  /* Surfaces — warm cream page, white cards */
+  --paper: #FFFBF3;
+  --paper-dark: #FBF1DF;
+  --border: #F0E3CC;
+  --border-strong: #E0CBA3;
   --white: #FFFFFF;
-  --overlay: rgba(28,18,8,0.5);
+  --overlay: rgba(40,22,8,0.55);
 }
 
 .dark {
-  --saffron: #D96924;
-  --saffron-light: #4A2511;
-  --saffron-dark: #FF9B61;
-  --forest: #228B5E;
+  /* Primary — lifted amber-brown for dark roast surfaces */
+  --saffron: #E08A4F;
+  --saffron-light: #3A2412;
+  --saffron-dark: #F0A56E;
+  --forest: #34D399;
   --forest-light: #0F3A29;
-  --forest-dark: #4ED199;
-  --turmeric: #F3B33D;
-  --turmeric-light: #52380E;
-  --crimson: #D44738;
-  --crimson-light: #4A1A15;
-  --ink: #F2EDE5;
-  --ink-soft: #C8B89E;
-  --paper: #16120D;
-  --paper-dark: #221D16;
-  --border: #3D3326;
-  --border-strong: #5C4A35;
-  --white: #1C1711;
+  --forest-dark: #6EE7B7;
+  --turmeric: #E8A020;
+  --turmeric-light: #3A2A0E;
+  --crimson: #F87171;
+  --crimson-light: #3A1715;
+  --ink: #F5E9D8;
+  --ink-soft: #C9AE8C;
+  --paper: #1A130C;
+  --paper-dark: #241A10;
+  --border: #3A2C1C;
+  --border-strong: #5A4326;
+  --white: #221913;
   --overlay: rgba(0,0,0,0.7);
 }
 @layer utilities {

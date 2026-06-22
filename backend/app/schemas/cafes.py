@@ -1,5 +1,3 @@
-import uuid
-from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -9,16 +7,16 @@ from app.schemas.tables import PublicTableResponse
 from app.utils.validation import SafeName, sanitize_plain_text
 
 
-class CafeCreate(BaseModel):
-    name: SafeName = Field(max_length=120)
-    slug: str | None = Field(default=None, max_length=140, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+class CafeProfileUpdate(BaseModel):
+    name: SafeName | None = Field(default=None, max_length=100)
+    name_ne: str | None = Field(default=None, max_length=100)
     description: str | None = Field(default=None, max_length=500)
     address: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, max_length=20)
     email: EmailStr | None = None
     image_url: str | None = Field(default=None, max_length=500)
-    owner_id: uuid.UUID | None = None
-    is_active: bool = True
+    image_public_id: str | None = Field(default=None, max_length=255)
+    logo_url: str | None = Field(default=None, max_length=500)
 
     @field_validator("description", "address")
     @classmethod
@@ -26,54 +24,34 @@ class CafeCreate(BaseModel):
         return sanitize_plain_text(value, 500)
 
 
-class CafeUpdate(BaseModel):
-    name: SafeName | None = Field(default=None, max_length=120)
-    slug: str | None = Field(default=None, max_length=140, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-    description: str | None = Field(default=None, max_length=500)
-    address: str | None = Field(default=None, max_length=255)
-    phone: str | None = Field(default=None, max_length=20)
-    email: EmailStr | None = None
-    image_url: str | None = Field(default=None, max_length=500)
-    owner_id: uuid.UUID | None = None
-    is_active: bool | None = None
-
-    @field_validator("description", "address")
-    @classmethod
-    def sanitize_text(cls, value: str | None) -> str | None:
-        return sanitize_plain_text(value, 500)
-
-
-class CafeResponse(BaseModel):
-    id: uuid.UUID
+class CafeProfileResponse(BaseModel):
     name: str
-    slug: str
-    description: str | None
-    address: str | None
-    phone: str | None
-    email: EmailStr | None
-    image_url: str | None
-    owner_id: uuid.UUID | None
-    is_active: bool
-    created_at: datetime
-    updated_at: datetime
+    name_ne: str | None = None
+    description: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    email: EmailStr | None = None
+    image_url: str | None = None
+    image_public_id: str | None = None
+    logo_url: str | None = None
 
     model_config = {"from_attributes": True}
 
 
 class CafePublicResponse(BaseModel):
-    id: uuid.UUID
     name: str
-    slug: str
-    description: str | None
-    address: str | None
-    phone: str | None
-    image_url: str | None
+    name_ne: str | None = None
+    description: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    image_url: str | None = None
+    logo_url: str | None = None
 
     model_config = {"from_attributes": True}
 
 
-class CafePublicMenuResponse(BaseModel):
-    cafe: CafePublicResponse
+class PublicMenuResponse(BaseModel):
+    cafe: CafePublicResponse | None = None
     table: PublicTableResponse | None = None
     categories: list[CategoryResponse]
     items: list[MenuItemResponse]

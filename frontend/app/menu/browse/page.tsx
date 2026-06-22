@@ -1,13 +1,13 @@
 'use client';
 import Image from 'next/image';
 import { Suspense, useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Search, ChevronLeft, X, Loader2, Store } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Search, ChevronLeft, X, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ItemCard, BottomSheet, CartButton, PriceTag } from '@/components/shared';
 import { useCartStore } from '@/store/cartStore';
 import { useFavoriteStore } from '@/store/favoriteStore';
-import { getPublicMenu, listCafes, type CafePublic } from '@/lib/services/cafeService';
+import { getPublicMenu } from '@/lib/services/cafeService';
 import type { MenuItemResponse, CategoryResponse } from '@/lib/services/menuService';
 import type { Item } from '@/components/shared/ItemCard';
 
@@ -26,8 +26,6 @@ function toItem(m: MenuItemResponse, categoryName: string): Item {
 
 function BrowseContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const cafeIdParam = searchParams?.get('cafe') ?? null;
 
   const [activeCategory, setActiveCategory] = useState('All');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -37,44 +35,26 @@ function BrowseContent() {
   const [sheetInstructions, setSheetInstructions] = useState('');
   const [mounted, setMounted] = useState(false);
 
-  // Cafe picker state
-  const [cafes, setCafes] = useState<CafePublic[]>([]);
-  const [selectedCafeId, setSelectedCafeId] = useState<string | null>(cafeIdParam);
-  const [showCafePicker, setShowCafePicker] = useState(!cafeIdParam);
-  const [loadingCafes, setLoadingCafes] = useState(true);
-
   // Menu state
   const [rawItems, setRawItems] = useState<MenuItemResponse[]>([]);
   const [apiCategories, setApiCategories] = useState<CategoryResponse[]>([]);
   const [cafeName, setCafeName] = useState<string>('');
-  const [isLoadingMenu, setIsLoadingMenu] = useState(false);
+  const [isLoadingMenu, setIsLoadingMenu] = useState(true);
 
-  const { items: cartItems, addItem, updateQty, removeItem, getTotalItems, getTotalPrice, setContext } = useCartStore();
+  const { items: cartItems, addItem, updateQty, removeItem, getTotalItems, getTotalPrice } = useCartStore();
   const favorites = useFavoriteStore((state) => state.favorites);
 
   useEffect(() => {
     setMounted(true);
-    listCafes()
-      .then(setCafes)
-      .catch(console.error)
-      .finally(() => setLoadingCafes(false));
-  }, []);
-
-  // Load menu whenever selectedCafeId changes
-  useEffect(() => {
-    if (!selectedCafeId) return;
-    setIsLoadingMenu(true);
-    setActiveCategory('All');
-    getPublicMenu(selectedCafeId)
+    getPublicMenu()
       .then(({ cafe, categories, items }) => {
-        setCafeName(cafe.name);
+        setCafeName(cafe?.name || 'Menu');
         setApiCategories(categories.filter((c) => c.is_active));
         setRawItems(items as MenuItemResponse[]);
-        setContext({ cafeId: selectedCafeId, tableId: null, qrToken: null });
       })
       .catch(console.error)
       .finally(() => setIsLoadingMenu(false));
-  }, [selectedCafeId, setContext]);
+  }, []);
 
   const categoryNameById: Record<string, string> = {};
   apiCategories.forEach((c) => { categoryNameById[c.id] = c.name_en; });
@@ -104,72 +84,7 @@ function BrowseContent() {
     }
   };
 
-  const handleSelectCafe = (cafe: CafePublic) => {
-    setSelectedCafeId(cafe.id);
-    setShowCafePicker(false);
-    // Update URL without navigation
-    const url = new URL(window.location.href);
-    url.searchParams.set('cafe', cafe.id);
-    window.history.replaceState({}, '', url.toString());
-  };
-
   if (!mounted) return null;
-
-  // Cafe picker screen
-  if (showCafePicker) {
-    return (
-      <div className="flex flex-col min-h-full bg-paper">
-        <div className="h-14 px-4 flex items-center border-b border-border bg-white sticky top-0 z-30">
-          <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
-            <ChevronLeft size={24} />
-          </button>
-          <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">Choose a Cafe</h1>
-        </div>
-
-        <div className="p-5">
-          <p className="text-sm text-ink-soft mb-4">Select a cafe to browse their menu.</p>
-
-          {loadingCafes ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-ink-soft">
-              <Loader2 size={32} className="animate-spin text-saffron" />
-              <p className="text-sm">Loading cafes…</p>
-            </div>
-          ) : cafes.length === 0 ? (
-            <div className="text-center py-20 text-ink-soft">No cafes available.</div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {cafes.map((cafe) => (
-                <motion.button
-                  key={cafe.id}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => handleSelectCafe(cafe)}
-                  className="bg-white rounded-2xl border border-border p-4 flex items-center gap-4 text-left hover:border-saffron transition-colors shadow-sm"
-                >
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-paper-dark">
-                    {cafe.image_url ? (
-                      <Image src={cafe.image_url} alt={cafe.name} fill sizes="64px" className="object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <Store size={24} className="text-ink-soft" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-ink truncate">{cafe.name}</h3>
-                    {cafe.address && <p className="text-xs text-ink-soft mt-0.5 truncate">{cafe.address}</p>}
-                    {cafe.description && (
-                      <p className="text-xs text-ink-soft mt-1 line-clamp-2">{cafe.description}</p>
-                    )}
-                  </div>
-                  <ChevronLeft size={18} className="text-ink-soft shrink-0 rotate-180" />
-                </motion.button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   // Menu browse screen
   return (
@@ -181,12 +96,6 @@ function BrowseContent() {
           </button>
           <div className="flex flex-col items-center">
             <h1 className="font-fraunces text-lg font-semibold text-ink leading-tight">{cafeName || 'Menu'}</h1>
-            <button
-              onClick={() => setShowCafePicker(true)}
-              className="text-[10px] text-saffron font-semibold hover:underline"
-            >
-              Change cafe
-            </button>
           </div>
           <button onClick={() => setIsSearchOpen(!isSearchOpen)} className="p-2 -mr-2 text-ink">
             <Search size={20} />

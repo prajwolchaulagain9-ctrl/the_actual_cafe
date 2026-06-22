@@ -7,11 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.domain import Notification, NotificationRecipientRole, Order, User, UserRole
 
 
-def room_for_role(role: NotificationRecipientRole, cafe_id: uuid.UUID | None) -> str:
+def room_for_role(role: NotificationRecipientRole) -> str:
     if role == NotificationRecipientRole.kitchen_staff:
-        return f"kitchen:{cafe_id}" if cafe_id else "kitchen"
+        return "kitchen"
     if role == NotificationRecipientRole.waiter:
-        return f"waiters:{cafe_id}" if cafe_id else "waiters"
+        return "waiters"
     return "customers"
 
 
@@ -30,7 +30,6 @@ def table_room(qr_token: str) -> str:
 def notification_payload(notification: Notification) -> dict[str, str | None]:
     return {
         "id": str(notification.id),
-        "cafe_id": str(notification.cafe_id) if notification.cafe_id else None,
         "order_id": str(notification.order_id) if notification.order_id else None,
         "recipient_role": notification.recipient_role.value if notification.recipient_role else None,
         "recipient_user_id": str(notification.recipient_user_id) if notification.recipient_user_id else None,
@@ -48,14 +47,12 @@ async def create_notification(
     event_type: str,
     title: str,
     message: str,
-    cafe_id: uuid.UUID | None = None,
     order_id: uuid.UUID | None = None,
     recipient_role: NotificationRecipientRole | None = None,
     recipient_user_id: uuid.UUID | None = None,
     guest_session_id: str | None = None,
 ) -> Notification:
     notification = Notification(
-        cafe_id=cafe_id,
         order_id=order_id,
         recipient_role=recipient_role,
         recipient_user_id=recipient_user_id,
@@ -71,34 +68,24 @@ async def create_notification(
 
 def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
-    if user.role in {UserRole.admin, UserRole.platform_admin}:
+    if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return query
-    if user.role == UserRole.cafe_owner and user.cafe_id:
-        return query.where(Notification.cafe_id == user.cafe_id)
-    if user.role in {UserRole.waiter, UserRole.staff} and user.cafe_id:
-        return query.where(
-            Notification.cafe_id == user.cafe_id,
-            Notification.recipient_role == NotificationRecipientRole.waiter,
-        )
-    if user.role == UserRole.kitchen_staff and user.cafe_id:
-        return query.where(
-            Notification.cafe_id == user.cafe_id,
-            Notification.recipient_role == NotificationRecipientRole.kitchen_staff,
-        )
+    if user.role in {UserRole.waiter, UserRole.staff}:
+        return query.where(Notification.recipient_role == NotificationRecipientRole.waiter)
+    if user.role == UserRole.kitchen_staff:
+        return query.where(Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
     if user.role == UserRole.customer:
         return query.where(Notification.recipient_user_id == user.id)
     return query.where(Notification.id.is_(None))
 
 
 def visible_notification_filter(user: User):
-    if user.role in {UserRole.admin, UserRole.platform_admin}:
+    if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return True
-    if user.role == UserRole.cafe_owner and user.cafe_id:
-        return Notification.cafe_id == user.cafe_id
-    if user.role in {UserRole.waiter, UserRole.staff} and user.cafe_id:
-        return (Notification.cafe_id == user.cafe_id) & (Notification.recipient_role == NotificationRecipientRole.waiter)
-    if user.role == UserRole.kitchen_staff and user.cafe_id:
-        return (Notification.cafe_id == user.cafe_id) & (Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
+    if user.role in {UserRole.waiter, UserRole.staff}:
+        return Notification.recipient_role == NotificationRecipientRole.waiter
+    if user.role == UserRole.kitchen_staff:
+        return Notification.recipient_role == NotificationRecipientRole.kitchen_staff
     if user.role == UserRole.customer:
         return Notification.recipient_user_id == user.id
     return Notification.id.is_(None)
@@ -114,7 +101,6 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
         notifications.append(
             await create_notification(
                 db,
-                cafe_id=order.cafe_id,
                 order_id=order.id,
                 recipient_role=NotificationRecipientRole.kitchen_staff,
                 event_type=event_type,
@@ -126,7 +112,6 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
         notifications.append(
             await create_notification(
                 db,
-                cafe_id=order.cafe_id,
                 order_id=order.id,
                 recipient_role=NotificationRecipientRole.waiter,
                 event_type=event_type,
@@ -138,7 +123,6 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
         notifications.append(
             await create_notification(
                 db,
-                cafe_id=order.cafe_id,
                 order_id=order.id,
                 recipient_role=NotificationRecipientRole.waiter,
                 event_type=event_type,
@@ -162,7 +146,6 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             notifications.append(
                 await create_notification(
                     db,
-                    cafe_id=order.cafe_id,
                     order_id=order.id,
                     recipient_role=NotificationRecipientRole.customer,
                     recipient_user_id=order.customer_user_id,
@@ -175,7 +158,6 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             notifications.append(
                 await create_notification(
                     db,
-                    cafe_id=order.cafe_id,
                     order_id=order.id,
                     recipient_role=NotificationRecipientRole.customer,
                     guest_session_id=order.guest_session_id,

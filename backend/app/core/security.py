@@ -306,11 +306,3 @@ async def require_customer(user: User = Depends(get_current_user)) -> User:
 
 def user_is_platform_admin(user: User) -> bool:
     return user.role in {UserRole.admin, UserRole.platform_admin}
-
-
-def ensure_user_can_access_cafe(user: User, cafe_id: uuid.UUID) -> None:
-    if user_is_platform_admin(user):
-        return
-    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff} and user.cafe_id == cafe_id:
-        return
-    raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})

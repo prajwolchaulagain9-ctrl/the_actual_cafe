@@ -86,7 +86,7 @@ export default function OwnerDashboardPage() {
                 <XAxis dataKey="hour" tick={{ fill: '#6B7280', fontSize: 11 }} interval={3} />
                 <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} />
                 <Tooltip />
-                <Line type="monotone" dataKey="orders" stroke="#1A6B4A" strokeWidth={3} dot={false} />
+                <Line type="monotone" dataKey="orders" stroke="#92400E" strokeWidth={3} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

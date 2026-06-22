@@ -6,15 +6,16 @@ from decimal import Decimal
 
 from sqlalchemy import func, or_, select
 
-from app.core.cafe_scope import slugify
 from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
 from app.models.domain import (
-    Cafe,
     CafeSettings,
     Category,
     Customer,
+    Discount,
+    DiscountType,
     Inventory,
+    StreakMilestone,
     LoyaltyLedger,
     LoyaltyLedgerType,
     LoyaltyRule,
@@ -38,80 +39,35 @@ PASSWORD = "demo1234"
 VAT_RATE = Decimal("0.13")
 
 
-CAFE_DEMOS = [
-    {
-        "name": "Himalayan Brew House",
-        "description": "Specialty coffee, breakfast plates, and quiet work corners near Thamel.",
-        "address": "Thamel, Kathmandu",
-        "phone": "9801000001",
-        "email": "hello@himalayanbrew.demo",
-        "image_url": "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Aarav Shrestha", "owner.himalayan@swad-sync.com"),
-        "staff": [("Maya Gurung", "staff.himalayan@swad-sync.com"), ("Nischal Rai", "barista.himalayan@swad-sync.com")],
-        "categories": [
-            ("Signature Coffee", "सिग्नेचर कफी"),
-            ("Breakfast", "ब्रेकफास्ट"),
-            ("Bakery", "बेकरी"),
-            ("Cold Bar", "चिसो पेय"),
-        ],
-        "items": [
-            ("Signature Coffee", "Everest Cappuccino", "सगरमाथा क्यापुचिनो", "Double shot espresso with velvety milk foam.", 280, "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=800"),
-            ("Signature Coffee", "Thamel Flat White", "ठमेल फ्ल्याट ह्वाइट", "Smooth ristretto-forward flat white.", 300, "https://images.unsplash.com/photo-1497636577773-f1231844b336?auto=format&fit=crop&q=80&w=800"),
-            ("Breakfast", "Masala Omelette Toast", "मसला ओमलेट टोस्ट", "Eggs, herbs, chili, and toasted sourdough.", 360, "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&q=80&w=800"),
-            ("Breakfast", "Buckwheat Pancake Stack", "फापर प्यानकेक", "Honey, seasonal fruit, and whipped yogurt.", 420, "https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&q=80&w=800"),
-            ("Bakery", "Cinnamon Swirl", "दालचिनी स्वर्ल", "Warm cinnamon pastry with coffee glaze.", 190, "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&q=80&w=800"),
-            ("Cold Bar", "Iced Caramel Macchiato", "आइस क्यारामेल माकियाटो", "Milk, vanilla, espresso, and caramel.", 340, "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&q=80&w=800"),
-        ],
-    },
-    {
-        "name": "Patan Courtyard Cafe",
-        "description": "Newari-inspired snacks, tea, and all-day cafe food by the old courtyard.",
-        "address": "Mangal Bazaar, Lalitpur",
-        "phone": "9801000002",
-        "email": "hello@patancourtyard.demo",
-        "image_url": "https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Sanjana Maharjan", "owner.patan@swad-sync.com"),
-        "staff": [("Rabin Tamang", "staff.patan@swad-sync.com"), ("Kriti Shakya", "cashier.patan@swad-sync.com")],
-        "categories": [
-            ("Newari Bites", "नेवारी खाजा"),
-            ("Tea & Infusions", "चिया"),
-            ("Lunch Bowls", "लन्च बाउल"),
-            ("Desserts", "मिठाई"),
-        ],
-        "items": [
-            ("Newari Bites", "Buff Choila Toast", "बफ छोइला टोस्ट", "Spiced choila on crisp house toast.", 390, "https://images.unsplash.com/photo-1546039907-7fa05f864c02?auto=format&fit=crop&q=80&w=800"),
-            ("Newari Bites", "Chatamari Roll", "चटामरी रोल", "Rice crepe roll with egg and minced chicken.", 330, "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&q=80&w=800"),
-            ("Tea & Infusions", "Himalayan Masala Tea", "हिमाली मसला चिया", "Spiced milk tea brewed strong.", 160, "https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?auto=format&fit=crop&q=80&w=800"),
-            ("Tea & Infusions", "Lemon Ginger Honey", "कागती अदुवा मह", "Hot lemon, ginger, and local honey.", 180, "https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&q=80&w=800"),
-            ("Lunch Bowls", "Kwati Rice Bowl", "क्वाँटी राइस बाउल", "Mixed bean stew with rice and pickles.", 430, "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&q=80&w=800"),
-            ("Desserts", "Juju Dhau Cheesecake", "जुजु धौ चीजकेक", "Creamy yogurt cheesecake with berry compote.", 290, "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&q=80&w=800"),
-        ],
-    },
-    {
-        "name": "Pokhara Lakeside Roastery",
-        "description": "Lakeside coffee bar with roasted beans, sandwiches, and sunset coolers.",
-        "address": "Lakeside Road, Pokhara",
-        "phone": "9801000003",
-        "email": "hello@lakesideroastery.demo",
-        "image_url": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&q=80&w=1200",
-        "owner": ("Kiran Gurung", "owner.pokhara@swad-sync.com"),
-        "staff": [("Pema Lama", "staff.pokhara@swad-sync.com"), ("Asha KC", "barista.pokhara@swad-sync.com")],
-        "categories": [
-            ("Roastery", "रोस्टरी"),
-            ("Sandwiches", "स्यान्डविच"),
-            ("Coolers", "कुलर"),
-            ("Sweet Plates", "मिठो प्लेट"),
-        ],
-        "items": [
-            ("Roastery", "Lakeside Pour Over", "लेकसाइड पोर ओभर", "Single-origin pour over with bright citrus notes.", 360, "https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&q=80&w=800"),
-            ("Roastery", "Honey Latte", "हनी लाटे", "Espresso, steamed milk, and local honey.", 310, "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=800"),
-            ("Sandwiches", "Grilled Chicken Panini", "ग्रिल्ड चिकेन पानिनी", "Chicken, cheese, and herb aioli.", 460, "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&q=80&w=800"),
-            ("Sandwiches", "Mushroom Melt", "मसरूम मेल्ट", "Sauteed mushrooms, cheddar, and sourdough.", 420, "https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&q=80&w=800"),
-            ("Coolers", "Mint Lemon Cooler", "पुदिना लेमन कुलर", "Fresh lemon, mint, and soda.", 220, "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&q=80&w=800"),
-            ("Sweet Plates", "Apple Crumble", "स्याउ क्रम्बल", "Warm crumble with vanilla cream.", 300, "https://images.unsplash.com/photo-1535920527002-b35e96722eb9?auto=format&fit=crop&q=80&w=800"),
-        ],
-    },
-]
+CAFE = {
+    "name": "Himalayan Java House",
+    "name_ne": "हिमालयन जाभा हाउस",
+    "description": "Mountain-sourced single-origin coffee, Newari-inspired bites, and warm Himalayan hospitality in the heart of Thamel.",
+    "address": "Thamel Marg, Kathmandu 44600",
+    "phone": "9801000001",
+    "email": "hello@himalayanjava.demo",
+    "image_url": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=1200",
+    "owner": ("Aarav Shrestha", "owner@swad-sync.com"),
+    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com")],
+    "categories": [
+        ("Mountain Brews", "माउन्टेन ब्रु"),
+        ("Himalayan Bites", "हिमाली खाजा"),
+        ("Bakery", "बेकरी"),
+        ("Cold Peaks", "चिसो पेय"),
+    ],
+    "items": [
+        ("Mountain Brews", "Everest Espresso", "एभरेस्ट एस्प्रेसो", "Rich double-shot from high-altitude Nepal beans. Bold and earthy.", 280, "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=800"),
+        ("Mountain Brews", "Annapurna Pour Over", "अन्नपूर्ण पोर ओभर", "Single-origin Nepal filter coffee. Bright citrus notes, clean finish.", 320, "https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&q=80&w=800"),
+        ("Mountain Brews", "Himalayan Honey Latte", "हिमाली मह लाटे", "Espresso, steamed milk, and local Mustang honey. Naturally sweet.", 310, "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=800"),
+        ("Himalayan Bites", "Buff Choila Toast", "बफ छोइला टोस्ट", "Spiced Newari buff choila on crisp house-baked toast with pickled radish.", 390, "https://images.unsplash.com/photo-1546039907-7fa05f864c02?auto=format&fit=crop&q=80&w=800"),
+        ("Himalayan Bites", "Masala Egg Roll", "मसला एग रोल", "Soft roti wrapped around spiced scrambled egg, tomato chutney.", 260, "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&q=80&w=800"),
+        ("Himalayan Bites", "Buckwheat Pancake Stack", "फापर प्यानकेक", "Traditional Himalayan buckwheat pancakes with local honey and fruit.", 420, "https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&q=80&w=800"),
+        ("Bakery", "Cardamom Kheer Croissant", "एलाइची खिर क्रोसाँ", "Flaky croissant filled with rice pudding-inspired cream. Warmed to order.", 230, "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&q=80&w=800"),
+        ("Bakery", "Cinnamon Swirl", "दालचिनी स्वर्ल", "Buttery pastry with cinnamon sugar and espresso drizzle.", 190, "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&q=80&w=800"),
+        ("Cold Peaks", "Iced Himalayan Mocha", "आइस हिमाली मोका", "Cold espresso, local dark chocolate, milk, and ice. Rich and refreshing.", 360, "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&q=80&w=800"),
+        ("Cold Peaks", "Tulsi Lemon Cooler", "तुलसी कागती कुलर", "Fresh holy basil, lemon, ginger, and sparkling water. Caffeine-free.", 220, "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&q=80&w=800"),
+    ],
+}
 
 CUSTOMERS = [
     ("Riya Karki", "customer.riya@swad-sync.com", "9810000001"),
@@ -131,11 +87,9 @@ REVIEW_COMMENTS = [
 ]
 
 
-async def get_or_create_user(db, *, name: str, email: str, role: UserRole, cafe_id=None, phone: str | None = None) -> User:
+async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone: str | None = None) -> User:
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user:
-        if cafe_id and user.cafe_id != cafe_id:
-            user.cafe_id = cafe_id
         user.role = role
         user.is_active = True
         return user
@@ -144,7 +98,6 @@ async def get_or_create_user(db, *, name: str, email: str, role: UserRole, cafe_
         email=email,
         password_hash=hash_password(PASSWORD),
         role=role,
-        cafe_id=cafe_id,
         phone=phone,
         is_active=True,
         last_login_at=datetime.now(UTC) - timedelta(days=random.randint(1, 10)),
@@ -154,71 +107,43 @@ async def get_or_create_user(db, *, name: str, email: str, role: UserRole, cafe_
     return user
 
 
-async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
-    owner_name, owner_email = demo["owner"]
-    owner = await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner)
-    slug = slugify(demo["name"])
-    cafe = (await db.execute(select(Cafe).where(Cafe.slug == slug))).scalar_one_or_none()
-    if not cafe:
-        cafe = Cafe(
-            name=demo["name"],
-            slug=slug,
-            description=demo["description"],
-            address=demo["address"],
-            phone=demo["phone"],
-            email=demo["email"],
-            image_url=demo["image_url"],
-            owner_id=owner.id,
-            is_active=True,
-        )
-        db.add(cafe)
-        await db.flush()
-    else:
-        cafe.description = demo["description"]
-        cafe.address = demo["address"]
-        cafe.phone = demo["phone"]
-        cafe.email = demo["email"]
-        cafe.image_url = demo["image_url"]
-        cafe.owner_id = owner.id
-        cafe.is_active = True
-
-    owner.cafe_id = cafe.id
-    for index, (staff_name, staff_email) in enumerate(demo["staff"]):
+async def seed_cafe(db, platform_admin: User) -> None:
+    owner_name, owner_email = CAFE["owner"]
+    await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner)
+    for index, (staff_name, staff_email) in enumerate(CAFE["staff"]):
         role = UserRole.waiter if index == 0 else UserRole.kitchen_staff
-        await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
+        await get_or_create_user(db, name=staff_name, email=staff_email, role=role)
 
-    if not (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe.id))).scalar_one_or_none():
+    settings = (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
+    if not settings:
         db.add(
             CafeSettings(
-                cafe_id=cafe.id,
-                cafe_name=cafe.name,
-                address=cafe.address,
-                phone=cafe.phone[:10] if cafe.phone else None,
-                email=cafe.email,
+                cafe_name=CAFE["name"],
+                cafe_name_ne=CAFE["name_ne"],
+                description=CAFE["description"],
+                address=CAFE["address"],
+                phone=CAFE["phone"][:10],
+                email=CAFE["email"],
+                image_url=CAFE["image_url"],
                 receipt_footer_en="Thank you for visiting. Scan your receipt QR to earn rewards.",
             )
         )
 
     category_map = {}
-    for index, (name_en, name_ne) in enumerate(demo["categories"], start=1):
-        category = (
-            await db.execute(select(Category).where(Category.cafe_id == cafe.id, Category.name_en == name_en))
-        ).scalar_one_or_none()
+    for index, (name_en, name_ne) in enumerate(CAFE["categories"], start=1):
+        category = (await db.execute(select(Category).where(Category.name_en == name_en))).scalar_one_or_none()
         if not category:
-            category = Category(cafe_id=cafe.id, name_en=name_en, name_ne=name_ne, sort_order=index, is_active=True)
+            category = Category(name_en=name_en, name_ne=name_ne, sort_order=index, is_active=True)
             db.add(category)
             await db.flush()
         category_map[name_en] = category
 
-    for category_name, name_en, name_ne, description, price, image_url in demo["items"]:
-        exists = (
-            await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id, MenuItem.name_en == name_en))
-        ).scalar_one_or_none()
+    for category_name, name_en, name_ne, description, price, image_url in CAFE["items"]:
+        exists = (await db.execute(select(MenuItem).where(MenuItem.name_en == name_en))).scalar_one_or_none()
         if exists:
             continue
         db.add(
             MenuItem(
-                cafe_id=cafe.id,
                 category_id=category_map[category_name].id,
                 name_en=name_en,
                 name_ne=name_ne,
@@ -235,11 +160,10 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
 
     for table_number in range(1, 9):
         name = f"T-{table_number:02d}"
-        exists = (await db.execute(select(Table).where(Table.cafe_id == cafe.id, Table.name == name))).scalar_one_or_none()
+        exists = (await db.execute(select(Table).where(Table.name == name))).scalar_one_or_none()
         if not exists:
             db.add(
                 Table(
-                    cafe_id=cafe.id,
                     name=name,
                     capacity=random.choice([2, 4, 4, 6]),
                     floor="Main" if table_number <= 5 else "Patio",
@@ -255,11 +179,10 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
         ("Packaging Cups", "pcs", 420, 100, 8),
         ("Local Honey", "kg", 6, 2, 850),
     ]
-    if not (await db.execute(select(Inventory).where(Inventory.cafe_id == cafe.id).limit(1))).scalar_one_or_none():
+    if not (await db.execute(select(Inventory).limit(1))).scalar_one_or_none():
         for name, unit, stock, threshold, cost in inventory_names:
             db.add(
                 Inventory(
-                    cafe_id=cafe.id,
                     name=name,
                     unit=unit,
                     current_stock=Decimal(str(stock)),
@@ -268,26 +191,20 @@ async def seed_cafe(db, demo: dict, platform_admin: User) -> Cafe:
                 )
             )
 
-    return cafe
 
-
-async def seed_activity(db, cafe: Cafe) -> None:
+async def seed_activity(db) -> None:
     users = []
     for name, email, phone in CUSTOMERS:
         user = await get_or_create_user(db, name=name, email=email, role=UserRole.customer, phone=phone)
         users.append((user, phone))
         exists = (
             await db.execute(
-                select(Customer).where(
-                    Customer.cafe_id == cafe.id,
-                    or_(Customer.user_id == user.id, Customer.phone == phone),
-                )
+                select(Customer).where(or_(Customer.user_id == user.id, Customer.phone == phone))
             )
         ).scalar_one_or_none()
         if not exists:
             db.add(
                 Customer(
-                    cafe_id=cafe.id,
                     user_id=user.id,
                     name=name,
                     phone=phone,
@@ -302,13 +219,13 @@ async def seed_activity(db, cafe: Cafe) -> None:
             exists.email = email
 
     await db.flush()
-    order_count = await db.scalar(select(func.count(Order.id)).where(Order.cafe_id == cafe.id))
+    order_count = await db.scalar(select(func.count(Order.id)))
     if order_count and order_count >= 12:
         return
 
-    menu_items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id))).scalars().all()
-    tables = (await db.execute(select(Table).where(Table.cafe_id == cafe.id))).scalars().all()
-    staff = (await db.execute(select(User).where(User.cafe_id == cafe.id, User.role.in_([UserRole.waiter, UserRole.staff])))).scalars().all()
+    menu_items = (await db.execute(select(MenuItem))).scalars().all()
+    tables = (await db.execute(select(Table))).scalars().all()
+    staff = (await db.execute(select(User).where(User.role.in_([UserRole.waiter, UserRole.staff])))).scalars().all()
     if not menu_items:
         return
 
@@ -317,7 +234,6 @@ async def seed_activity(db, cafe: Cafe) -> None:
         selected_items = random.sample(menu_items, k=random.randint(1, min(3, len(menu_items))))
         subtotal = Decimal("0.00")
         order = Order(
-            cafe_id=cafe.id,
             table_id=random.choice(tables).id if tables and random.random() > 0.25 else None,
             waiter_id=random.choice(staff).id if staff and random.random() > 0.2 else None,
             customer_user_id=customer_user.id if random.random() > 0.25 else None,
@@ -354,32 +270,28 @@ async def seed_activity(db, cafe: Cafe) -> None:
         order.grand_total = max(Decimal("0.00"), subtotal + vat - discount)
         if order.payment_status == PaymentStatus.paid:
             order.billed_at = order.created_at + timedelta(minutes=random.randint(18, 55))
-            order.bill_number = f"BILL-{str(cafe.id)[:4].upper()}-{index + 1:04d}"
+            order.bill_number = f"BILL-{index + 1:04d}"
             earned = int(order.grand_total // Decimal("50"))
             order.loyalty_points_earned = earned
-            if earned:
+            if earned and order.customer_user_id:
                 db.add(
                     LoyaltyLedger(
-                        user_id=customer_user.id,
-                        cafe_id=cafe.id,
+                        user_id=order.customer_user_id,
                         order_id=order.id,
                         type=LoyaltyLedgerType.earn,
                         points=earned,
                         amount_npr=order.grand_total,
-                        description=f"Earned from {cafe.name} order",
+                        description="Earned from paid order",
                     )
                 )
 
-    if not (await db.execute(select(Review).where(Review.cafe_id == cafe.id))).scalar_one_or_none():
+    if not (await db.execute(select(Review).limit(1))).scalar_one_or_none():
         paid_orders = (
-            await db.execute(
-                select(Order).where(Order.cafe_id == cafe.id, Order.customer_user_id.is_not(None)).limit(6)
-            )
+            await db.execute(select(Order).where(Order.customer_user_id.is_not(None)).limit(6))
         ).scalars().all()
         for order in paid_orders[:5]:
             db.add(
                 Review(
-                    cafe_id=cafe.id,
                     customer_user_id=order.customer_user_id,
                     order_id=order.id,
                     rating=random.choice([4, 4, 5, 5, 5]),
@@ -403,9 +315,25 @@ async def seed_db():
         )
         await get_or_create_user(db, name="System Admin", email="system@swad-sync.com", role=UserRole.admin)
 
-        cafes = []
-        for demo in CAFE_DEMOS:
-            cafes.append(await seed_cafe(db, demo, platform_admin))
+        await seed_cafe(db, platform_admin)
+
+        if not (await db.execute(select(Discount))).scalar_one_or_none():
+            db.add(
+                Discount(
+                    code="WELCOME10",
+                    type=DiscountType.percentage,
+                    value=Decimal("10.00"),
+                    min_order=Decimal("200.00"),
+                    max_uses=100,
+                    valid_from=datetime.now(UTC) - timedelta(days=1),
+                    valid_to=datetime.now(UTC) + timedelta(days=90),
+                    is_active=True,
+                )
+            )
+
+        if not (await db.execute(select(StreakMilestone))).scalar_one_or_none():
+            for day, pts in [(3, 10), (5, 20), (7, 50)]:
+                db.add(StreakMilestone(day_number=day, points_reward=pts, reset_after=7, is_active=True))
 
         if not (await db.execute(select(LoyaltyRule))).scalar_one_or_none():
             db.add(
@@ -423,17 +351,15 @@ async def seed_db():
 
         await db.commit()
 
-        for cafe in cafes:
-            await seed_activity(db, cafe)
+        await seed_activity(db)
 
         await db.commit()
         print("Demo database seeding complete.")
         print("Logins:")
         print(f"  platform admin: admin@swad-sync.com / {PASSWORD}")
         print(f"  system admin:   system@swad-sync.com / {PASSWORD}")
-        for demo in CAFE_DEMOS:
-            print(f"  cafe owner:     {demo['owner'][1]} / {PASSWORD}")
-        print(f"  staff sample:   {CAFE_DEMOS[0]['staff'][0][1]} / {PASSWORD}")
+        print(f"  cafe owner:     {CAFE['owner'][1]} / {PASSWORD}")
+        print(f"  staff sample:   {CAFE['staff'][0][1]} / {PASSWORD}")
         print(f"  customer:       {CUSTOMERS[0][1]} / {PASSWORD}")
 
 

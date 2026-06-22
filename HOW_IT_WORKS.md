@@ -4,7 +4,7 @@ This document is the implementation map for future coding work. It describes the
 
 ## High-Level Architecture
 
-Swad-Sync is a multi-cafe platform with one backend API and one Next.js frontend.
+Swad-Sync is a single-cafe product with one backend API and one Next.js frontend.
 
 - Frontend: Next.js 14 App Router in `frontend/`
 - Backend: FastAPI in `backend/app/`
@@ -18,9 +18,9 @@ Swad-Sync is a multi-cafe platform with one backend API and one Next.js frontend
 
 The canonical backend enum is `UserRole` in `backend/app/models/domain.py`.
 
-- `platform_admin`: platform-wide admin. Can manage all cafes, users, loyalty rules, QR/table links, reviews, reports, and audit logs.
-- `cafe_owner`: owner/manager for one assigned `cafe_id`. Can manage cafe-scoped resources.
-- `staff`: assigned to one `cafe_id`. Can operate POS, kitchen, tables, orders, customers, inventory, and reports for that cafe.
+- `platform_admin`: top-level admin. Can manage users, loyalty rules, QR/table links, reviews, reports, audit logs, and the cafe profile.
+- `cafe_owner`: owner/manager of the cafe. Can manage cafe resources.
+- `staff`: operates POS, kitchen, tables, orders, customers, inventory, and reports.
 - `customer`: authenticated ordering/rewards/reviews user.
 - `admin`: legacy alias retained for old seeded data and compatibility; treated as platform admin in security helpers.
 
@@ -40,34 +40,11 @@ Backend role helpers:
 - `require_cafe_manager()`: platform admin or cafe owner.
 - `require_staff()`: platform admin, cafe owner, or staff.
 - `require_customer()`: customer only.
-- `ensure_user_can_access_cafe(user, cafe_id)`: core scoping guard.
+- `user_is_platform_admin(user)`: platform-admin check.
 
-## Cafe Scoping
+## Single Cafe
 
-The app is multi-cafe. Most operational tables have `cafe_id`:
-
-- `users`
-- `categories`
-- `menu_items`
-- `tables`
-- `orders`
-- `customers`
-- `inventory`
-- `cafe_settings`
-- `discounts`
-- `audit_logs`
-- `loyalty_ledger`
-- `reviews`
-
-Shared helpers live in `backend/app/core/cafe_scope.py`:
-
-- `slugify(value)`
-- `first_active_cafe(db)`
-- `get_default_cafe_id(db)`
-- `resolve_cafe_for_user(db, user, requested_cafe_id)`
-- `ensure_cafe_exists(db, cafe_id)`
-
-Legacy/public calls can fall back to the first active cafe. Authenticated owner/staff calls are constrained to `user.cafe_id`.
+The app serves one cafe. There is no cafe scoping and no `cafe_id` on any table. The cafe identity/profile lives in a singleton `cafe_settings` row (`CafeSettings`), exposed as the "Cafe Profile". Former per-cafe unique constraints are now global (e.g. categories unique on `name_en`, tables unique on `name`, customers unique on `phone` and `user_id`).
 
 ## Database And Migrations
 
@@ -77,13 +54,12 @@ Models:
 
 Migrations:
 
-- `20260602_0001_initial_schema.py`: original single-cafe schema.
-- `20260609_0002_multi_cafe_loyalty_reviews.py`: cafes, new role enum values, cafe scoping, customer links, guest sessions, loyalty tables, review tables, settings changes.
+- `20260617_0001_single_cafe_baseline.py`: fresh single-cafe baseline schema (identity, singleton settings, menu, tables, ordering, customers, loyalty, reviews, inventory, audit).
 
 Important model groups:
 
 - Identity: `User`, `PasswordHistory`
-- Cafe workspace: `Cafe`, `CafeSettings`, `Table`
+- Cafe workspace: `CafeSettings` (singleton profile), `Table`
 - Menu: `Category`, `MenuItem`, `MenuItemInventory`
 - Ordering: `Order`, `OrderItem`, `Kot`
 - Customers/accounting: `Customer`, `KhataTransaction`
@@ -155,7 +131,6 @@ Staff/admin reads and operations:
 
 Order creation accepts:
 
-- `cafe_id`
 - `table_id`
 - `qr_token`
 - `guest_session_id`
@@ -165,13 +140,13 @@ Order creation accepts:
 
 Rules:
 
-- Staff/owner/platform-admin orders are allowed for their cafe.
+- Staff/owner/platform-admin orders are allowed.
 - Logged-in customer orders attach `customer_user_id`.
 - Non-QR unauthenticated orders are rejected with `LOGIN_REQUIRED`.
 - QR guest orders are allowed only with a valid `qr_token`.
 - `guest_session_id` is accepted only in QR context.
 - QR order spam is rate-limited per IP/table token.
-- Menu items must belong to the order cafe and be available.
+- Menu items must be available.
 - `/orders/me` only returns orders where `customer_user_id` matches the signed-in customer.
 - `/orders/me/{order_id}` uses the same ownership check and returns 403 for another customer's order.
 
@@ -204,7 +179,7 @@ Customer frontend order flow:
 - `frontend/app/customer/orders/page.tsx` lists the signed-in customer's order history.
 - `frontend/app/menu/track/[id]/page.tsx` loads `GET /orders/me/{id}` for live customer tracking when possible.
 - `frontend/store/cartStore.ts` stores `lastOrderId` for latest-order shortcuts.
-- `frontend/components/customer/CustomerAccountNav.tsx` exposes dashboard, cafe selection, order history, latest tracking, and logout links.
+- `frontend/components/customer/CustomerAccountNav.tsx` exposes dashboard, menu, order history, latest tracking, and logout links.
 
 ## Loyalty
 
@@ -212,13 +187,13 @@ Business logic lives in `backend/app/services/loyalty.py`.
 
 Tables:
 
-- `loyalty_rules`: platform-funded earning/redemption configuration.
+- `loyalty_rules`: earning/redemption configuration.
 - `loyalty_ledger`: point transactions.
 - `reward_redemptions`: redemption records attached to orders.
 
 Endpoints:
 
-- `GET /api/v1/loyalty/rules`: platform admin reads active/default rule.
+- `GET /api/v1/loyalty/rules`: platform admin reads active rule.
 - `PATCH /api/v1/loyalty/rules`: platform admin updates rule.
 - `GET /api/v1/loyalty/me`: authenticated user balance and recent ledger.
 - `POST /api/v1/loyalty/redeem-preview`: authenticated user preview for checkout.
@@ -251,14 +226,13 @@ Endpoints:
 - `GET /api/v1/reviews`: public reads published reviews; authenticated platform admin can see all unless filtered.
 - `POST /api/v1/reviews`: customer-only review submission.
 - `PATCH /api/v1/reviews/{id}/moderation`: platform admin moderation.
-- `POST /api/v1/reviews/{id}/reply`: platform admin/cafe owner/staff reply scoped to cafe.
+- `POST /api/v1/reviews/{id}/reply`: platform admin/cafe owner/staff reply.
 
 Rules:
 
 - Only logged-in customers can submit.
 - If `order_id` is present, the customer must own that order.
 - Public menu pages show published reviews.
-- Owner/staff replies are cafe-scoped.
 
 ## QR Flow
 
@@ -272,11 +246,11 @@ API:
 Frontend:
 
 - `/qr/[token]` calls `resolveQr()`.
-- The result includes `cafe`, `table`, `qr_token`, and canonical `customer_url`.
+- The result includes `table`, `qr_token`, and canonical `customer_url`.
 - Browser stores QR context in session storage and redirects to:
 
 ```text
-/customer/cafes/{cafeId}/tables/{tableId}/menu?qr={qrToken}
+/customer/tables/{tableId}/menu?qr={qrToken}
 ```
 
 Guest behavior:
@@ -300,8 +274,8 @@ Typed API clients:
 State:
 
 - `frontend/store/authStore.ts`: current user and role.
-- `frontend/store/cartStore.ts`: cart items plus `cafeId`, `tableId`, `qrToken`.
-- `frontend/lib/customerSession.ts`: QR context and guest session ID in `sessionStorage`.
+- `frontend/store/cartStore.ts`: cart items plus `tableId`, `qrToken`.
+- `frontend/lib/customerSession.ts`: QR context (`tableId`, `qrToken`) and guest session ID in `sessionStorage`.
 
 Shared customer experience:
 
@@ -317,8 +291,8 @@ Admin layout:
 
 Admin pages:
 
-- `dashboard`: platform/system dashboard with cafe revenue, total orders, active cafes, customer traffic, reviews, and per-cafe revenue table.
-- `cafes`: create/list cafe workspaces with Cloudinary-backed cafe image upload.
+- `dashboard`: single-cafe dashboard with revenue, total orders, average order value, paid revenue, reviews, and an orders-by-hour chart.
+- `cafes`: Cafe Profile editor (name, name_ne, address, phone, email, description, image) backed by `GET/PUT /cafe/profile`, with Cloudinary-backed cafe image upload. Sidebar nav label is "Cafe Profile".
 
 Owner layout:
 
@@ -326,10 +300,10 @@ Owner layout:
 
 Owner pages:
 
-- `dashboard`: cafe-scoped revenue, orders, average order value, hourly traffic, payment mix, and item revenue.
+- `dashboard`: revenue, orders, average order value, hourly traffic, payment mix, and item revenue.
 - `menu`: categories/items CRUD and Cloudinary image upload.
 - `tables`: list/create tables, copy QR URL, regenerate token.
-- `reviews`: cafe-scoped reviews and replies.
+- `reviews`: reviews and replies.
 - `loyalty`: loyalty rule tooling through the existing service flow.
 - `inventory`: currently a placeholder/sample table.
 
@@ -343,7 +317,7 @@ Image upload:
 Routers are registered in `backend/app/main.py`.
 
 - `auth.py`
-- `cafes.py`
+- `cafes.py` (prefix `/cafe`: cafe profile + public menu)
 - `menu.py`
 - `tables.py`
 - `orders.py`

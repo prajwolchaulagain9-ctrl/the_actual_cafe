@@ -49,7 +49,6 @@ class OAuthCompleteRequest(BaseModel):
 
 class UserResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID | None = None
     name: str
     email: EmailStr
     role: UserRole
@@ -69,6 +68,27 @@ class AuthMeResponse(BaseModel):
 
 class AuthMessageResponse(BaseModel):
     message: str
+
+
+class OtpSendRequest(BaseModel):
+    email: EmailStr
+    purpose: str = Field(default="email_verify", pattern=r"^(email_verify|password_reset)$")
+
+
+class OtpVerifyRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    purpose: str = Field(default="email_verify", pattern=r"^(email_verify|password_reset)$")
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 def validate_password_policy(password: str, name: str, email: str) -> list[str]:

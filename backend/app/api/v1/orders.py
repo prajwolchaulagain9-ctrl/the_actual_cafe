@@ -9,12 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.cafe_scope import get_default_cafe_id
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, ensure_user_can_access_cafe, require_customer, require_staff, require_waiter, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, decode_token, require_customer, require_staff, require_waiter, user_is_platform_admin
+from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
     AuditStatus,
@@ -57,7 +57,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff} and user.cafe_id == order.cafe_id:
+    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
         return
@@ -121,7 +121,7 @@ async def emit_notifications(notifications: list) -> None:
     for notification in notifications:
         payload = notification_payload(notification)
         if notification.recipient_role:
-            room = room_for_role(notification.recipient_role, notification.cafe_id)
+            room = room_for_role(notification.recipient_role)
             await sio.emit("notification:new", payload, room=room)
             if notification.event_type == "order.created":
                 await sio.emit("order:created", payload, room=room)
@@ -137,7 +137,6 @@ async def emit_notifications(notifications: list) -> None:
 
 @router.get("", response_model=list[OrderResponse])
 async def list_orders(
-    cafe_id: uuid.UUID | None = None,
     status: OrderStatus | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -151,12 +150,6 @@ async def list_orders(
         .limit(limit)
         .offset(offset)
     )
-    resolved_cafe_id = cafe_id
-    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
-        resolved_cafe_id = user.cafe_id
-    if resolved_cafe_id:
-        ensure_user_can_access_cafe(user, resolved_cafe_id)
-        query = query.where(Order.cafe_id == resolved_cafe_id)
     if status:
         query = query.where(Order.status == status)
     return [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
@@ -174,14 +167,12 @@ async def create_order(
 ) -> Order:
     user = await optional_user_from_cookie(access_token, db, settings)
     table_id = payload.table_id
-    cafe_id = payload.cafe_id
     qr_context = False
     if payload.qr_token:
         table = (await db.execute(select(Table).where(Table.qr_token == payload.qr_token))).scalar_one_or_none()
         if not table:
             raise HTTPException(status_code=404, detail={"code": "INVALID_QR", "message": "Invalid QR code"})
         table_id = table.id
-        cafe_id = table.cafe_id
         qr_context = True
         client_host = request.client.host if request.client else "unknown"
         spam_key = f"customer-orders:{sanitize_redis_value(client_host)}:{sanitize_redis_value(payload.qr_token)}"
@@ -194,11 +185,6 @@ async def create_order(
         table = await db.get(Table, table_id)
         if not table:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
-        if cafe_id and cafe_id != table.cafe_id:
-            raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table does not belong to this cafe."})
-        cafe_id = table.cafe_id
-    elif not cafe_id:
-        cafe_id = user.cafe_id if is_waiter_user(user) and user and user.cafe_id else await get_default_cafe_id(db)
 
     if not table_id and payload.order_type.value == "dine_in":
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
@@ -208,13 +194,11 @@ async def create_order(
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can create POS orders."})
     if not is_waiter_user(user) and not is_customer_user(user) and not qr_context:
         raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
-    if is_waiter_user(user):
-        ensure_user_can_access_cafe(user, cafe_id)
 
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
         await db.execute(
-            select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == cafe_id, MenuItem.is_available.is_(True))
+            select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.is_available.is_(True))
         )
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
@@ -222,7 +206,6 @@ async def create_order(
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
 
     order = Order(
-        cafe_id=cafe_id,
         table_id=table_id,
         waiter_id=user.id if is_waiter_user(user) else None,
         customer_user_id=user.id if is_customer_user(user) else None,
@@ -252,6 +235,12 @@ async def create_order(
     await db.refresh(order)
     order = await load_order_or_404(db, order.id)
     await recalculate_order(db, order)
+    if payload.discount_code:
+        discount = await resolve_valid_discount(db, payload.discount_code, order.subtotal)
+        order.discount_amount = compute_discount_amount(discount, order.subtotal)
+        order.discount_code = discount.id
+        discount.uses_count += 1
+        await recalculate_order(db, order)
     if is_customer_user(user) and payload.redeem_points:
         await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
     db.add(Kot(order_id=order.id))
@@ -373,7 +362,7 @@ async def add_order_item(
     ensure_order_access(order, user)
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
-        await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == order.cafe_id, MenuItem.is_available.is_(True)))
+        await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.is_available.is_(True)))
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
     if len(menu_by_id) != len(set(menu_ids)):
@@ -485,9 +474,8 @@ async def call_waiter(
             "order_id": str(order_id),
             "table_name": table_name,
             "table_id": str(order.table_id) if order.table_id else None,
-            "cafe_id": str(order.cafe_id),
             "message": f"Table {table_name or 'Takeaway'} needs assistance.",
         },
-        room=f"waiters:{order.cafe_id}",
+        room="waiters",
     )
     return {"ok": True, "message": "Waiter notified."}

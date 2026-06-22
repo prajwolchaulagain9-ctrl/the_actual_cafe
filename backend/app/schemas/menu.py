@@ -7,7 +7,6 @@ from app.utils.validation import CLOUDINARY_URL_RE, SafeName, sanitize_plain_tex
 
 
 class CategoryCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     name_en: SafeName = Field(max_length=100)
     name_ne: SafeName = Field(max_length=100)
     sort_order: int = Field(default=0, ge=0, le=9999)
@@ -23,7 +22,6 @@ class CategoryUpdate(BaseModel):
 
 class CategoryResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     name_en: str
     name_ne: str
     sort_order: int
@@ -33,7 +31,6 @@ class CategoryResponse(BaseModel):
 
 
 class MenuItemCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     category_id: uuid.UUID
     name_en: SafeName = Field(max_length=100)
     name_ne: SafeName = Field(max_length=100)
@@ -91,7 +88,6 @@ class MenuItemToggle(BaseModel):
 
 class MenuItemResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     category_id: uuid.UUID
     name_en: str
     name_ne: str

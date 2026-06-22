@@ -64,7 +64,6 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     socket.on('waiter:call', (data: { order_id: string; message: string }) => {
       setAlerts((prev) => [{
         id: `${data.order_id}-${Date.now()}`,
-        cafe_id: null,
         order_id: data.order_id,
         recipient_role: 'waiter',
         recipient_user_id: null,
@@ -97,60 +96,64 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-paper flex flex-col md:flex-row font-sora">
-      {/* Mobile top bar */}
-      <div className="md:hidden h-14 bg-ink text-white flex items-center justify-between px-4 sticky top-0 z-40">
-        <h1 className="font-bold text-lg">Swad-Sync Staff</h1>
-        <div className="flex items-center gap-2">
-          {alerts.length > 0 && (
-            <button
-              onClick={() => router.push(canUseService ? '/staff/orders' : '/staff/kitchen')}
-              className="relative p-2 text-turmeric"
-            >
-              <Bell size={20} />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-crimson rounded-full" />
-            </button>
-          )}
-          <button onClick={handleLogout} className="p-2 text-white/80 hover:text-white">
-            <LogOut size={20} />
-          </button>
+      <aside className="w-64 bg-white border-r border-border shrink-0 h-screen sticky top-0 hidden md:flex flex-col z-40">
+        <div className="h-20 flex items-center px-6 border-b border-border shrink-0">
+          <div className="w-8 h-8 rounded bg-saffron flex items-center justify-center font-bold text-white text-xs mr-3">SS</div>
+          <div>
+            <p className="font-bold text-ink text-sm">Swad-Sync</p>
+            <p className="text-ink-soft text-xs">Staff Portal</p>
+          </div>
         </div>
-      </div>
-
-      {/* Desktop sidebar */}
-      <div className="hidden md:flex w-24 lg:w-64 bg-ink flex-col h-screen sticky top-0 z-40">
-        <div className="h-20 flex items-center justify-center lg:justify-start lg:px-6 border-b border-white/10">
-          <div className="w-10 h-10 bg-saffron rounded-xl flex items-center justify-center font-bold text-white shrink-0">CP</div>
-          <h1 className="font-bold text-white ml-3 hidden lg:block">Swad-Sync Staff</h1>
-        </div>
-        <div className="flex-1 py-6 px-3 flex flex-col gap-2">
+        <nav className="flex-1 py-6 px-4 flex flex-col gap-1 overflow-auto">
           {navItems.map((item) => (
             <button
               key={item.label}
               onClick={() => router.push(item.path)}
-              className={`flex items-center justify-center lg:justify-start gap-3 p-3 lg:px-4 rounded-xl transition-colors ${
-                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-white/90 hover:bg-white/10 hover:text-white'
+              className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-sm font-semibold w-full text-left ${
+                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'
               }`}
             >
-              <item.icon size={24} />
-              <span className="font-medium hidden lg:block">{item.label}</span>
+              <item.icon size={18} />
+              {item.label}
               {alerts.length > 0 && item.label === (canUseService ? 'Orders' : 'Kitchen') && (
-                <span className="ml-auto hidden lg:flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
+                <span className="ml-auto flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
                   {alerts.length}
                 </span>
               )}
             </button>
           ))}
-        </div>
-        <div className="p-4 border-t border-white/10">
-          <button onClick={handleLogout} className="flex items-center justify-center lg:justify-start gap-3 p-3 lg:px-4 rounded-xl text-crimson-light hover:bg-crimson/10 w-full transition-colors">
-            <LogOut size={24} />
-            <span className="font-medium hidden lg:block">Logout</span>
+        </nav>
+        <div className="p-4 border-t border-border shrink-0">
+          <button onClick={handleLogout} className="flex items-center gap-3 p-3 rounded-lg text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-colors">
+            <LogOut size={18} /> Logout
           </button>
         </div>
-      </div>
+      </aside>
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col min-h-0 overflow-auto pb-20 md:pb-0">
+      <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative pb-20 md:pb-0">
+        <div className="md:hidden h-16 border-b border-border bg-white flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded bg-saffron flex items-center justify-center font-bold text-white text-xs">SS</div>
+            <div>
+              <p className="font-bold text-ink text-sm">Staff Portal</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {alerts.length > 0 && (
+              <button
+                onClick={() => router.push(canUseService ? '/staff/orders' : '/staff/kitchen')}
+                className="relative p-2 text-saffron"
+              >
+                <Bell size={20} />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-crimson rounded-full" />
+              </button>
+            )}
+            <button onClick={handleLogout} className="p-2 text-ink-soft hover:text-ink">
+              <LogOut size={20} />
+            </button>
+          </div>
+        </div>
         {/* Waiter alert bar (desktop) */}
         {alerts.length > 0 && (
           <div className="hidden md:block">

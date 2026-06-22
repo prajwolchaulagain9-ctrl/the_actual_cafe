@@ -1,18 +1,31 @@
+# ── Python ────────────────────────────────────────────────────────────
 backend/venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# ── Node / Next.js ────────────────────────────────────────────────────
 frontend/node_modules/
 frontend/.next/
 frontend/tsconfig.tsbuildinfo
-__pycache__/
-*.py[cod]
+
+# ── Environment files (never commit secrets) ─────────────────────────
+# Root placeholder (no real secrets)
 .env
+# Real environment files with live credentials
+backend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.production.local
+frontend/.env.test.local
+
+# ── OS + Editor ───────────────────────────────────────────────────────
 .DS_Store
-venv/                                                                                               
-backend/venv/                                                                                       
-frontend/node_modules/                                                                              
-frontend/.next/                                                                                     
-*.sqlite                                                                                            
-*.sqlite-wal
-*.sqlite-shm                                                                                        
-history.jsonl                                                                                         .sandbox/                                                                                           
-sessions/                                                                                           
-gi
+.sandbox/
+sessions/
+history.jsonl
+*.swp
+*.swo

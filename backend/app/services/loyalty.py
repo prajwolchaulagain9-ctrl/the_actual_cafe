@@ -133,7 +133,6 @@ async def apply_redemption_to_order(db: AsyncSession, *, order: Order, user_id: 
     db.add(
         LoyaltyLedger(
             user_id=user_id,
-            cafe_id=order.cafe_id,
             order_id=order.id,
             type=LoyaltyLedgerType.redeem,
             points=-applied_points,
@@ -175,7 +174,6 @@ async def award_order_points(db: AsyncSession, *, order: Order) -> int:
     db.add(
         LoyaltyLedger(
             user_id=order.customer_user_id,
-            cafe_id=order.cafe_id,
             order_id=order.id,
             type=LoyaltyLedgerType.earn,
             points=points,
@@ -202,7 +200,6 @@ async def reverse_order_redemption(db: AsyncSession, *, order: Order) -> None:
     db.add(
         LoyaltyLedger(
             user_id=order.customer_user_id,
-            cafe_id=order.cafe_id,
             order_id=order.id,
             type=LoyaltyLedgerType.adjustment,
             points=order.loyalty_points_redeemed,

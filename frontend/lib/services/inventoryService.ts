@@ -2,7 +2,6 @@ import api from '@/lib/api';
 
 export interface InventoryItem {
   id: string;
-  cafe_id: string;
   name: string;
   unit: string;
   current_stock: number | string;
@@ -11,7 +10,6 @@ export interface InventoryItem {
 }
 
 export interface InventoryPayload {
-  cafe_id?: string;
   name: string;
   unit: string;
   current_stock: number;

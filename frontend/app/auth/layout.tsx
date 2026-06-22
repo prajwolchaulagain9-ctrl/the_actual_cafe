@@ -1,6 +1,24 @@
-import { ReactNode } from 'react';
+'use client';
+
+import { ReactNode, useEffect } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    // Only customer auth routes should be here. Staff routes are outside /auth.
+    // If they are authenticating via /auth/*, they MUST have a valid QR session.
+    // Allow oauth callback to process without immediate kicking, but typically they should have a session anyway.
+    // Let's enforce it on all /auth pages.
+    import('@/lib/qrSession').then(({ getScanSession }) => {
+      if (!getScanSession() && !pathname.includes('/oauth/callback')) {
+        router.replace('/qr-gate');
+      }
+    });
+  }, [router, pathname]);
+
   return (
     <div className="min-h-screen w-full bg-paper relative flex flex-col items-center justify-center p-4">
       <div 

@@ -15,7 +15,7 @@ export default function QrPage() {
     if (!params?.token) return;
     resolveQr(params.token)
       .then((result) => {
-        setQrContext(result.cafe.id, result.table.id, result.qr_token);
+        setQrContext(result.table.id, result.qr_token);
         router.replace(result.customer_url);
       })
       .catch(() => setError('This QR link is invalid or no longer active.'));

@@ -7,8 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.models.domain import Cafe, Table
-from app.schemas.cafes import CafePublicResponse
+from app.models.domain import Table
 from app.schemas.qr import QrResolveResponse
 from app.schemas.tables import PublicTableResponse
 
@@ -30,21 +29,15 @@ async def resolve_qr(
     if count > 60:
         raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many QR requests. Please wait a minute."})
 
-    row = (
-        await db.execute(
-            select(Table, Cafe)
-            .join(Cafe, Table.cafe_id == Cafe.id)
-            .where(Table.qr_token == qr_token, Cafe.is_active.is_(True))
-        )
-    ).one_or_none()
-    if not row:
+    table = (
+        await db.execute(select(Table).where(Table.qr_token == qr_token))
+    ).scalar_one_or_none()
+    if not table:
         raise HTTPException(status_code=404, detail={"code": "INVALID_QR", "message": "Invalid QR code"})
-    table, cafe = row
     return QrResolveResponse(
-        cafe=CafePublicResponse.model_validate(cafe),
         table=PublicTableResponse.model_validate(table),
         qr_token=qr_token,
-        customer_url=f"/customer/cafes/{cafe.id}/tables/{table.id}/menu?qr={qr_token}",
+        customer_url=f"/customer/tables/{table.id}/menu?qr={qr_token}",
     )
 
 

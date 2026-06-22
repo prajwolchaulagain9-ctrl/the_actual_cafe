@@ -44,7 +44,6 @@ class LoyaltyRuleResponse(BaseModel):
 class LoyaltyLedgerResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
-    cafe_id: uuid.UUID | None
     order_id: uuid.UUID | None
     type: LoyaltyLedgerType
     points: int
@@ -64,7 +63,6 @@ class LoyaltySummaryResponse(BaseModel):
 
 
 class RedeemPreviewRequest(BaseModel):
-    cafe_id: uuid.UUID | None = None
     order_total: Decimal = Field(ge=Decimal("0.00"), le=Decimal("999999.99"))
     points_requested: int = Field(default=0, ge=0, le=1_000_000)
 

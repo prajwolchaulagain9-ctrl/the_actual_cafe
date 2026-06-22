@@ -9,25 +9,33 @@ import { getMe } from '@/lib/services/authService';
 export default function MenuLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { getTotalItems, lastOrderId, cafeId, tableId, qrToken } = useCartStore();
+  const { getTotalItems, lastOrderId, tableId, qrToken } = useCartStore();
   const cartCount = getTotalItems();
   const [customerName, setCustomerName] = useState<string | null>(null);
 
   const isHero = pathname === '/menu';
   const currentCafeMenuPath = useMemo(() => {
-    if (!cafeId) return '/customer/dashboard#cafes';
     if (tableId) {
       const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
-      return `/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`;
+      return `/customer/tables/${tableId}/menu${params}`;
     }
-    return `/customer/cafes/${cafeId}/menu`;
-  }, [cafeId, tableId, qrToken]);
+    return '/customer/menu';
+  }, [tableId, qrToken]);
 
   useEffect(() => {
+    // Check for active QR session
+    import('@/lib/qrSession').then(({ getScanSession }) => {
+      const session = getScanSession();
+      if (!session) {
+        router.replace('/qr-gate');
+        return;
+      }
+    });
+
     getMe()
       .then((user) => setCustomerName(user.role === 'customer' ? user.name : null))
       .catch(() => setCustomerName(null));
-  }, []);
+  }, [router]);
 
   const navItems = useMemo(() => [
     { label: 'Menu', icon: Home, path: currentCafeMenuPath },

@@ -1,4 +1,6 @@
 import json
+import random
+import string
 import uuid
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
@@ -8,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 import httpx
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -34,8 +36,22 @@ from app.core.security import (
     store_refresh_token,
     verify_password,
 )
-from app.models.domain import AuditStatus, PasswordHistory, User, UserRole
-from app.schemas.auth import AuthMeResponse, AuthMessageResponse, CustomerRegisterRequest, LoginRequest, OAuthCompleteRequest, PasswordChangeRequest, PasswordSetRequest, UserResponse, validate_password_policy
+from app.models.domain import AuditStatus, OtpCode, PasswordHistory, User, UserRole
+from app.schemas.auth import (
+    AuthMeResponse,
+    AuthMessageResponse,
+    CustomerRegisterRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    OAuthCompleteRequest,
+    OtpSendRequest,
+    OtpVerifyRequest,
+    PasswordChangeRequest,
+    PasswordSetRequest,
+    ResetPasswordRequest,
+    UserResponse,
+    validate_password_policy,
+)
 from app.utils.audit import write_audit_log
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -445,3 +461,135 @@ async def setup_password(
     await write_audit_log(db, request=request, action="auth.setup_token_used", status=AuditStatus.success, actor=user)
     await db.commit()
     return AuthMessageResponse(message="Password setup complete. Please log in.")
+
+
+# ─── OTP (email verify + forgot/reset password) ──────────────────────────────
+
+from app.services.email import send_otp_email as _send_otp_email  # noqa: E402
+
+
+def _generate_otp(length: int = 6) -> str:
+    """Cryptographically random 6-digit numeric code via SystemRandom."""
+    return "".join(random.SystemRandom().choices(string.digits, k=length))
+
+
+async def _expire_previous_otps(db: AsyncSession, email: str, purpose: str) -> None:
+    """Mark any outstanding unused OTPs as used so only the latest code works."""
+    rows = (
+        await db.execute(
+            select(OtpCode).where(
+                and_(OtpCode.email == email, OtpCode.purpose == purpose, OtpCode.used.is_(False))
+            )
+        )
+    ).scalars().all()
+    for row in rows:
+        row.used = True
+
+
+@router.post("/otp/send", response_model=AuthMessageResponse)
+@limiter.limit("5/minute")
+async def send_otp(
+    request: Request,
+    payload: OtpSendRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthMessageResponse:
+    """Send a 6-digit OTP. For password_reset, silently skips unknown emails."""
+    email = payload.email.lower().strip()
+    if payload.purpose == "password_reset":
+        user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        if not user:
+            return AuthMessageResponse(message="If that email exists, a code has been sent.")
+    await _expire_previous_otps(db, email, payload.purpose)
+    code = _generate_otp()
+    db.add(OtpCode(email=email, code=code, purpose=payload.purpose, expires_at=now_utc() + timedelta(minutes=10)))
+    await db.commit()
+    sent = await _send_otp_email(email, code, payload.purpose)
+    if not sent:
+        raise HTTPException(status_code=503, detail={"code": "EMAIL_UNAVAILABLE", "message": "Could not send email. Please try again shortly."})
+    return AuthMessageResponse(message="A verification code has been sent to your email.")
+
+
+@router.post("/otp/verify", response_model=AuthMessageResponse)
+@limiter.limit("10/minute")
+async def verify_otp(
+    request: Request,
+    payload: OtpVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthMessageResponse:
+    """Verify an OTP and mark it used. Frontend uses this for email verification."""
+    email = payload.email.lower().strip()
+    otp = (
+        await db.execute(
+            select(OtpCode).where(
+                and_(
+                    OtpCode.email == email,
+                    OtpCode.purpose == payload.purpose,
+                    OtpCode.used.is_(False),
+                    OtpCode.expires_at > now_utc(),
+                )
+            ).order_by(OtpCode.created_at.desc()).limit(1)
+        )
+    ).scalar_one_or_none()
+    if not otp or otp.code != payload.code:
+        raise HTTPException(status_code=400, detail={"code": "INVALID_OTP", "message": "Invalid or expired code."})
+    otp.used = True
+    await db.commit()
+    return AuthMessageResponse(message="Code verified successfully.")
+
+
+@router.post("/forgot-password", response_model=AuthMessageResponse)
+@limiter.limit("5/minute")
+async def forgot_password(
+    request: Request,
+    payload: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthMessageResponse:
+    """Send password-reset OTP. Always returns the same message to prevent user enumeration."""
+    email = payload.email.lower().strip()
+    user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if user:
+        await _expire_previous_otps(db, email, "password_reset")
+        code = _generate_otp()
+        db.add(OtpCode(email=email, code=code, purpose="password_reset", expires_at=now_utc() + timedelta(minutes=10)))
+        await db.commit()
+        sent = await _send_otp_email(email, code, "password_reset")
+        if not sent:
+            raise HTTPException(status_code=503, detail={"code": "EMAIL_UNAVAILABLE", "message": "Could not send email. Please check SMTP settings and try again."})
+    return AuthMessageResponse(message="If that email exists, a reset code has been sent.")
+
+
+@router.post("/reset-password", response_model=AuthMessageResponse)
+@limiter.limit("10/minute")
+async def reset_password_otp(
+    request: Request,
+    payload: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+) -> AuthMessageResponse:
+    """Verify the password-reset OTP and set a new password atomically."""
+    email = payload.email.lower().strip()
+    otp = (
+        await db.execute(
+            select(OtpCode).where(
+                and_(
+                    OtpCode.email == email,
+                    OtpCode.purpose == "password_reset",
+                    OtpCode.used.is_(False),
+                    OtpCode.expires_at > now_utc(),
+                )
+            ).order_by(OtpCode.created_at.desc()).limit(1)
+        )
+    ).scalar_one_or_none()
+    if not otp or otp.code != payload.code:
+        raise HTTPException(status_code=400, detail={"code": "INVALID_OTP", "message": "Invalid or expired reset code."})
+    user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Account not found."})
+    await enforce_password_policy(db, user, payload.new_password)
+    new_hash = hash_password(payload.new_password)
+    user.password_hash = new_hash
+    user.password_changed_at = now_utc()
+    await remember_password(db, user, new_hash)
+    otp.used = True
+    await write_audit_log(db, request=request, action="auth.password_reset_otp", status=AuditStatus.success, actor=user)
+    await db.commit()
+    return AuthMessageResponse(message="Password reset successfully. Please log in.")

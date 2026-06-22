@@ -9,6 +9,7 @@ from app.api.v1.audit_logs import router as audit_logs_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cafes import router as cafes_router
 from app.api.v1.customers import router as customers_router
+from app.api.v1.discounts import router as discounts_router
 from app.api.v1.inventory import router as inventory_router
 from app.api.v1.kot import router as kot_router
 from app.api.v1.loyalty import router as loyalty_router
@@ -18,6 +19,7 @@ from app.api.v1.orders import router as orders_router
 from app.api.v1.qr import router as qr_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.reviews import router as reviews_router
+from app.api.v1.scans import router as scans_router
 from app.api.v1.settings import router as settings_router
 from app.api.v1.staff import router as staff_router
 from app.api.v1.tables import router as tables_router
@@ -90,6 +92,8 @@ app.include_router(customers_router, prefix="/api/v1")
 app.include_router(staff_router, prefix="/api/v1")
 app.include_router(settings_router, prefix="/api/v1")
 app.include_router(reports_router, prefix="/api/v1")
+app.include_router(scans_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
+app.include_router(discounts_router, prefix="/api/v1")
 app.include_router(audit_logs_router, prefix="/api/v1")
 app.mount("/socket.io", socket_app)

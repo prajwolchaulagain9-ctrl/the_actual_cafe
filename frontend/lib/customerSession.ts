@@ -13,11 +13,11 @@ export function getExistingGuestSessionId(): string | null {
   return sessionStorage.getItem('swad-sync-guest-session');
 }
 
-export function setQrContext(cafeId: string, tableId: string, qrToken: string): void {
-  sessionStorage.setItem('swad-sync-qr-context', JSON.stringify({ cafeId, tableId, qrToken }));
+export function setQrContext(tableId: string, qrToken: string): void {
+  sessionStorage.setItem('swad-sync-qr-context', JSON.stringify({ tableId, qrToken }));
 }
 
-export function getQrContext(): { cafeId: string; tableId: string; qrToken: string } | null {
+export function getQrContext(): { tableId: string; qrToken: string } | null {
   const raw = sessionStorage.getItem('swad-sync-qr-context');
   if (!raw) return null;
   try {

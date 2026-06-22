@@ -4,12 +4,12 @@ This file explains the app features from a product and workflow point of view. F
 
 ## Overview
 
-Swad-Sync is a multi-cafe ordering and operations platform. It supports four main dashboard experiences:
+Swad-Sync is a single-cafe ordering and operations product. It supports four main dashboard experiences, all serving the one cafe:
 
-- Admin dashboard: platform-wide management across all cafes.
-- Cafe owner dashboard: cafe-specific management for one assigned cafe.
+- Admin dashboard: system-wide management of the cafe.
+- Cafe owner dashboard: management of the cafe.
 - Staff dashboard: service, POS, kitchen, and order operations.
-- Customer dashboard: cafe browsing, ordering, rewards, and reviews.
+- Customer dashboard: menu browsing, ordering, rewards, and reviews.
 
 The app has a Next.js frontend, a FastAPI backend, PostgreSQL storage, Redis-backed sessions/rate limits, JWT cookie authentication, and Cloudinary-backed image uploads.
 
@@ -17,7 +17,7 @@ The app has a Next.js frontend, a FastAPI backend, PostgreSQL storage, Redis-bac
 
 ### Admin
 
-Admins manage the whole platform.
+Admins manage the whole system.
 
 Dashboard route:
 
@@ -27,20 +27,20 @@ Dashboard route:
 
 Admins can:
 
-- View platform-wide revenue and order summaries.
-- Manage cafe workspaces.
-- Manage platform menu data where available.
+- View revenue and order summaries.
+- Edit the cafe profile.
+- Manage menu data where available.
 - Manage tables and QR links.
 - Moderate reviews.
 - Manage loyalty rules.
 - View inventory/admin pages.
-- Access platform reports and audit logs through backend APIs.
+- Access reports and audit logs through backend APIs.
 
-The backend treats both `admin` and `platform_admin` as platform administrators.
+The backend treats both `admin` and `platform_admin` as system administrators.
 
 ### Cafe Owner
 
-Cafe owners manage one assigned cafe.
+Cafe owners manage the cafe.
 
 Dashboard route:
 
@@ -50,19 +50,17 @@ Dashboard route:
 
 Owners can:
 
-- View cafe-level sales and operational reports.
-- Manage their cafe menu and categories.
-- Manage cafe tables and QR links.
-- Reply to reviews for their cafe.
+- View sales and operational reports.
+- Manage the menu and categories.
+- Manage tables and QR links.
+- Reply to reviews.
 - Manage loyalty-related views where supported.
-- View inventory for their cafe.
-- Manage cafe-scoped staff where backend permissions allow it.
-
-Cafe owners are scoped by `cafe_id`, so they cannot manage another cafe's resources.
+- View inventory.
+- Manage staff where backend permissions allow it.
 
 ### Staff
 
-Staff operate day-to-day service workflows for one cafe.
+Staff operate day-to-day service workflows for the cafe.
 
 Dashboard route:
 
@@ -78,11 +76,9 @@ Staff can:
 - Review recent orders.
 - Update order and table status through supported backend routes.
 
-Staff users are scoped to their assigned `cafe_id`.
-
 ### Customer
 
-Customers browse cafes, order food, earn loyalty points, and leave reviews.
+Customers browse the menu, order food, earn loyalty points, and leave reviews.
 
 Dashboard route:
 
@@ -92,8 +88,7 @@ Dashboard route:
 
 Customers can:
 
-- Browse active cafes.
-- Open a cafe menu.
+- Browse the cafe menu.
 - Scan a table QR link.
 - Add items to cart.
 - Place authenticated orders.
@@ -104,7 +99,7 @@ Customers can:
 - Submit reviews for eligible orders.
 - Log out from customer dashboard, menu, and order pages through the shared customer account navigation.
 
-Public customers can browse cafes and menus. QR guests can place table orders without logging in, but guest orders do not earn loyalty points.
+Public customers can browse the menu. QR guests can place table orders without logging in, but guest orders do not earn loyalty points.
 
 ## Authentication
 
@@ -192,33 +187,29 @@ Failed login protection:
 - 10 failed attempts in 24 hours: permanent lock until admin unlock.
 - Login errors stay generic to avoid leaking account details.
 
-## Cafe Management
+## Cafe Profile
 
-Cafe management lets the platform support multiple cafe workspaces.
+The cafe's identity is a singleton `CafeSettings` row (the Cafe Profile), edited at `/admin/cafes` (the Cafe Profile editor, nav label "Cafe Profile").
 
 Main API routes:
 
 ```text
-GET    /api/v1/cafes
-POST   /api/v1/cafes
-PATCH  /api/v1/cafes/{cafe_id}
-GET    /api/v1/cafes/{cafe_id}/public-menu
+GET    /api/v1/cafe/profile
+PUT    /api/v1/cafe/profile
+GET    /api/v1/cafe/public-menu
 ```
 
 Features:
 
-- List active cafes for customers.
-- Create cafe workspaces from admin.
-- Edit cafe name, slug, description, contact details, owner, status, and image.
-- Assign cafe owners.
+- Read the cafe profile.
+- Edit cafe name, slug, description, contact details, status, and image.
 - Load public menu data for customer ordering.
 
-How public listing works:
+How the public menu loads:
 
-1. Customer dashboard calls `GET /cafes`.
-2. Backend returns active cafes ordered by name.
-3. Frontend displays cafe cards with image, address, and description.
-4. Selecting a cafe opens its menu route.
+1. Customer dashboard calls `GET /api/v1/cafe/public-menu`.
+2. Backend returns cafe info, active categories, available items, and review summary.
+3. Frontend renders the menu with cart controls.
 
 ## Menu Management
 
@@ -246,12 +237,11 @@ Features:
 - Upload item images.
 - Set item price, description, category, and availability.
 - Hide unavailable items from customer menus.
-- Scope menu data by cafe for owners and staff.
 
 How customer menu loading works:
 
-1. Customer opens a cafe or table menu page.
-2. Frontend calls `/cafes/{cafe_id}/public-menu`.
+1. Customer opens the menu or a table menu page.
+2. Frontend calls `/cafe/public-menu` (optional `table_id` query param).
 3. Backend returns cafe info, active categories, available items, table info if present, and review summary.
 4. Frontend renders menu cards and cart controls.
 
@@ -300,12 +290,12 @@ QR flow:
 
 1. A customer scans `/qr/{token}`.
 2. Frontend calls `/api/v1/qr/{token}`.
-3. Backend validates the token and returns cafe/table context.
+3. Backend validates the token and returns table + qr_token + customer_url (no cafe object).
 4. Frontend stores QR context in session storage.
 5. Customer is redirected to:
 
 ```text
-/customer/cafes/{cafeId}/tables/{tableId}/menu?qr={qrToken}
+/customer/tables/{tableId}/menu?qr={qrToken}
 ```
 
 QR guest behavior:
@@ -335,11 +325,11 @@ POST   /api/v1/orders/{order_id}/cancel
 
 Order creation rules:
 
-- Staff can create orders for their cafe.
+- Staff can create orders.
 - Logged-in customers can create customer orders.
 - QR guests can create orders only with a valid QR token.
 - Non-QR unauthenticated orders are blocked.
-- Items must belong to the cafe and be available.
+- Items must be available.
 - `/orders/me` returns only orders owned by the signed-in customer.
 - `/orders/me/{order_id}` allows customers to track only their own order.
 
@@ -367,7 +357,7 @@ Customer history and tracking:
 1. After a logged-in customer places an order, the frontend stores the latest order ID in the cart store.
 2. `/customer/orders` calls `GET /api/v1/orders/me` and displays previous and active orders with status, totals, order type, and placed time.
 3. `/menu/track/{orderId}` calls `GET /api/v1/orders/me/{orderId}` when possible and renders the live status, items, totals, and waiter-help UI.
-4. The customer account navigation links to dashboard, cafe selection, order history, latest order tracking, and logout.
+4. The customer account navigation links to dashboard, menu, order history, latest order tracking, and logout.
 
 ## Staff POS
 
@@ -479,18 +469,17 @@ Features:
 - Customers submit reviews.
 - Public pages show published reviews.
 - Admins moderate reviews.
-- Owners and staff reply to reviews for their cafe.
-- Admins can see and manage reviews platform-wide.
+- Owners and staff reply to reviews.
+- Admins can see and manage all reviews.
 
 Rules:
 
 - Only customers can submit reviews.
 - If a review is tied to an order, the customer must own that order.
-- Owner and staff replies are cafe-scoped.
 
 ## Reports
 
-Reports expose platform and cafe analytics.
+Reports expose cafe analytics.
 
 Main API routes:
 
@@ -505,7 +494,7 @@ GET /api/v1/reports/hourly-heatmap
 
 Features:
 
-- Platform summary for admins.
+- Cafe summary totals for admins: total_revenue, total_orders, avg_order_value, paid_revenue, customers, and reviews (no per-cafe breakdown).
 - Cafe summary for owner/staff contexts.
 - Payment breakdown.
 - Item revenue.
@@ -516,7 +505,7 @@ Frontend dashboards currently use a mix of real backend-backed data and basic/st
 
 ## Inventory
 
-Inventory tracks cafe stock and supply data.
+Inventory tracks the cafe's stock and supply data.
 
 Main API routes:
 
@@ -533,13 +522,12 @@ Features:
 - Create inventory records.
 - Edit inventory records.
 - Update stock quantity.
-- Scope inventory by cafe.
 
 The frontend inventory screen is still mostly placeholder/sample UI.
 
 ## Customers And Khata
 
-Customer management supports cafe customer records and credit/payment tracking.
+Customer management supports the cafe's customer records and credit/payment tracking.
 
 Main API routes:
 
@@ -553,7 +541,7 @@ POST /api/v1/customers/{customer_id}/payment
 
 Features:
 
-- List cafe customers.
+- List customers.
 - Create customer records.
 - View customer details.
 - Add credit charges.
@@ -563,7 +551,7 @@ These backend capabilities are available for cafe operations and can be expanded
 
 ## Staff Management
 
-Staff management lets admins and cafe owners manage operational users.
+Staff management lets admins and the cafe owner manage operational users.
 
 Main API routes:
 
@@ -586,10 +574,7 @@ Features:
 - Unlock locked accounts.
 - Reset staff passwords.
 
-Scoping:
-
-- Platform admins can manage across cafes.
-- Cafe owners can manage users scoped to their cafe.
+The roles `platform_admin`, `cafe_owner`, `admin`, `staff`, `waiter`, `kitchen_staff`, and `customer` all operate on the single cafe.
 
 ## Settings
 
@@ -622,7 +607,7 @@ Examples of audited actions:
 
 - Login success and failure.
 - Account lock and unlock.
-- Cafe creation and update.
+- Cafe profile updates.
 - Menu changes.
 - Table changes.
 - Settings changes.
@@ -670,16 +655,16 @@ Purpose:
 - Customer ordering entry points.
 - Legacy/demo browse, cart, and tracking screens.
 
-The current customer-first flow should use `/customer/dashboard` and cafe-specific menu pages.
+The current customer-first flow should use `/customer/dashboard` and the cafe menu pages.
 
 ## Performance Notes
 
-Cafe listing:
+Public menu loading:
 
-- Customer dashboard calls `/api/v1/cafes`.
-- The backend query is simple: active cafes ordered by name.
+- Customer dashboard calls `/api/v1/cafe/public-menu`.
+- The backend query is simple: active categories and available items.
 - In production, a Supabase pooler URL in a distant region can add network latency.
-- The frontend avoids unnecessary `/auth/me` calls for logged-out visitors to keep public cafe listing faster.
+- The frontend avoids unnecessary `/auth/me` calls for logged-out visitors to keep the public menu faster.
 
 Images:
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Copy, Loader2, Plus, QrCode, RefreshCw } from 'lucide-react';
+import { Copy, Loader2, Plus, QrCode, RefreshCw, Download } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
 
@@ -52,28 +53,59 @@ export default function OwnerTablesPage() {
       </form>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {tables.map((table) => (
-          <div key={table.id} className="bg-white border border-border rounded-lg p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <QrCode size={24} className="text-saffron mb-3" />
-                <h2 className="font-fraunces text-xl font-semibold text-ink">{table.name}</h2>
-                <p className="text-sm text-ink-soft">{table.floor || 'Floor'} · {table.capacity} seats · {table.status}</p>
+        {tables.map((table) => {
+          const qrUrl = typeof window !== 'undefined' ? `${window.location.origin}/qr/${table.qr_token}` : `/qr/${table.qr_token}`;
+          return (
+            <div key={table.id} className="bg-white border border-border rounded-lg p-5 flex flex-col">
+              <div className="flex items-start justify-between">
+                <div>
+                  <QrCode size={24} className="text-saffron mb-3" />
+                  <h2 className="font-fraunces text-xl font-semibold text-ink">{table.name}</h2>
+                  <p className="text-sm text-ink-soft">{table.floor || 'Floor'} · {table.capacity} seats · {table.status}</p>
+                </div>
+              </div>
+              
+              <div className="mt-5 flex justify-center">
+                <div className="p-3 bg-white border border-border rounded-xl shadow-sm inline-block">
+                  <QRCodeCanvas 
+                    id={`qr-canvas-${table.id}`}
+                    value={qrUrl} 
+                    size={160} 
+                    level="Q" 
+                    includeMargin={false}
+                  />
+                </div>
+              </div>
+              
+              <div className="mt-4 rounded-lg bg-paper-dark p-3 text-xs text-ink-soft break-all text-center">
+                {qrUrl}
+              </div>
+              
+              <div className="mt-auto pt-4 grid grid-cols-2 gap-2">
+                <button onClick={() => copyQr(table)} className="min-h-11 rounded-lg border border-border font-semibold flex items-center justify-center gap-2 hover:bg-paper transition-colors">
+                  <Copy size={16} /> Copy
+                </button>
+                <button 
+                  onClick={() => {
+                    const canvas = document.getElementById(`qr-canvas-${table.id}`) as HTMLCanvasElement;
+                    if (canvas) {
+                      const link = document.createElement('a');
+                      link.download = `table-${table.name.replace(/\s+/g, '-').toLowerCase()}-qr.png`;
+                      link.href = canvas.toDataURL('image/png');
+                      link.click();
+                    }
+                  }} 
+                  className="min-h-11 rounded-lg border border-border font-semibold flex items-center justify-center gap-2 hover:bg-paper transition-colors"
+                >
+                  <Download size={16} /> Download
+                </button>
+                <button onClick={() => regenerateTableQr(table.id).then(loadTables)} className="min-h-11 col-span-2 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2 hover:bg-saffron-dark transition-colors">
+                  <RefreshCw size={16} /> Regenerate QR
+                </button>
               </div>
             </div>
-            <div className="mt-4 rounded-lg bg-paper-dark p-3 text-xs text-ink-soft break-all">
-              /qr/{table.qr_token}
-            </div>
-            <div className="mt-4 flex gap-2">
-              <button onClick={() => copyQr(table)} className="min-h-11 flex-1 rounded-lg border border-border font-semibold flex items-center justify-center gap-2">
-                <Copy size={16} /> Copy
-              </button>
-              <button onClick={() => regenerateTableQr(table.id).then(loadTables)} className="min-h-11 flex-1 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2">
-                <RefreshCw size={16} /> Regenerate
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

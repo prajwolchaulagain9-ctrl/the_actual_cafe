@@ -4,7 +4,7 @@ Read this first when starting work on the repo. It is intentionally compact and 
 
 ## Start Here
 
-- Product: multi-cafe ordering and operations platform for Nepal cafes.
+- Product: single-cafe ordering and operations product for a Nepal cafe.
 - Frontend: Next.js 14 App Router in `frontend/`.
 - Backend: FastAPI in `backend/app/`.
 - Database: PostgreSQL with async SQLAlchemy and Alembic migrations.
@@ -13,30 +13,28 @@ Read this first when starting work on the repo. It is intentionally compact and 
 - Main architecture doc: `HOW_IT_WORKS.md`.
 - Setup and verification commands: `README.md`.
 
-The current product supports platform admins, cafe owners, staff, logged-in customers, and QR guests.
+The current product supports platform admins, the cafe owner, staff, logged-in customers, and QR guests for a single cafe.
 
 ## Current Architecture
 
-Backend owns business rules and cafe scoping. Frontend uses typed service modules and route-level experiences for customer, system admin, cafe owner, and staff workflows.
+Backend owns business rules for the single cafe. Frontend uses typed service modules and route-level experiences for customer, system admin, cafe owner, and staff workflows.
 
 Important backend files:
 
 - `backend/app/models/domain.py`: SQLAlchemy models and enums.
-- `backend/alembic/versions/20260602_0001_initial_schema.py`: initial schema.
-- `backend/alembic/versions/20260609_0002_multi_cafe_loyalty_reviews.py`: multi-cafe, loyalty, reviews, customer/QR links.
+- `backend/alembic/versions/20260617_0001_single_cafe_baseline.py`: single-cafe baseline schema.
 - `backend/app/core/security.py`: auth, cookies, CSRF, role guards.
-- `backend/app/core/cafe_scope.py`: cafe resolution and scoping helpers.
 - `backend/app/services/loyalty.py`: points, redemption, earning, reversal logic.
 - `backend/app/api/v1/`: FastAPI routers.
-- `backend/seed.py`: multi-cafe demo seed for owners, staff, menus, tables, customers, orders, reviews, inventory, settings, and loyalty.
+- `backend/seed.py`: single-cafe demo seed for the cafe profile, owner/staff, menus, tables, customers, orders, reviews, inventory, settings, and loyalty.
 
 Important frontend files:
 
 - `frontend/app/page.tsx`: entry hub.
-- `frontend/app/customer/`: customer cafe/menu/order routes.
+- `frontend/app/customer/`: customer menu/order routes.
 - `frontend/app/qr/[token]/page.tsx`: QR token resolver.
 - `frontend/components/customer/CustomerMenuExperience.tsx`: customer menu, cart, checkout, QR guest warning, loyalty preview, reviews.
-- `frontend/app/admin/`: platform/system admin pages.
+- `frontend/app/admin/`: system admin pages (including the Cafe Profile editor).
 - `frontend/app/owner/`: cafe owner portal pages.
 - `frontend/components/shared/ImageUploadField.tsx`: Cloudinary-backed image upload control.
 - `frontend/app/staff/`: staff POS/kitchen/order routes.
@@ -49,13 +47,13 @@ Important frontend files:
 
 Backend roles are defined by `UserRole` in `backend/app/models/domain.py`:
 
-- `platform_admin`: manages all cafes, users, loyalty rules, QR/table links, reviews, platform reports, and audit logs.
-- `cafe_owner`: manages one assigned `cafe_id`.
-- `staff`: operates cafe-scoped POS, kitchen, orders, tables, customers, inventory, and reports.
+- `platform_admin`: manages users, loyalty rules, QR/table links, reviews, reports, audit logs, and the cafe profile.
+- `cafe_owner`: manages the cafe.
+- `staff`: operates POS, kitchen, orders, tables, customers, inventory, and reports.
 - `customer`: authenticated ordering, loyalty, and review user.
 - `admin`: legacy alias treated as platform admin.
 
-Cafe owner and staff access must be scoped to `user.cafe_id`. Platform admin can operate across cafes. Customer routes may browse public menu data, but non-QR checkout requires login.
+Roles are global to the single cafe. Customer routes may browse public menu data, but non-QR checkout requires login.
 
 ## Key Routes
 
@@ -63,23 +61,23 @@ Frontend:
 
 - `/`: entry hub.
 - `/auth/login`: shared login.
-- `/customer`: cafe selection.
-- `/customer/cafes/[cafeId]/menu`: customer menu.
-- `/customer/cafes/[cafeId]/tables/[tableId]/menu?qr=...`: QR table menu.
+- `/customer/menu`: customer menu.
+- `/customer/tables/[tableId]/menu?qr=...`: QR table menu.
 - `/qr/[token]`: resolves QR token and redirects to customer table menu.
-- `/admin/dashboard`: platform/system admin dashboard.
-- `/admin/cafes`: cafe management.
+- `/admin/dashboard`: system admin dashboard.
+- `/admin/cafes`: cafe profile editor.
 - `/owner/dashboard`: cafe owner dashboard.
 - `/owner/menu`: menu management.
 - `/owner/tables`: table and QR management.
 - `/owner/loyalty`: loyalty tools.
-- `/owner/reviews`: owner replies and cafe-scoped review work.
+- `/owner/reviews`: owner replies and review work.
 - `/staff`, `/staff/pos`, `/staff/kitchen`, `/staff/orders`: staff workflows.
 
 Backend:
 
 - `/api/v1/auth/*`: login, refresh, logout, current user, customer registration.
-- `/api/v1/cafes*`: cafe management and public menu.
+- `/api/v1/cafe/profile`: read/update the cafe profile (singleton settings).
+- `/api/v1/cafe/public-menu`: cafe profile + categories + items + rating (optional `table_id`).
 - `/api/v1/qr/{qr_token}`: QR table resolution.
 - `/api/v1/tables*`: table and QR management.
 - `/api/v1/menu/*`: categories and menu items.
@@ -89,20 +87,18 @@ Backend:
 
 ## Critical Business Rules
 
-- Every operational resource should be cafe-scoped unless it is explicitly platform-wide.
-- Owner/staff APIs must resolve or validate cafe access through the security/cafe scope helpers.
+- All operational data belongs to the one cafe; there is no cafe scoping.
 - Logged-in customer orders attach `customer_user_id`.
 - QR guest orders attach `guest_session_id` and require a valid `qr_token`.
 - Guest ordering is allowed only from valid QR table context.
 - Guest orders never earn loyalty points.
 - Non-QR unauthenticated ordering is rejected.
-- Loyalty is platform-funded and configured by platform admin.
+- Loyalty is configured by platform admin.
 - Points accrue only for logged-in customer orders after paid/completed eligibility.
 - Cancelled or unpaid orders do not earn points.
 - Loyalty redemptions must respect minimum points and max discount caps.
 - Only logged-in customers can submit reviews.
-- Owners/staff can reply only to reviews scoped to their cafe.
-- Platform admin can moderate reviews globally.
+- Owners/staff can reply to reviews; platform admin can moderate reviews.
 - Cafe and menu images are uploaded through Cloudinary-backed upload controls. Do not provide conflicting manual URL fields for the same editable image.
 
 ## Verification

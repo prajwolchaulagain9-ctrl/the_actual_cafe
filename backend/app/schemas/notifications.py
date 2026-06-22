@@ -8,7 +8,6 @@ from app.models.domain import NotificationRecipientRole
 
 class NotificationResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID | None
     order_id: uuid.UUID | None
     recipient_role: NotificationRecipientRole | None
     recipient_user_id: uuid.UUID | None

@@ -15,7 +15,6 @@ export interface OrderItemCreate {
 }
 
 export interface OrderCreate {
-  cafe_id?: string;
   table_id?: string;
   qr_token?: string;
   customer_session_id?: string;
@@ -25,6 +24,7 @@ export interface OrderCreate {
   kitchen_notes?: string;
   customer_phone?: string;
   redeem_points?: number;
+  discount_code?: string;
   items: OrderItemCreate[];
 }
 
@@ -42,7 +42,6 @@ export interface OrderItemResponse {
 
 export interface OrderResponse {
   id: string;
-  cafe_id: string;
   table_id: string | null;
   table_name: string | null;
   waiter_id: string | null;

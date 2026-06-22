@@ -15,10 +15,10 @@ type ApiError = {
 };
 
 const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
-  cafe_id: '', category_id: '', name_en: '', name_ne: '', description_en: '', description_ne: '',
+  category_id: '', name_en: '', name_ne: '', description_en: '', description_ne: '',
   price: 0, image_url: null, is_available: true, is_featured: false, preparation_time_mins: 10,
 };
-const EMPTY_CAT: Omit<Category, 'id'> = { cafe_id: '', name_en: '', name_ne: '', sort_order: 0, is_active: true };
+const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', name_ne: '', sort_order: 0, is_active: true };
 
 export default function MenuManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);

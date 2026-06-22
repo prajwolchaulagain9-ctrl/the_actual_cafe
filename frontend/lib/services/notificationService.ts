@@ -4,7 +4,6 @@ export type NotificationRecipientRole = 'waiter' | 'kitchen_staff' | 'customer';
 
 export interface NotificationResponse {
   id: string;
-  cafe_id: string | null;
   order_id: string | null;
   recipient_role: NotificationRecipientRole | null;
   recipient_user_id: string | null;

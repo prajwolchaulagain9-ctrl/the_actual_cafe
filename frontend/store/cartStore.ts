@@ -9,11 +9,10 @@ interface CartItem extends Item {
 
 interface CartState {
   items: CartItem[];
-  cafeId: string | null;
   tableId: string | null;
   qrToken: string | null;
   lastOrderId: string | null;
-  setContext: (context: { cafeId?: string | null; tableId?: string | null; qrToken?: string | null }) => void;
+  setContext: (context: { tableId?: string | null; qrToken?: string | null }) => void;
   setLastOrderId: (orderId: string | null) => void;
   addItem: (item: Item, qty?: number) => void;
   removeItem: (itemId: string) => void;
@@ -28,20 +27,17 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      cafeId: null,
       tableId: null,
       qrToken: null,
       lastOrderId: null,
       setContext: (context) => set((state) => {
-        const nextCafeId = context.cafeId !== undefined ? context.cafeId : state.cafeId;
         const nextTableId = context.tableId !== undefined ? context.tableId : state.tableId;
         const nextQrToken = context.qrToken !== undefined ? context.qrToken : state.qrToken;
         const contextChanged =
-          state.cafeId !== null &&
-          (state.cafeId !== nextCafeId || state.tableId !== nextTableId || state.qrToken !== nextQrToken);
+          (state.tableId !== null || state.qrToken !== null) &&
+          (state.tableId !== nextTableId || state.qrToken !== nextQrToken);
 
         return {
-          cafeId: nextCafeId,
           tableId: nextTableId,
           qrToken: nextQrToken,
           items: contextChanged ? [] : state.items,

@@ -6,7 +6,6 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cafe_scope import resolve_cafe_for_user
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
 from app.core.security import hash_password, hash_token, require_cafe_manager, user_is_platform_admin
@@ -21,7 +20,7 @@ router = APIRouter(prefix="/staff", tags=["staff"])
 async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
     query = select(User).order_by(User.name)
     if not user_is_platform_admin(user):
-        query = query.where(User.cafe_id == user.cafe_id, User.role.in_([UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff]))
+        query = query.where(User.role.in_([UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff]))
     return (await db.execute(query)).scalars().all()
 
 
@@ -36,16 +35,16 @@ async def create_staff(
     exists = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
     if exists:
         raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "This already exists. Please check and try again."})
-    if payload.role == UserRole.platform_admin or payload.role == UserRole.admin:
+    if payload.role in {UserRole.platform_admin, UserRole.cafe_owner}:
         if not user_is_platform_admin(admin):
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-        cafe_id = None
-    elif payload.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
-        cafe_id = await resolve_cafe_for_user(db, admin, payload.cafe_id)
-    else:
+    elif payload.role == UserRole.admin:
+        if admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    elif payload.role not in {UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})
     setup_token = secrets.token_hex(16)
-    staff = User(name=payload.name, email=payload.email, phone=payload.phone, cafe_id=cafe_id, role=payload.role, password_hash=hash_password(secrets.token_urlsafe(32)), is_active=True)
+    staff = User(name=payload.name, email=payload.email, phone=payload.phone, role=payload.role, password_hash=hash_password(secrets.token_urlsafe(32)), is_active=True)
     db.add(staff)
     await db.flush()
     await redis.set(f"setup-token:{sanitize_redis_value(hash_token(setup_token))}", str(staff.id), ex=24 * 60 * 60)
@@ -60,13 +59,13 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
     staff = await db.get(User, staff_id)
     if not staff:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    if not user_is_platform_admin(admin) and staff.cafe_id != admin.cafe_id:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     values = payload.model_dump(exclude_unset=True)
-    if "role" in values and values["role"] in {UserRole.admin, UserRole.platform_admin} and not user_is_platform_admin(admin):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    if "cafe_id" in values and values["cafe_id"] is not None:
-        values["cafe_id"] = await resolve_cafe_for_user(db, admin, values["cafe_id"])
+    if "role" in values:
+        new_role = values["role"]
+        if new_role in {UserRole.platform_admin, UserRole.cafe_owner} and not user_is_platform_admin(admin):
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+        if new_role == UserRole.admin and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     for key, value in values.items():
         setattr(staff, key, value)
     await write_audit_log(db, request=request, action="staff.updated", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
@@ -80,8 +79,6 @@ async def deactivate_staff(staff_id: uuid.UUID, request: Request, db: AsyncSessi
     staff = await db.get(User, staff_id)
     if not staff:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    if not user_is_platform_admin(admin) and staff.cafe_id != admin.cafe_id:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     staff.is_active = False
     await write_audit_log(db, request=request, action="staff.deactivated", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
     await db.commit()
@@ -94,8 +91,6 @@ async def unlock_staff(staff_id: uuid.UUID, request: Request, db: AsyncSession =
     staff = await db.get(User, staff_id)
     if not staff:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    if not user_is_platform_admin(admin) and staff.cafe_id != admin.cafe_id:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     staff.failed_login_attempts = 0
     staff.locked_until = None
     await write_audit_log(db, request=request, action="auth.account_unlocked", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
@@ -109,8 +104,6 @@ async def reset_staff_password(staff_id: uuid.UUID, request: Request, db: AsyncS
     staff = await db.get(User, staff_id)
     if not staff:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    if not user_is_platform_admin(admin) and staff.cafe_id != admin.cafe_id:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     setup_token = secrets.token_hex(16)
     await redis.set(f"setup-token:{sanitize_redis_value(hash_token(setup_token))}", str(staff.id), ex=24 * 60 * 60)
     await write_audit_log(db, request=request, action="staff.password_reset_issued", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))

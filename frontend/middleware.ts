@@ -15,10 +15,11 @@ type JwtHeader = {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  
-  if (pathname.startsWith('/auth') || pathname.startsWith('/_next') || pathname === '/favicon.ico') {
-    return NextResponse.next();
-  }
+
+  // Marketing pages are always public — no auth check
+  const PUBLIC_PATHS = ['/auth', '/_next', '/favicon.ico', '/features', '/pricing'];
+  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (pathname === '/') return NextResponse.next();
 
   const token = request.cookies.get('access_token')?.value;
   let role: string | null = null;
@@ -27,6 +28,12 @@ export async function middleware(request: NextRequest) {
     const decoded = await getVerifiedPayload(token);
     if (decoded?.exp && decoded.exp * 1000 > Date.now()) {
       role = decoded.role ? decoded.role.toUpperCase() : null;
+    }
+  }
+
+  if (pathname.startsWith('/super-admin')) {
+    if (role !== 'ADMIN' && role !== 'PLATFORM_ADMIN') {
+      return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
 
@@ -46,11 +53,6 @@ export async function middleware(request: NextRequest) {
     if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
-  }
-
-  if (pathname === '/') {
-    if (role) return NextResponse.redirect(new URL(dashboardRouteForRole(role), request.url));
-    return NextResponse.next();
   }
 
   return NextResponse.next();

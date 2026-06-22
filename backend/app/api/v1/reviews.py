@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import ensure_user_can_access_cafe, get_current_user, get_optional_current_user, require_platform_admin, require_staff, user_is_platform_admin
-from app.models.domain import AuditStatus, Cafe, Order, Review, ReviewStatus, User, UserRole, now_utc
+from app.core.security import get_current_user, get_optional_current_user, require_platform_admin, require_staff, user_is_platform_admin
+from app.models.domain import AuditStatus, Order, Review, ReviewStatus, User, UserRole, now_utc
 from app.schemas.reviews import ReviewCreate, ReviewModerationUpdate, ReviewReplyCreate, ReviewResponse
 from app.utils.audit import write_audit_log
 
@@ -22,22 +22,16 @@ def serialize_review(review: Review) -> ReviewResponse:
 
 @router.get("", response_model=list[ReviewResponse])
 async def list_reviews(
-    cafe_id: uuid.UUID | None = None,
     status: ReviewStatus | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    if cafe_id:
-        query = query.where(Review.cafe_id == cafe_id)
+    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
     if status:
         query = query.where(Review.status == status)
-    elif not user or not user_is_platform_admin(user):
+    elif not user or (not user_is_platform_admin(user) and not is_manager):
         query = query.where(Review.status == ReviewStatus.published)
-    if user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
-        if not user.cafe_id:
-            return []
-        query = query.where(Review.cafe_id == user.cafe_id)
     return [serialize_review(review) for review in (await db.execute(query)).scalars().all()]
 
 
@@ -50,12 +44,9 @@ async def create_review(
 ) -> ReviewResponse:
     if user.role != UserRole.customer:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only customers can submit reviews."})
-    cafe = await db.get(Cafe, payload.cafe_id)
-    if not cafe or not cafe.is_active:
-        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
     if payload.order_id:
         order = await db.get(Order, payload.order_id)
-        if not order or order.cafe_id != payload.cafe_id or order.customer_user_id != user.id:
+        if not order or order.customer_user_id != user.id:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You can only review your own orders."})
     review = Review(customer_user_id=user.id, **payload.model_dump())
     db.add(review)
@@ -120,7 +111,6 @@ async def reply_to_review(
     ).scalar_one_or_none()
     if not review:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Review not found."})
-    ensure_user_can_access_cafe(staff, review.cafe_id)
     old_value = {"owner_reply": review.owner_reply}
     review.owner_reply = payload.owner_reply
     review.replied_by_id = staff.id

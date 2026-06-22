@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building2, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, X } from 'lucide-react';
+import { Building2, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, X, UserCog } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -12,9 +12,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
-    { label: 'Cafes', icon: Building2, path: '/admin/cafes' },
+    { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes' },
     { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews' },
     { label: 'Loyalty', icon: Gift, path: '/admin/loyalty' },
+    { label: 'Staff', icon: UserCog, path: '/admin/staff' },
   ];
 
   const handleNavClick = (path: string) => {
@@ -32,7 +33,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {/* ── Desktop sidebar ─────────────────────────────────────── */}
       <div className="w-64 bg-white border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
         <div className="h-20 flex items-center px-6 border-b border-border shrink-0">
-          <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white mr-3">CP</div>
+          <div className="w-8 h-8 bg-saffron rounded flex items-center justify-center font-bold text-white mr-3">CP</div>
           <h1 className="font-bold text-lg text-ink">Admin Portal</h1>
         </div>
         <div className="flex-1 py-6 px-4 flex flex-col gap-1 overflow-auto">
@@ -41,7 +42,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               key={item.label}
               onClick={() => router.push(item.path)}
               className={`flex items-center gap-3 p-3 rounded-xl transition-colors text-sm font-semibold ${
-                pathname.includes(item.path) ? 'bg-forest text-white' : 'text-ink-soft hover:bg-paper-dark'
+                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-ink-soft hover:bg-paper-dark'
               }`}
             >
               <item.icon size={20} />
@@ -78,7 +79,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       >
         <div className="h-16 flex items-center justify-between px-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white">CP</div>
+            <div className="w-8 h-8 bg-saffron rounded flex items-center justify-center font-bold text-white">CP</div>
             <span className="font-bold text-lg text-ink">Admin Portal</span>
           </div>
           <button
@@ -96,7 +97,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               key={item.label}
               onClick={() => handleNavClick(item.path)}
               className={`flex items-center gap-3 p-3 rounded-xl transition-colors text-sm font-semibold w-full text-left ${
-                pathname.includes(item.path) ? 'bg-forest text-white' : 'text-ink-soft hover:bg-paper-dark'
+                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-ink-soft hover:bg-paper-dark'
               }`}
             >
               <item.icon size={20} />
@@ -129,7 +130,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <Menu size={22} />
             </button>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-forest rounded flex items-center justify-center font-bold text-white">CP</div>
+              <div className="w-8 h-8 bg-saffron rounded flex items-center justify-center font-bold text-white">CP</div>
               <h1 className="font-bold text-lg text-ink">Admin Portal</h1>
             </div>
           </div>

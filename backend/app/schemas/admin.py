@@ -12,7 +12,6 @@ class StaffCreate(BaseModel):
     name: SafeName = Field(max_length=100)
     email: EmailStr
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
-    cafe_id: uuid.UUID | None = None
     role: UserRole = UserRole.waiter
 
     @field_validator("email")
@@ -24,14 +23,12 @@ class StaffCreate(BaseModel):
 class StaffUpdate(BaseModel):
     name: SafeName | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
-    cafe_id: uuid.UUID | None = None
     role: UserRole | None = None
     is_active: bool | None = None
 
 
 class StaffResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID | None
     name: str
     email: EmailStr
     role: UserRole
@@ -49,7 +46,6 @@ class StaffCreateResponse(BaseModel):
 
 
 class CustomerCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     user_id: uuid.UUID | None = None
     name: SafeName | None = Field(default=None, max_length=100)
     phone: str = Field(pattern=NEPAL_PHONE_RE.pattern)
@@ -58,7 +54,6 @@ class CustomerCreate(BaseModel):
 
 class CustomerResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     user_id: uuid.UUID | None = None
     name: str | None
     phone: str
@@ -81,7 +76,6 @@ class KhataTransactionRequest(BaseModel):
 
 
 class InventoryCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     name: SafeName = Field(max_length=100)
     unit: SafeName = Field(max_length=30)
     current_stock: Decimal = Field(ge=Decimal("0.00"), multiple_of=Decimal("0.01"))
@@ -99,7 +93,6 @@ class InventoryUpdate(BaseModel):
 
 class InventoryResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     name: str
     unit: str
     current_stock: Decimal
@@ -110,9 +103,9 @@ class InventoryResponse(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     cafe_name: SafeName = Field(max_length=100)
     cafe_name_ne: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=500)
     address: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
     email: EmailStr | None = None
@@ -121,15 +114,17 @@ class SettingsUpdate(BaseModel):
     receipt_footer_en: str | None = Field(default=None, max_length=500)
     receipt_footer_ne: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
+    image_url: str | None = Field(default=None, max_length=500)
+    image_public_id: str | None = Field(default=None, max_length=255)
     esewa_id: str | None = Field(default=None, max_length=100)
     khalti_public_key: str | None = Field(default=None, max_length=255)
 
 
 class SettingsResponse(BaseModel):
     id: int | None = None
-    cafe_id: uuid.UUID | None = None
     cafe_name: str
     cafe_name_ne: str | None
+    description: str | None = None
     address: str | None
     phone: str | None
     email: EmailStr | None
@@ -139,6 +134,8 @@ class SettingsResponse(BaseModel):
     receipt_footer_en: str | None
     receipt_footer_ne: str | None
     logo_url: str | None
+    image_url: str | None = None
+    image_public_id: str | None = None
     timezone: str
     esewa_id: str | None
     khalti_public_key: str | None
@@ -146,7 +143,6 @@ class SettingsResponse(BaseModel):
 
 class AuditLogResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID | None = None
     actor_id: uuid.UUID | None
     actor_role: str | None
     action: str

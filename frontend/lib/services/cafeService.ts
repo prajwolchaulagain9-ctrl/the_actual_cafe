@@ -2,26 +2,22 @@ import api from '@/lib/api';
 import type { CategoryResponse, MenuItemResponse } from '@/lib/services/menuService';
 
 export interface CafePublic {
-  id: string;
   name: string;
-  slug: string;
+  name_ne?: string | null;
   description: string | null;
   address: string | null;
   phone: string | null;
   image_url: string | null;
+  logo_url?: string | null;
 }
 
-export interface Cafe extends CafePublic {
-  email: string | null;
-  owner_id: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
+export interface CafeProfile extends CafePublic {
+  email?: string | null;
+  image_public_id?: string | null;
 }
 
 export interface PublicTable {
   id: string;
-  cafe_id: string;
   name: string;
   capacity: number;
   floor: string | null;
@@ -29,7 +25,7 @@ export interface PublicTable {
 }
 
 export interface CafePublicMenu {
-  cafe: CafePublic;
+  cafe: CafePublic | null;
   table: PublicTable | null;
   categories: CategoryResponse[];
   items: MenuItemResponse[];
@@ -37,34 +33,29 @@ export interface CafePublicMenu {
   review_count: number;
 }
 
-export interface CafePayload {
-  name: string;
-  slug?: string;
-  description?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  image_url?: string;
-  owner_id?: string | null;
-  is_active?: boolean;
+export interface CafeProfilePayload {
+  name?: string;
+  name_ne?: string | null;
+  description?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  image_url?: string | null;
+  image_public_id?: string | null;
+  logo_url?: string | null;
 }
 
-export async function listCafes(includeInactive = false): Promise<CafePublic[]> {
-  const res = await api.get('/cafes', { params: { include_inactive: includeInactive } });
+export async function getCafeProfile(): Promise<CafeProfile> {
+  const res = await api.get('/cafe/profile');
   return res.data;
 }
 
-export async function createCafe(payload: CafePayload): Promise<Cafe> {
-  const res = await api.post('/cafes', payload);
+export async function updateCafeProfile(payload: CafeProfilePayload): Promise<CafeProfile> {
+  const res = await api.put('/cafe/profile', payload);
   return res.data;
 }
 
-export async function updateCafe(id: string, payload: Partial<CafePayload>): Promise<Cafe> {
-  const res = await api.patch(`/cafes/${id}`, payload);
-  return res.data;
-}
-
-export async function getPublicMenu(cafeId: string, tableId?: string): Promise<CafePublicMenu> {
-  const res = await api.get(`/cafes/${cafeId}/public-menu`, { params: tableId ? { table_id: tableId } : {} });
+export async function getPublicMenu(tableId?: string): Promise<CafePublicMenu> {
+  const res = await api.get('/cafe/public-menu', { params: tableId ? { table_id: tableId } : {} });
   return res.data;
 }

@@ -8,7 +8,6 @@ from app.utils.validation import sanitize_plain_text
 
 
 class ReviewCreate(BaseModel):
-    cafe_id: uuid.UUID
     order_id: uuid.UUID | None = None
     menu_item_id: uuid.UUID | None = None
     rating: int = Field(ge=1, le=5)
@@ -35,7 +34,6 @@ class ReviewReplyCreate(BaseModel):
 
 class ReviewResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     customer_user_id: uuid.UUID
     order_id: uuid.UUID | None
     menu_item_id: uuid.UUID | None

@@ -1,6 +1,6 @@
 # Swad-Sync Frontend
 
-This is the Next.js 14 App Router frontend for Swad-Sync. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
+This is the Next.js 14 App Router frontend for Swad-Sync, a single-cafe product. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
 
 Read the root `PROJECT_CONTEXT.md` first for the full product map.
 
@@ -21,27 +21,26 @@ Read the root `PROJECT_CONTEXT.md` first for the full product map.
 Customer:
 
 - `app/page.tsx`: entry hub for customers and staff/admin login.
-- `app/customer/page.tsx`: cafe selection.
-- `app/customer/dashboard/page.tsx`: customer home with cafe browsing, order history, latest tracking, loyalty/review actions, and logout navigation.
+- `app/customer/dashboard/page.tsx`: customer home showing the cafe with a "View menu" CTA, order history, latest tracking, loyalty/review actions, and logout navigation.
 - `app/customer/orders/page.tsx`: authenticated customer order history.
-- `app/customer/cafes/[cafeId]/menu/page.tsx`: logged-in or public cafe menu flow.
-- `app/customer/cafes/[cafeId]/tables/[tableId]/menu/page.tsx`: table-aware QR menu flow.
+- `app/customer/menu/page.tsx`: logged-in or public cafe menu flow.
+- `app/customer/tables/[tableId]/menu/page.tsx`: table-aware QR menu flow.
 - `app/menu/track/[id]/page.tsx`: customer order tracking with live order details when the signed-in customer owns the order.
 - `app/qr/[token]/page.tsx`: QR resolver that redirects to the table menu route.
 - `components/customer/CustomerMenuExperience.tsx`: main customer menu/cart/checkout/review/loyalty experience.
-- `components/customer/CustomerAccountNav.tsx`: shared customer navigation for dashboard, orders, cafe selection, tracking, and logout.
+- `components/customer/CustomerAccountNav.tsx`: shared customer navigation for dashboard, menu, orders, tracking, and logout.
 
 System admin:
 
-- `app/admin/dashboard/page.tsx`: platform-wide cafe revenue, traffic, and system metrics.
-- `app/admin/cafes/page.tsx`: platform cafe management.
+- `app/admin/dashboard/page.tsx`: single-cafe revenue, traffic, and system metrics.
+- `app/admin/cafes/page.tsx`: Cafe Profile editor (name, name_ne, address, phone, email, description, image) backed by `GET/PUT /cafe/profile`.
 
 Cafe owner:
 
-- `app/owner/dashboard/page.tsx`: cafe-scoped revenue, traffic, payment mix, and item performance.
+- `app/owner/dashboard/page.tsx`: revenue, traffic, payment mix, and item performance.
 - `app/owner/menu/page.tsx`: menu and category management.
 - `app/owner/tables/page.tsx`: table and QR management.
-- `app/owner/reviews/page.tsx`: review replies and cafe-scoped review visibility.
+- `app/owner/reviews/page.tsx`: review replies and review visibility.
 - `app/owner/loyalty/page.tsx`: loyalty rule visibility/editing through existing service flow.
 - `app/owner/inventory/page.tsx`: cafe inventory tools.
 
@@ -63,12 +62,12 @@ Auth:
 Typed API calls live in `lib/services/`:
 
 - `authService.ts`: login, logout, customer registration, current user.
-- `cafeService.ts`: cafe list, create/update, public menu.
+- `cafeService.ts`: cafe profile read/update (`getCafeProfile`/`updateCafeProfile`) and public menu (`getPublicMenu(tableId?)`).
 - `menuService.ts`: categories and menu items.
 - `orderService.ts`: order create/update/pay/cancel plus customer-owned order history and tracking reads.
 - `qrService.ts`: QR token resolution.
 - `loyaltyService.ts`: loyalty rules, customer balance, redeem preview.
-- `reportService.ts`: platform and cafe-scoped reports.
+- `reportService.ts`: cafe reports.
 - `reviewService.ts`: reviews, moderation, replies.
 - Additional modules cover customers, inventory, reports, staff, tables, uploads, and settings.
 
@@ -84,7 +83,7 @@ Frontend middleware allows:
 - `/customer/*`: public browsing where supported; checkout business rules are enforced by backend.
 - `/customer/orders`: requires a customer session because it calls `/orders/me`.
 
-Backend remains the source of truth for permissions and cafe scoping.
+Backend remains the source of truth for permissions.
 
 ## Critical UX Rules
 

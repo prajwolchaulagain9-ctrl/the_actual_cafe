@@ -2,7 +2,6 @@ import api from '@/lib/api';
 
 export interface Category {
   id: string;
-  cafe_id: string;
   name_en: string;
   name_ne: string;
   sort_order: number;
@@ -11,7 +10,6 @@ export interface Category {
 
 export interface MenuItem {
   id: string;
-  cafe_id: string;
   category_id: string;
   name_en: string;
   name_ne: string;
@@ -36,12 +34,12 @@ export async function fetchCategories(): Promise<Category[]> {
 
 export const listCategories = fetchCategories;
 
-export async function createCategory(data: Omit<Category, 'id' | 'cafe_id'> & { cafe_id?: string }): Promise<Category> {
+export async function createCategory(data: Omit<Category, 'id'>): Promise<Category> {
   const res = await api.post('/menu/categories', data);
   return res.data;
 }
 
-export async function updateCategory(id: string, data: Partial<Omit<Category, 'id' | 'cafe_id'>>): Promise<Category> {
+export async function updateCategory(id: string, data: Partial<Omit<Category, 'id'>>): Promise<Category> {
   const res = await api.put(`/menu/categories/${id}`, data);
   return res.data;
 }
@@ -61,12 +59,12 @@ export async function listMenuItems(): Promise<MenuItemResponse[]> {
   return res.data;
 }
 
-export async function createMenuItem(data: Omit<MenuItem, 'id' | 'cafe_id'> & { cafe_id?: string }): Promise<MenuItem> {
+export async function createMenuItem(data: Omit<MenuItem, 'id'>): Promise<MenuItem> {
   const res = await api.post('/menu/items', data);
   return res.data;
 }
 
-export async function updateMenuItem(id: string, data: Partial<Omit<MenuItem, 'id' | 'cafe_id'>>): Promise<MenuItem> {
+export async function updateMenuItem(id: string, data: Partial<Omit<MenuItem, 'id'>>): Promise<MenuItem> {
   const res = await api.put(`/menu/items/${id}`, data);
   return res.data;
 }

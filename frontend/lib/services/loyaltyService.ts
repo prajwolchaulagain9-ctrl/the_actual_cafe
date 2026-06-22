@@ -18,7 +18,6 @@ export interface LoyaltyRule {
 export interface LoyaltyLedger {
   id: string;
   user_id: string;
-  cafe_id: string | null;
   order_id: string | null;
   type: 'earn' | 'redeem' | 'adjustment' | 'expire';
   points: number;
@@ -60,9 +59,8 @@ export async function getMyLoyalty(): Promise<LoyaltySummary> {
   return res.data;
 }
 
-export async function previewRedemption(orderTotal: number, pointsRequested = 0, cafeId?: string): Promise<RedeemPreview> {
+export async function previewRedemption(orderTotal: number, pointsRequested = 0): Promise<RedeemPreview> {
   const res = await api.post('/loyalty/redeem-preview', {
-    cafe_id: cafeId,
     order_total: orderTotal,
     points_requested: pointsRequested,
   });

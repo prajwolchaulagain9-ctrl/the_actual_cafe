@@ -22,7 +22,6 @@ class OrderItemCreate(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    cafe_id: uuid.UUID | None = None
     table_id: uuid.UUID | None = None
     qr_token: str | None = Field(default=None, pattern=r"^[A-Fa-f0-9]{32}$")
     customer_session_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
@@ -32,6 +31,7 @@ class OrderCreate(BaseModel):
     kitchen_notes: str | None = Field(default=None, max_length=500)
     customer_phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
     redeem_points: int = Field(default=0, ge=0, le=1_000_000)
+    discount_code: str | None = Field(default=None, max_length=20, pattern=r"^[A-Za-z0-9\-]+$")
     items: list[OrderItemCreate] = Field(min_length=1, max_length=50)
 
     @field_validator("notes", "kitchen_notes")
@@ -101,7 +101,6 @@ class OrderResponseItem(BaseModel):
 
 class OrderResponse(BaseModel):
     id: uuid.UUID
-    cafe_id: uuid.UUID
     table_id: uuid.UUID | None
     table_name: str | None = None
     waiter_id: uuid.UUID | None

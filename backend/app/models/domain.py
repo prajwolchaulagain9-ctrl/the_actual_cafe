@@ -120,6 +120,7 @@ class ReviewStatus(str, enum.Enum):
     hidden = "hidden"
 
 
+
 class User(Base):
     __tablename__ = "users"
 
@@ -128,7 +129,6 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role"), nullable=False)
-    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), index=True)
     phone: Mapped[str | None] = mapped_column(String(10))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -141,8 +141,6 @@ class User(Base):
     )
 
     password_history: Mapped[list["PasswordHistory"]] = relationship(back_populates="user")
-    cafe: Mapped["Cafe | None"] = relationship(foreign_keys=[cafe_id], back_populates="users")
-    owned_cafes: Mapped[list["Cafe"]] = relationship(foreign_keys="Cafe.owner_id", back_populates="owner")
     customer_orders: Mapped[list["Order"]] = relationship(foreign_keys="Order.customer_user_id", back_populates="customer_user")
     loyalty_ledger: Mapped[list["LoyaltyLedger"]] = relationship(back_populates="user")
     reviews: Mapped[list["Review"]] = relationship(foreign_keys="Review.customer_user_id", back_populates="customer_user")
@@ -167,61 +165,25 @@ class PasswordHistory(Base):
     user: Mapped[User] = relationship(back_populates="password_history")
 
 
-class Cafe(Base):
-    __tablename__ = "cafes"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    slug: Mapped[str] = mapped_column(String(140), nullable=False, unique=True, index=True)
-    description: Mapped[str | None] = mapped_column(String(500))
-    address: Mapped[str | None] = mapped_column(String(255))
-    phone: Mapped[str | None] = mapped_column(String(20))
-    email: Mapped[str | None] = mapped_column(String(255))
-    image_url: Mapped[str | None] = mapped_column(String(500))
-    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
-    )
-
-    owner: Mapped[User | None] = relationship(foreign_keys=[owner_id], back_populates="owned_cafes")
-    users: Mapped[list[User]] = relationship(foreign_keys="User.cafe_id", back_populates="cafe")
-    categories: Mapped[list["Category"]] = relationship(back_populates="cafe")
-    menu_items: Mapped[list["MenuItem"]] = relationship(back_populates="cafe")
-    tables: Mapped[list["Table"]] = relationship(back_populates="cafe")
-    orders: Mapped[list["Order"]] = relationship(back_populates="cafe")
-    customers: Mapped[list["Customer"]] = relationship(back_populates="cafe")
-    settings: Mapped[list["CafeSettings"]] = relationship(back_populates="cafe")
-    reviews: Mapped[list["Review"]] = relationship(back_populates="cafe")
-
-    @validates("slug")
-    def normalize_slug(self, _: str, value: str) -> str:
-        return value.strip().lower()
-
-
 class Category(Base):
     __tablename__ = "categories"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name_en: Mapped[str] = mapped_column(String(100), nullable=False)
     name_ne: Mapped[str] = mapped_column(String(100), nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
-    cafe: Mapped[Cafe] = relationship(back_populates="categories")
     menu_items: Mapped[list["MenuItem"]] = relationship(back_populates="category")
 
-    __table_args__ = (UniqueConstraint("cafe_id", "name_en", name="uq_categories_cafe_name_en"),)
+    __table_args__ = (UniqueConstraint("name_en", name="uq_categories_name_en"),)
 
 
 class MenuItem(Base):
     __tablename__ = "menu_items"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id"), nullable=False, index=True)
     name_en: Mapped[str] = mapped_column(String(100), nullable=False)
     name_ne: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -239,7 +201,6 @@ class MenuItem(Base):
     )
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
 
-    cafe: Mapped[Cafe] = relationship(back_populates="menu_items")
     category: Mapped[Category] = relationship(back_populates="menu_items")
 
     __table_args__ = (
@@ -252,7 +213,6 @@ class Table(Base):
     __tablename__ = "tables"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     floor: Mapped[str | None] = mapped_column(String(50))
@@ -263,11 +223,9 @@ class Table(Base):
     qr_code_url: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
-    cafe: Mapped[Cafe] = relationship(back_populates="tables")
-
     __table_args__ = (
         CheckConstraint("capacity > 0", name="ck_tables_capacity_positive"),
-        UniqueConstraint("cafe_id", "name", name="uq_tables_cafe_name"),
+        UniqueConstraint("name", name="uq_tables_name"),
     )
 
 
@@ -275,7 +233,6 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     table_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tables.id"), index=True)
     waiter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     customer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
@@ -306,7 +263,6 @@ class Order(Base):
     )
     billed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    cafe: Mapped[Cafe] = relationship(back_populates="orders")
     table: Mapped[Table | None] = relationship()
     waiter: Mapped[User | None] = relationship(foreign_keys=[waiter_id])
     customer_user: Mapped[User | None] = relationship(foreign_keys=[customer_user_id], back_populates="customer_orders")
@@ -366,7 +322,6 @@ class Customer(Base):
     __tablename__ = "customers"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
@@ -376,7 +331,6 @@ class Customer(Base):
     total_spent: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
-    cafe: Mapped[Cafe] = relationship(back_populates="customers")
     user: Mapped[User | None] = relationship()
 
     @validates("email")
@@ -384,8 +338,8 @@ class Customer(Base):
         return value.strip().lower() if value else value
 
     __table_args__ = (
-        UniqueConstraint("cafe_id", "phone", name="uq_customers_cafe_phone"),
-        UniqueConstraint("cafe_id", "user_id", name="uq_customers_cafe_user"),
+        UniqueConstraint("phone", name="uq_customers_phone"),
+        UniqueConstraint("user_id", name="uq_customers_user"),
     )
 
 
@@ -407,7 +361,6 @@ class Inventory(Base):
     __tablename__ = "inventory"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     unit: Mapped[str] = mapped_column(String(30), nullable=False)
     current_stock: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
@@ -434,9 +387,9 @@ class CafeSettings(Base):
     __tablename__ = "cafe_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, unique=True, index=True)
     cafe_name: Mapped[str] = mapped_column(String(100), nullable=False)
     cafe_name_ne: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str | None] = mapped_column(String(500))
     address: Mapped[str | None] = mapped_column(String(255))
     phone: Mapped[str | None] = mapped_column(String(10))
     email: Mapped[str | None] = mapped_column(String(255))
@@ -446,11 +399,11 @@ class CafeSettings(Base):
     receipt_footer_en: Mapped[str | None] = mapped_column(String(500))
     receipt_footer_ne: Mapped[str | None] = mapped_column(String(500))
     logo_url: Mapped[str | None] = mapped_column(String(500))
+    image_url: Mapped[str | None] = mapped_column(String(500))
+    image_public_id: Mapped[str | None] = mapped_column(String(255))
     timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="Asia/Kathmandu")
     esewa_id: Mapped[str | None] = mapped_column(Text)
     khalti_public_key: Mapped[str | None] = mapped_column(Text)
-
-    cafe: Mapped[Cafe] = relationship(back_populates="settings")
 
     __table_args__ = (CheckConstraint("vat_percentage >= 0 AND vat_percentage <= 100", name="ck_cafe_settings_vat_range"),)
 
@@ -459,7 +412,6 @@ class Discount(Base):
     __tablename__ = "discounts"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), index=True)
     code: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
     type: Mapped[DiscountType] = mapped_column(Enum(DiscountType, name="discount_type"), nullable=False)
     value: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
@@ -479,7 +431,6 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), index=True)
     actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     actor_role: Mapped[str | None] = mapped_column(String(20))
     actor_ip: Mapped[str | None] = mapped_column(String(64))
@@ -499,7 +450,6 @@ class Notification(Base):
     __tablename__ = "notifications"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id", ondelete="CASCADE"), index=True)
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
     recipient_role: Mapped[NotificationRecipientRole | None] = mapped_column(Enum(NotificationRecipientRole, name="notification_recipient_role"), index=True)
     recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -510,12 +460,11 @@ class Notification(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
 
-    cafe: Mapped[Cafe | None] = relationship()
     order: Mapped[Order | None] = relationship(back_populates="notifications")
     recipient_user: Mapped[User | None] = relationship()
 
     __table_args__ = (
-        Index("ix_notifications_cafe_role_created", "cafe_id", "recipient_role", "created_at"),
+        Index("ix_notifications_role_created", "recipient_role", "created_at"),
         Index("ix_notifications_user_created", "recipient_user_id", "created_at"),
         Index("ix_notifications_guest_created", "guest_session_id", "created_at"),
     )
@@ -553,7 +502,6 @@ class LoyaltyLedger(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), index=True)
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"), index=True)
     type: Mapped[LoyaltyLedgerType] = mapped_column(Enum(LoyaltyLedgerType, name="loyalty_ledger_type"), nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -601,7 +549,6 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id", ondelete="CASCADE"), nullable=False, index=True)
     customer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"), index=True)
     menu_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("menu_items.id"), index=True)
@@ -616,7 +563,6 @@ class Review(Base):
         DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
     )
 
-    cafe: Mapped[Cafe] = relationship(back_populates="reviews")
     customer_user: Mapped[User] = relationship(foreign_keys=[customer_user_id], back_populates="reviews")
     replied_by: Mapped[User | None] = relationship(foreign_keys=[replied_by_id])
     order: Mapped[Order | None] = relationship()
@@ -624,5 +570,66 @@ class Review(Base):
 
     __table_args__ = (
         CheckConstraint("rating >= 1 AND rating <= 5", name="ck_reviews_rating_range"),
-        Index("ix_reviews_cafe_status_created", "cafe_id", "status", "created_at"),
+        Index("ix_reviews_status_created", "status", "created_at"),
     )
+
+
+class OtpCode(Base):
+    __tablename__ = "otp_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(6), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(50), nullable=False)  # e.g. "email_verify", "password_reset"
+    used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+
+    __table_args__ = (Index("ix_otp_codes_email_purpose", "email", "purpose"),)
+
+
+class QrScanEvent(Base):
+    """One record per QR scan — used for analytics and streak triggering."""
+    __tablename__ = "qr_scan_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    customer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    table_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tables.id"), index=True)
+    session_id: Mapped[str | None] = mapped_column(String(128))
+    qr_token: Mapped[str | None] = mapped_column(String(32))
+    scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
+
+    table: Mapped["Table | None"] = relationship()
+    customer_user: Mapped[User | None] = relationship()
+
+    __table_args__ = (Index("ix_qr_scan_events_customer_scanned", "customer_user_id", "scanned_at"),)
+
+
+class CustomerStreak(Base):
+    """Daily check-in streak per customer (one row per customer)."""
+    __tablename__ = "customer_streaks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    customer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    current_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_scan_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    longest_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_check_ins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc)
+
+    customer_user: Mapped[User] = relationship()
+
+
+class StreakMilestone(Base):
+    """Admin-configurable streak milestone rewards (e.g. day 3 → 10 pts)."""
+    __tablename__ = "streak_milestones"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    day_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    points_reward: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    reset_after: Mapped[int] = mapped_column(Integer, nullable=False, default=7)  # streak resets after this day
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+
+    __table_args__ = (UniqueConstraint("day_number", name="uq_streak_milestones_day"),)
+

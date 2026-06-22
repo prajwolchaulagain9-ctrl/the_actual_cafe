@@ -8,7 +8,7 @@ import { useCartStore } from '@/store/cartStore';
 
 export default function LandingPage() {
   const router = useRouter();
-  const { cafeId, tableId, qrToken } = useCartStore();
+  const { tableId, qrToken } = useCartStore();
   
   const featured = [
     { name: 'Everest Cappuccino', price: 250, img: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200' },
@@ -87,16 +87,12 @@ export default function LandingPage() {
         <div className="mt-2 pb-safe flex flex-col gap-3">
           <button 
             onClick={() => {
-              if (!cafeId) {
-                router.push('/customer/dashboard#cafes');
-                return;
-              }
               if (tableId) {
                 const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
-                router.push(`/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`);
+                router.push(`/customer/tables/${tableId}/menu${params}`);
                 return;
               }
-              router.push(`/customer/cafes/${cafeId}/menu`);
+              router.push('/customer/menu');
             }}
             className="w-full h-[56px] bg-saffron text-white rounded-xl font-fraunces text-[17px] shadow-elevated active:bg-saffron-dark transition-colors flex items-center justify-center gap-2"
           >

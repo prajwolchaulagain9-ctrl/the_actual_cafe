@@ -26,7 +26,6 @@ async def write_audit_log(
     actor: User | None = None,
     actor_id: uuid.UUID | None = None,
     actor_role: str | None = None,
-    cafe_id: uuid.UUID | None = None,
     resource_type: str | None = None,
     resource_id: str | None = None,
     old_value: dict | None = None,
@@ -35,7 +34,6 @@ async def write_audit_log(
     client_ip = request.client.host if request and request.client else None
     user_agent = request.headers.get("user-agent")[:255] if request else None
     log = AuditLog(
-        cafe_id=cafe_id or (actor.cafe_id if actor else None),
         actor_id=actor.id if actor else actor_id,
         actor_role=actor.role.value if actor else actor_role,
         actor_ip=client_ip,

@@ -8,12 +8,11 @@ import { useAuthStore } from '@/store/authStore';
 
 type Props = {
   customerName?: string | null;
-  cafeId?: string | null;
   lastOrderId?: string | null;
   tone?: 'light' | 'dark';
 };
 
-export default function CustomerAccountNav({ customerName, cafeId, lastOrderId, tone = 'light' }: Props) {
+export default function CustomerAccountNav({ customerName, lastOrderId, tone = 'light' }: Props) {
   const router = useRouter();
   const { logout } = useAuthStore();
   const isDark = tone === 'dark';
@@ -28,7 +27,8 @@ export default function CustomerAccountNav({ customerName, cafeId, lastOrderId, 
       // Clear local auth even if the server session has already expired.
     } finally {
       logout();
-      router.push('/auth/login');
+      import('@/lib/qrSession').then(({ clearScanSession }) => clearScanSession());
+      router.push('/qr-gate');
     }
   };
 
@@ -50,14 +50,9 @@ export default function CustomerAccountNav({ customerName, cafeId, lastOrderId, 
       <Link href="/customer/dashboard" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Customer dashboard">
         <Home size={17} />
       </Link>
-      <Link href="/customer/dashboard#cafes" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Choose cafe">
-        <Store size={17} />
+      <Link href="/customer/menu" className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
+        <Store size={16} className="mr-1" /> Menu
       </Link>
-      {cafeId && (
-        <Link href={`/customer/cafes/${cafeId}/menu`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
-          Menu
-        </Link>
-      )}
       <Link href="/customer/orders" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Order history">
         <ReceiptText size={17} />
       </Link>

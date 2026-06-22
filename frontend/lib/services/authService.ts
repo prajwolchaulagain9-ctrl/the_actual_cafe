@@ -2,7 +2,6 @@ import api from '@/lib/api';
 
 export interface UserResponse {
   id: string;
-  cafe_id: string | null;
   name: string;
   email: string;
   role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'waiter' | 'kitchen_staff' | 'customer';

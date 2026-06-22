@@ -1,0 +1,233 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Loader2, UserPlus, Shield, Ban, Key, CheckCircle, Copy, Unlock } from 'lucide-react';
+import { listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff, resetStaffPassword, type StaffMember } from '@/lib/services/staffService';
+import { useAuthStore } from '@/store/authStore';
+
+export default function StaffManagement() {
+  const { user } = useAuthStore();
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'STAFF' });
+  const [setupLink, setSetupLink] = useState<string | null>(null);
+
+  const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'PLATFORM_ADMIN';
+
+  const loadStaff = async () => {
+    try {
+      const data = await listStaff();
+      setStaffList(data);
+    } catch (e: unknown) {
+      setError((e as any).response?.data?.detail?.message || 'Failed to load staff');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStaff();
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    setSetupLink(null);
+    try {
+      const res = await createStaff({ ...form, role: form.role });
+      setSetupLink(`${window.location.origin}${res.setup_link}`);
+      setForm({ name: '', email: '', phone: '', role: 'STAFF' });
+      await loadStaff();
+    } catch (e: unknown) {
+      setError((e as any).response?.data?.detail?.message || 'Failed to create staff');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRoleChange = async (id: string, role: string) => {
+    if (!confirm(`Are you sure you want to change this user's role to ${role}?`)) return;
+    try {
+      await updateStaffRole(id, role.toLowerCase());
+      await loadStaff();
+    } catch (e: unknown) {
+      alert((e as any).response?.data?.detail?.message || 'Failed to update role');
+    }
+  };
+
+  const handleDeactivate = async (id: string) => {
+    if (!confirm('Are you sure you want to deactivate this account?')) return;
+    try {
+      await deactivateStaff(id);
+      await loadStaff();
+    } catch (e: unknown) {
+      alert((e as any).response?.data?.detail?.message || 'Failed to deactivate account');
+    }
+  };
+
+  const handleUnlock = async (id: string) => {
+    try {
+      await unlockStaff(id);
+      await loadStaff();
+    } catch (e: unknown) {
+      alert((e as any).response?.data?.detail?.message || 'Failed to unlock account');
+    }
+  };
+
+  const handleResetPassword = async (id: string) => {
+    if (!confirm('Generate a new password setup link for this user?')) return;
+    try {
+      const res = await resetStaffPassword(id);
+      setSetupLink(`${window.location.origin}${res.setup_link}`);
+    } catch (e: unknown) {
+      alert((e as any).response?.data?.detail?.message || 'Failed to reset password');
+    }
+  };
+
+  if (loading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-saffron" /></div>;
+
+  return (
+    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-ink">Staff Management</h1>
+        <p className="text-sm text-ink-soft mt-1">Manage cafe staff, roles, and permissions.</p>
+      </div>
+
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 text-red-600 rounded-lg border border-red-100">
+          {error}
+        </div>
+      )}
+
+      {setupLink && (
+        <div className="mb-6 p-5 bg-green-50 border border-green-200 rounded-lg flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-green-800 font-semibold">
+            <CheckCircle size={20} />
+            Action Successful
+          </div>
+          <p className="text-sm text-green-700">Please share this secure setup link with the staff member. It expires in 24 hours.</p>
+          <div className="flex gap-2">
+            <input readOnly value={setupLink} className="flex-1 rounded border border-green-300 px-3 py-2 text-sm outline-none bg-white text-green-900" />
+            <button onClick={() => navigator.clipboard.writeText(setupLink)} className="px-4 py-2 bg-green-600 text-white rounded text-sm font-semibold flex items-center gap-2 hover:bg-green-700 transition-colors">
+              <Copy size={16} /> Copy
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleCreate} className="bg-white border border-border rounded-lg p-5 mb-8">
+        <h2 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2"><UserPlus size={18} /> Add New Staff</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink-soft">Full Name</label>
+            <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink-soft">Email</label>
+            <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink-soft">Phone (optional)</label>
+            <input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink-soft">Role</label>
+            <select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm bg-white">
+              <option value="staff">Staff</option>
+              <option value="waiter">Waiter</option>
+              <option value="kitchen_staff">Kitchen</option>
+              {isOwner && <option value="admin">Admin</option>}
+            </select>
+          </div>
+          <button disabled={submitting} type="submit" className="h-10 bg-forest text-white rounded font-semibold text-sm flex items-center justify-center gap-2 hover:bg-forest-light transition-colors">
+            {submitting ? <Loader2 size={16} className="animate-spin" /> : 'Create Account'}
+          </button>
+        </div>
+      </form>
+
+      <div className="bg-white border border-border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-paper text-ink-soft font-semibold border-b border-border">
+              <tr>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {staffList.map(staff => (
+                <tr key={staff.id} className="hover:bg-paper/50">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-ink">{staff.name}</div>
+                    <div className="text-xs text-ink-soft">{staff.email}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {isOwner && staff.id !== user?.id && staff.role !== 'platform_admin' ? (
+                      <select 
+                        value={staff.role} 
+                        onChange={(e) => handleRoleChange(staff.id, e.target.value)}
+                        className="text-xs border border-border rounded px-2 py-1 bg-white outline-none focus:border-saffron"
+                      >
+                        <option value="staff">Staff</option>
+                        <option value="waiter">Waiter</option>
+                        <option value="kitchen_staff">Kitchen</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink border border-border">
+                        <Shield size={12} /> {staff.role.replace('_', ' ').toUpperCase()}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {staff.is_active ? (
+                      staff.locked_until && new Date(staff.locked_until) > new Date() ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                          Locked
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
+                          Active
+                        </span>
+                      )
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 border border-gray-200">
+                        Deactivated
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      {staff.is_active && staff.id !== user?.id && staff.role !== 'platform_admin' && (
+                        <>
+                          <button onClick={() => handleResetPassword(staff.id)} className="p-1.5 text-ink-soft hover:text-saffron hover:bg-saffron/10 rounded transition-colors" title="Reset Password">
+                            <Key size={16} />
+                          </button>
+                          {staff.locked_until && new Date(staff.locked_until) > new Date() && (
+                            <button onClick={() => handleUnlock(staff.id)} className="p-1.5 text-ink-soft hover:text-green-600 hover:bg-green-50 rounded transition-colors" title="Unlock Account">
+                              <Unlock size={16} />
+                            </button>
+                          )}
+                          <button onClick={() => handleDeactivate(staff.id)} className="p-1.5 text-ink-soft hover:text-red-600 hover:bg-red-50 rounded transition-colors" title="Deactivate Account">
+                            <Ban size={16} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

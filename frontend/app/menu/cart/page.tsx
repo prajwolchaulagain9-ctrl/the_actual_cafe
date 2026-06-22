@@ -7,16 +7,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '@/store/cartStore';
 import { EmptyState, PriceTag, Toast, type ToastType } from '@/components/shared';
 import { createOrder } from '@/lib/services/orderService';
+import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
 import { useAuthStore } from '@/store/authStore';
 import { getGuestSessionId } from '@/lib/customerSession';
 
 export default function CartPage() {
   const router = useRouter();
-  const { items, updateQty, removeItem, getTotalPrice, clearCart, setLastOrderId, cafeId, tableId, qrToken } = useCartStore();
+  const { items, updateQty, removeItem, getTotalPrice, clearCart, setLastOrderId, tableId, qrToken } = useCartStore();
   const { user } = useAuthStore();
 
   const [notes, setNotes] = useState('');
   const [phone, setPhone] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [promo, setPromo] = useState<DiscountValidateResult | null>(null);
   const [isOrdering, setIsOrdering] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -24,34 +27,41 @@ export default function CartPage() {
   useEffect(() => setMounted(true), []);
 
   const currentCafeMenuPath = useMemo(() => {
-    if (!cafeId) return '/customer/dashboard#cafes';
     if (tableId) {
       const params = qrToken ? `?qr=${encodeURIComponent(qrToken)}` : '';
-      return `/customer/cafes/${cafeId}/tables/${tableId}/menu${params}`;
+      return `/customer/tables/${tableId}/menu${params}`;
     }
-    return `/customer/cafes/${cafeId}/menu`;
-  }, [cafeId, tableId, qrToken]);
+    return '/customer/menu';
+  }, [tableId, qrToken]);
 
   const subtotal = getTotalPrice();
   const vat = subtotal * 0.13;
-  const total = subtotal + vat;
+  const promoDiscount = Number(promo?.discount_amount || 0);
+  const total = Math.max(0, subtotal + vat - promoDiscount);
+
+  const applyPromo = async () => {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) return;
+    try {
+      setPromo(await validateDiscount(code, subtotal));
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      setPromo(null);
+      setToast({ msg: detail || 'Invalid coupon code.', type: 'error' });
+    }
+  };
 
   const handlePlaceOrder = async () => {
-    if (!cafeId && !qrToken) {
-      setToast({ msg: 'No cafe selected. Please go back and choose a cafe.', type: 'error' });
-      return;
-    }
-
     setIsOrdering(true);
     try {
       const orderPayload = {
-        cafe_id: cafeId || undefined,
         table_id: tableId || undefined,
         qr_token: qrToken || undefined,
         guest_session_id: !user && qrToken ? getGuestSessionId() : undefined,
         order_type: (tableId || qrToken ? 'dine_in' : 'takeaway') as 'dine_in' | 'takeaway',
         notes: notes.trim() || undefined,
         customer_phone: phone.trim() || undefined,
+        discount_code: promo ? promoCode.trim().toUpperCase() : undefined,
         items: items.map((item) => ({
           menu_item_id: item.id,
           quantity: item.qty,
@@ -188,6 +198,21 @@ export default function CartPage() {
           </div>
         )}
 
+        {/* Promo code */}
+        <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
+          <label className="text-sm font-semibold text-ink">Promo code</label>
+          <div className="flex gap-2">
+            <input
+              value={promoCode}
+              onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setPromo(null); }}
+              placeholder="e.g. WELCOME10"
+              className="h-11 flex-1 rounded-xl border border-border px-3 uppercase outline-none focus:border-saffron"
+            />
+            <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-xl bg-forest text-white text-sm font-semibold">Apply</button>
+          </div>
+          {promo && <p className="text-xs text-forest">{promo.message}</p>}
+        </div>
+
         {/* Totals */}
         <div className="bg-paper-dark rounded-2xl p-4 flex flex-col gap-2 mt-2">
           <div className="flex justify-between text-sm text-ink-soft">
@@ -198,6 +223,12 @@ export default function CartPage() {
             <span>VAT 13%</span>
             <PriceTag amount={vat} />
           </div>
+          {promoDiscount > 0 && (
+            <div className="flex justify-between text-sm text-forest font-medium">
+              <span>Coupon {promo?.code}</span>
+              <PriceTag amount={promoDiscount} />
+            </div>
+          )}
           <div className="h-px w-full bg-border-strong my-1" />
           <div className="flex justify-between items-end">
             <span className="font-fraunces text-lg text-ink font-semibold">Total</span>
