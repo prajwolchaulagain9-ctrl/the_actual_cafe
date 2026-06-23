@@ -39,7 +39,6 @@ const config: Config = {
           DEFAULT: 'var(--border)',
           strong: 'var(--border-strong)',
         },
-        white: 'var(--white)',
         overlay: 'var(--overlay)',
       },
       spacing: {
@@ -66,7 +65,7 @@ const config: Config = {
         'bottom-bar': '0 -4px 16px rgba(28,18,8,0.08)',
       },
       fontFamily: {
-        fraunces: ['var(--font-fraunces)', 'serif'],
+        satoshi: ['Satoshi', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
         'dm-sans': ['var(--font-dm-sans)', 'sans-serif'],
         sora: ['var(--font-sora)', 'sans-serif'],
         jakarta: ['var(--font-jakarta)', 'sans-serif'],

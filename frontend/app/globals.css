@@ -1,97 +1,133 @@
+@import url('https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/*
- * Design system: ui-ux-pro-max "Bakery/Cafe" palette (warm brown + cream).
- * Primary #92400E espresso brown, secondary #B45309 amber, cream surfaces.
- * Token names are preserved so every component restyles automatically;
- * "forest"/"crimson" keep success/destructive semantics, tuned warm.
- */
-:root {
-  /* Primary — espresso brown (CTA / brand) */
-  --saffron: #92400E;
-  --saffron-light: #FBEAD7;
-  --saffron-dark: #7A3508;
-  /* Success — refined green (status semantics retained) */
-  --forest: #15803D;
-  --forest-light: #DCFCE7;
-  --forest-dark: #166534;
-  /* Secondary — amber/turmeric accent */
-  --turmeric: #B45309;
-  --turmeric-light: #FEF3C7;
-  /* Destructive */
-  --crimson: #DC2626;
-  --crimson-light: #FEF2F2;
-  /* Text — deep roast on cream */
-  --ink: #44260F;
-  --ink-soft: #6B4220;
-  /* Surfaces — warm cream page, white cards */
-  --paper: #FFFBF3;
-  --paper-dark: #FBF1DF;
-  --border: #F0E3CC;
-  --border-strong: #E0CBA3;
-  --white: #FFFFFF;
-  --overlay: rgba(40,22,8,0.55);
-}
-
-.dark {
-  /* Primary — lifted amber-brown for dark roast surfaces */
-  --saffron: #E08A4F;
-  --saffron-light: #3A2412;
-  --saffron-dark: #F0A56E;
-  --forest: #34D399;
-  --forest-light: #0F3A29;
-  --forest-dark: #6EE7B7;
-  --turmeric: #E8A020;
-  --turmeric-light: #3A2A0E;
-  --crimson: #F87171;
-  --crimson-light: #3A1715;
-  --ink: #F5E9D8;
-  --ink-soft: #C9AE8C;
-  --paper: #1A130C;
-  --paper-dark: #241A10;
-  --border: #3A2C1C;
-  --border-strong: #5A4326;
-  --white: #221913;
-  --overlay: rgba(0,0,0,0.7);
-}
-@layer utilities {
-  .pt-safe {
-    padding-top: env(safe-area-inset-top);
-  }
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .pl-safe {
-    padding-left: env(safe-area-inset-left);
-  }
-  .pr-safe {
-    padding-right: env(safe-area-inset-right);
-  }
+/* ── Base ──────────────────────────────────────────────────────────── */
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--paper);
-  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* Creamy beige theme wrapper for the landing page */
+.landing-page {
+  background-color: #FFFBF3;
+  color: #44260F;
+}
+
+/* ── Design system — Bakery/Cafe palette (warm brown + cream) ──────
+   These CSS variables are used by the app/ dashboard pages.
+   The landing page uses hardcoded values for reliability.
+*/
+:root {
+  --saffron:        #92400E;
+  --saffron-light:  #FBEAD7;
+  --saffron-dark:   #7A3508;
+  --forest:         #15803D;
+  --forest-light:   #DCFCE7;
+  --forest-dark:    #166534;
+  --turmeric:       #B45309;
+  --turmeric-light: #FEF3C7;
+  --crimson:        #DC2626;
+  --crimson-light:  #FEF2F2;
+  --ink:            #44260F;
+  --ink-soft:       #6B4220;
+  --paper:          #FFFBF3;
+  --paper-dark:     #FBF1DF;
+  --border:         #F0E3CC;
+  --border-strong:  #E0CBA3;
+  --overlay:        rgba(40, 22, 8, 0.55);
+}
+
+.dark {
+  --saffron:        #E08A4F;
+  --saffron-light:  #3A2412;
+  --saffron-dark:   #F0A56E;
+  --forest:         #34D399;
+  --forest-light:   #0F3A29;
+  --forest-dark:    #6EE7B7;
+  --turmeric:       #E8A020;
+  --turmeric-light: #3A2A0E;
+  --crimson:        #F87171;
+  --crimson-light:  #3A1715;
+  --ink:            #F5E9D8;
+  --ink-soft:       #C9AE8C;
+  --paper:          #1A130C;
+  --paper-dark:     #241A10;
+  --border:         #3A2C1C;
+  --border-strong:  #5A4326;
+}
+
+/* ── SwadSync landing — marquee animation ──────────────────────── */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.marquee-track {
+  animation: marquee 28s linear infinite;
+}
+
+/* ── Floating card animations ──────────────────────────────────── */
+@keyframes floatCard {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-8px); }
+}
+@keyframes floatCard2 {
+  0%, 100% { transform: translateY(-4px); }
+  50%       { transform: translateY(6px); }
+}
+@keyframes floatCard3 {
+  0%, 100% { transform: translateY(2px); }
+  50%       { transform: translateY(-10px); }
+}
+@keyframes floatCard4 {
+  0%, 100% { transform: translateY(-6px); }
+  50%       { transform: translateY(4px); }
+}
+
+.float-card        { animation: floatCard  5s ease-in-out infinite; }
+.float-card-delay  { animation: floatCard2 6s ease-in-out infinite; }
+.float-card-delay2 { animation: floatCard3 7s ease-in-out infinite; }
+.float-card-delay3 { animation: floatCard4 5.5s ease-in-out infinite; }
+
+/* ── QR scan beam ──────────────────────────────────────────────── */
+@keyframes scanBeam {
+  0%        { top: 12px; opacity: 0.8; }
+  50%       { top: calc(100% - 12px); opacity: 0.6; }
+  100%      { top: 12px; opacity: 0.8; }
+}
+.scan-beam { animation: scanBeam 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+/* ── Glow pulse ─────────────────────────────────────────────────── */
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 40px rgba(198, 124, 78, 0.15); }
+  50%       { box-shadow: 0 0 80px rgba(198, 124, 78, 0.40); }
+}
+.glow-pulse { animation: glowPulse 3s ease-in-out infinite; }
+
+/* ── Reduced motion ─────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .float-card, .float-card-delay, .float-card-delay2, .float-card-delay3,
+  .marquee-track, .scan-beam, .glow-pulse {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ── Print ──────────────────────────────────────────────────────── */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  .receipt-print, .receipt-print * {
-    visibility: visible;
-  }
+  body * { visibility: hidden; }
+  .receipt-print, .receipt-print * { visibility: visible; }
   .receipt-print {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 80mm;
-    font-family: monospace;
-    font-size: 11px;
-    line-height: 1.4;
-    color: #000;
-    background: #fff;
+    position: absolute; left: 0; top: 0;
+    width: 80mm; font-family: monospace;
+    font-size: 11px; line-height: 1.4;
+    color: #000; background: #fff;
   }
 }
