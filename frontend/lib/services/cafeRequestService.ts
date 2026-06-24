@@ -7,6 +7,8 @@ export interface CafeRequestPayload {
   owner_name: string;
   owner_email: string;
   owner_phone?: string;
+  whatsapp_number?: string;
+  location?: string;
   notes?: string;
 }
 
@@ -16,6 +18,8 @@ export interface CafeRequest {
   owner_name: string;
   owner_email: string;
   owner_phone: string | null;
+  whatsapp_number: string | null;
+  location: string | null;
   notes: string | null;
   status: CafeRequestStatus;
   reviewed_by: string | null;
@@ -29,14 +33,14 @@ export async function submitCafeRequest(payload: CafeRequestPayload): Promise<{ 
 }
 
 export async function listCafeRequests(status?: CafeRequestStatus): Promise<CafeRequest[]> {
-  const res = await api.get('/cafe/platform/requests', { params: status ? { request_status: status } : undefined });
+  const res = await api.get('/platform/cafe-requests', { params: status ? { request_status: status } : undefined });
   return res.data;
 }
 
 export async function approveCafeRequest(requestId: string, tempPassword: string): Promise<void> {
-  await api.post(`/cafe/platform/requests/${requestId}/approve`, { temp_password: tempPassword });
+  await api.post(`/platform/cafe-requests/${requestId}/approve`, { temp_password: tempPassword });
 }
 
 export async function rejectCafeRequest(requestId: string): Promise<void> {
-  await api.patch(`/cafe/platform/requests/${requestId}/reject`);
+  await api.patch(`/platform/cafe-requests/${requestId}/reject`);
 }

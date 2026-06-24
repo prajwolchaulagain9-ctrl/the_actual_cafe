@@ -151,6 +151,8 @@ class CafeRequest(Base):
     owner_name: Mapped[str] = mapped_column(String(100), nullable=False)
     owner_email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     owner_phone: Mapped[str | None] = mapped_column(String(15))
+    whatsapp_number: Mapped[str | None] = mapped_column(String(32))
+    location: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(String(1000))
     status: Mapped[CafeRequestStatus] = mapped_column(
         Enum(CafeRequestStatus, name="cafe_request_status"),

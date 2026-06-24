@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Loader2, Mail, Phone, RefreshCw, X } from 'lucide-react';
+import { Check, Clock, Loader2, Mail, MapPin, MessageCircle, Phone, RefreshCw, X } from 'lucide-react';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
 
 type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
@@ -108,6 +108,7 @@ export default function SuperAdminCafesPage() {
                   <th className="px-4 py-3">Cafe</th>
                   <th className="px-4 py-3">Owner</th>
                   <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Notes</th>
                   <th className="px-4 py-3">Status</th>
                   {activeTab === 'pending' && <th className="px-4 py-3 text-right">Actions</th>}
@@ -122,6 +123,10 @@ export default function SuperAdminCafesPage() {
                     <td className="px-4 py-3 text-ink-soft min-w-56">
                       <div className="flex items-center gap-2"><Mail size={14} /> {request.owner_email}</div>
                       {request.owner_phone && <div className="flex items-center gap-2 mt-1"><Phone size={14} /> {request.owner_phone}</div>}
+                      {request.whatsapp_number && <div className="flex items-center gap-2 mt-1"><MessageCircle size={14} /> {request.whatsapp_number}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-ink-soft min-w-44">
+                      {request.location ? <span className="inline-flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" /> {request.location}</span> : '-'}
                     </td>
                     <td className="px-4 py-3 text-ink-soft max-w-xs">{request.notes || '-'}</td>
                     <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(request.status)}`}>{request.status}</span></td>

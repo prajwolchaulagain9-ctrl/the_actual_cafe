@@ -42,7 +42,14 @@ class CafeRequestCreate(BaseModel):
     owner_name: str = Field(min_length=2, max_length=100)
     owner_email: EmailStr
     owner_phone: str | None = Field(default=None, pattern=r"^(97|98)\d{8}$")
+    whatsapp_number: str | None = Field(default=None, max_length=32)
+    location: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("location")
+    @classmethod
+    def sanitize_location(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 255)
 
     @field_validator("notes")
     @classmethod
@@ -56,6 +63,8 @@ class CafeRequestResponse(BaseModel):
     owner_name: str
     owner_email: str
     owner_phone: str | None
+    whatsapp_number: str | None
+    location: str | None
     notes: str | None
     status: str
     reviewed_by: uuid.UUID | None = None
@@ -63,7 +72,6 @@ class CafeRequestResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
 
 class CafeApproveRequest(BaseModel):
     temp_password: str = Field(min_length=8, max_length=128)

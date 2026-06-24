@@ -131,6 +131,8 @@ async def send_cafe_request_admin_notification(
     owner_name: str,
     owner_email: str,
     owner_phone: str | None,
+    whatsapp_number: str | None,
+    location: str | None,
     notes: str | None,
     submitted_at: object,
     review_url: str,
@@ -143,6 +145,8 @@ async def send_cafe_request_admin_notification(
             ("Owner Name", owner_name),
             ("Email", owner_email),
             ("Phone", owner_phone or "-"),
+            ("WhatsApp", whatsapp_number or "-"),
+            ("Location", location or "-"),
             ("Notes", notes or "-"),
             ("Submitted", submitted_at),
         )
@@ -154,9 +158,8 @@ async def send_cafe_request_admin_notification(
       <p style="margin-top:20px"><a href="{_escape(review_url)}" style="background:#92400E;color:white;padding:10px 14px;border-radius:6px;text-decoration:none">Review request</a></p>
     </div>
     """
-    text = f"New cafe request\nCafe: {cafe_name}\nOwner: {owner_name}\nEmail: {owner_email}\nPhone: {owner_phone or '-'}\nNotes: {notes or '-'}\nReview: {review_url}"
+    text = f"New cafe request\nCafe: {cafe_name}\nOwner: {owner_name}\nEmail: {owner_email}\nPhone: {owner_phone or '-'}\nWhatsApp: {whatsapp_number or '-'}\nLocation: {location or '-'}\nNotes: {notes or '-'}\nReview: {review_url}"
     return await send_email(to_email, subject, html, text)
-
 
 async def send_cafe_request_acknowledgment(*, to_email: str, owner_name: str, cafe_name: str) -> bool:
     subject = f"We received your request - {cafe_name}"
@@ -188,6 +191,8 @@ async def send_cafe_approval_email(
     cafe_name: str,
     login_url: str,
     admin_login_token: str,
+    login_email: str,
+    temporary_password: str,
 ) -> bool:
     subject = f"Your cafe account is ready - {cafe_name}"
     html = f"""
@@ -198,9 +203,13 @@ async def send_cafe_approval_email(
     <div style="padding:28px;color:#44260F;line-height:1.6">
       <p>Hi {_escape(owner_name)}, your SwadSync account for <strong>{_escape(cafe_name)}</strong> has been approved.</p>
       <h3>Your Login Details</h3>
-      <p>Staff and admin login URL:</p>
-      <p><a href="{_escape(login_url)}" style="color:#92400E;font-weight:bold">{_escape(login_url)}</a></p>
-      <p>Share this URL with your staff. It is the cafe-specific login link for your team.</p>
+      <p>Use these credentials to log in as the cafe owner:</p>
+      <table style="border-collapse:collapse;margin:12px 0">
+        <tr><th style="text-align:left;padding:6px 12px 6px 0">Login URL</th><td style="padding:6px 0"><a href="{_escape(login_url)}" style="color:#92400E;font-weight:bold">{_escape(login_url)}</a></td></tr>
+        <tr><th style="text-align:left;padding:6px 12px 6px 0">Email</th><td style="padding:6px 0">{_escape(login_email)}</td></tr>
+        <tr><th style="text-align:left;padding:6px 12px 6px 0">Temporary password</th><td style="padding:6px 0"><strong>{_escape(temporary_password)}</strong></td></tr>
+      </table>
+      <p>Share this URL with your staff. It is the cafe-specific login link for your team. Change the temporary password after first login.</p>
       <h3>Quick Start</h3>
       <ol>
         <li>Log in at your link, then go to Settings and add your cafe details.</li>
@@ -215,5 +224,5 @@ async def send_cafe_approval_email(
   </div>
 </body></html>
 """
-    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
+    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}\nTemporary password: {temporary_password}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
     return await send_email(to_email, subject, html, text)

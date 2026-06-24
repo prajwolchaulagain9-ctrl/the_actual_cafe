@@ -1,7 +1,6 @@
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -28,7 +27,6 @@ from app.models.domain import (
 )
 from app.schemas.auth import validate_password_policy
 from app.schemas.cafes import (
-    CafeApproveRequest,
     CafeLoginResolveResponse,
     CafeProfileResponse,
     CafeProfileUpdate,
@@ -36,13 +34,11 @@ from app.schemas.cafes import (
     CafeRegisterRequest,
     CafeRegisterResponse,
     CafeRequestCreate,
-    CafeRequestResponse,
     PublicMenuResponse,
 )
 from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
 from app.services.email import (
-    send_cafe_approval_email,
     send_cafe_request_acknowledgment,
     send_cafe_request_admin_notification,
 )
@@ -297,6 +293,8 @@ async def submit_cafe_request(
         owner_name=payload.owner_name.strip(),
         owner_email=str(payload.owner_email).lower(),
         owner_phone=payload.owner_phone,
+        whatsapp_number=payload.whatsapp_number,
+        location=payload.location,
         notes=payload.notes,
     )
     db.add(cafe_request)
@@ -320,6 +318,8 @@ async def submit_cafe_request(
             owner_name=cafe_request.owner_name,
             owner_email=cafe_request.owner_email,
             owner_phone=cafe_request.owner_phone,
+            whatsapp_number=cafe_request.whatsapp_number,
+            location=cafe_request.location,
             notes=cafe_request.notes,
             submitted_at=cafe_request.created_at.isoformat(),
             review_url=review_url,
@@ -369,115 +369,3 @@ async def register_cafe(
         owner_user_id=owner.id,
         message=f"Cafe registered successfully. Staff login URL is /cafe/{admin_login_token}",
     )
-
-
-# ---------------------------------------------------------------------------
-# Platform-admin: list, approve, reject cafe requests
-# ---------------------------------------------------------------------------
-
-@router.get("/platform/requests", response_model=list[CafeRequestResponse])
-async def list_cafe_requests(
-    request_status: CafeRequestStatus | None = None,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(require_platform_admin),
-) -> list[CafeRequestResponse]:
-    """Return all cafe requests, optionally filtered by status (pending/approved/rejected)."""
-    q = select(CafeRequest).order_by(CafeRequest.created_at.desc())
-    if request_status is not None:
-        q = q.where(CafeRequest.status == request_status)
-    rows = (await db.scalars(q)).all()
-    return [CafeRequestResponse.model_validate(r) for r in rows]
-
-
-@router.post("/platform/requests/{request_id}/approve", response_model=CafeRegisterResponse)
-async def approve_cafe_request(
-    request: Request,
-    request_id: uuid.UUID,
-    payload: CafeApproveRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_platform_admin),
-    settings: Settings = Depends(get_settings),
-) -> CafeRegisterResponse:
-    """
-    Platform-admin approves a pending request.
-    Creates Cafe + owner User + CafeSettings and emails the owner their login URL.
-    """
-    cafe_req = await db.get(CafeRequest, request_id)
-    if not cafe_req or cafe_req.status != CafeRequestStatus.pending:
-        raise HTTPException(
-            status_code=404,
-            detail={"code": "NOT_FOUND", "message": "Request not found or already processed."},
-        )
-
-    cafe, owner, admin_login_token = await create_cafe_owner_account(
-        db,
-        cafe_name=cafe_req.cafe_name,
-        owner_name=cafe_req.owner_name,
-        owner_email=cafe_req.owner_email,
-        owner_password=payload.temp_password,
-        owner_phone=cafe_req.owner_phone,
-    )
-
-    cafe_req.status = CafeRequestStatus.approved
-    cafe_req.reviewed_by = current_user.id
-    cafe_req.reviewed_at = datetime.now(timezone.utc)
-
-    await write_audit_log(
-        db,
-        request=request,
-        action="cafe.approved",
-        status=AuditStatus.success,
-        actor=current_user,
-        resource_type="cafe",
-        resource_id=str(cafe.id),
-    )
-    await db.commit()
-
-    login_url = f"{settings.frontend_url.rstrip('/')}/cafe/{admin_login_token}"
-    await send_cafe_approval_email(
-        to_email=cafe_req.owner_email,
-        owner_name=cafe_req.owner_name,
-        cafe_name=cafe_req.cafe_name,
-        login_url=login_url,
-        admin_login_token=admin_login_token,
-    )
-
-    return CafeRegisterResponse(
-        cafe_id=cafe.id,
-        cafe_name=cafe.name,
-        slug=cafe.slug,
-        admin_login_token=admin_login_token,
-        login_url=f"/cafe/{admin_login_token}",
-        owner_user_id=owner.id,
-        message="Cafe approved and owner notified by email.",
-    )
-
-
-@router.patch("/platform/requests/{request_id}/reject", status_code=status.HTTP_200_OK)
-async def reject_cafe_request(
-    request: Request,
-    request_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_platform_admin),
-) -> dict[str, str]:
-    """Platform-admin rejects a pending cafe request."""
-    cafe_req = await db.get(CafeRequest, request_id)
-    if not cafe_req or cafe_req.status != CafeRequestStatus.pending:
-        raise HTTPException(
-            status_code=404,
-            detail={"code": "NOT_FOUND", "message": "Request not found or already processed."},
-        )
-    cafe_req.status = CafeRequestStatus.rejected
-    cafe_req.reviewed_by = current_user.id
-    cafe_req.reviewed_at = datetime.now(timezone.utc)
-    await write_audit_log(
-        db,
-        request=request,
-        action="cafe.request_rejected",
-        status=AuditStatus.success,
-        actor=current_user,
-        resource_type="cafe_request",
-        resource_id=str(cafe_req.id),
-    )
-    await db.commit()
-    return {"message": "Request rejected."}

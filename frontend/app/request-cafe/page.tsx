@@ -8,7 +8,7 @@ import { submitCafeRequest } from '@/lib/services/cafeRequestService';
 type ErrorShape = { response?: { status?: number; data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
 export default function RequestCafePage() {
-  const [form, setForm] = useState({ cafe_name: '', owner_name: '', owner_email: '', owner_phone: '', notes: '' });
+  const [form, setForm] = useState({ cafe_name: '', owner_name: '', owner_email: '', owner_phone: '', whatsapp_number: '', location: '', notes: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -25,6 +25,8 @@ export default function RequestCafePage() {
         owner_name: form.owner_name.trim(),
         owner_email: form.owner_email.trim(),
         owner_phone: form.owner_phone.trim() || undefined,
+        whatsapp_number: form.whatsapp_number.trim() || undefined,
+        location: form.location.trim() || undefined,
         notes: form.notes.trim() || undefined,
       });
       setSubmitted(true);
@@ -76,6 +78,8 @@ export default function RequestCafePage() {
               <input required value={form.owner_name} onChange={(e) => update('owner_name', e.target.value)} placeholder="Your name" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <input required type="email" value={form.owner_email} onChange={(e) => update('owner_email', e.target.value)} placeholder="Email address" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <input value={form.owner_phone} onChange={(e) => update('owner_phone', e.target.value)} placeholder="Nepal mobile number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
+              <input value={form.whatsapp_number} onChange={(e) => update('whatsapp_number', e.target.value)} placeholder="WhatsApp number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
+              <input value={form.location} onChange={(e) => update('location', e.target.value)} placeholder="Cafe location, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} placeholder="Where is it, how many tables, and what kind of cafe is it?" rows={5} className="rounded-lg border border-border px-3 py-3 outline-none focus:border-saffron resize-none" />
               <button disabled={submitting} className="min-h-12 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-70">
                 {submitting ? <Loader2 size={20} className="animate-spin" /> : 'Submit request'}

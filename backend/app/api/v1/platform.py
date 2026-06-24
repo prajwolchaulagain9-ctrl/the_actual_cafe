@@ -75,6 +75,8 @@ async def approve_cafe_request(
         cafe_name=cafe_request.cafe_name,
         login_url=login_url,
         admin_login_token=admin_login_token,
+        login_email=cafe_request.owner_email,
+        temporary_password=payload.temp_password,
     )
 
     return CafeRegisterResponse(
