@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     google_oauth_client_secret: str | None = Field(default=None, alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, alias="GOOGLE_OAUTH_REDIRECT_URI")
     frontend_auth_redirect_url: str = Field(default="http://localhost:3000/auth/oauth/callback", alias="FRONTEND_AUTH_REDIRECT_URL")
+    frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
+    platform_admin_email: str | None = Field(default=None, alias="PLATFORM_ADMIN_EMAIL")
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 

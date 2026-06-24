@@ -16,6 +16,7 @@ from app.api.v1.loyalty import router as loyalty_router
 from app.api.v1.menu import router as menu_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.orders import router as orders_router
+from app.api.v1.platform import router as platform_router
 from app.api.v1.qr import router as qr_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.reviews import router as reviews_router
@@ -80,6 +81,7 @@ async def health() -> dict[str, str]:
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(cafes_router, prefix="/api/v1")
+app.include_router(platform_router, prefix="/api/v1")
 app.include_router(menu_router, prefix="/api/v1")
 app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(tables_router, prefix="/api/v1")

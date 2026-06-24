@@ -117,3 +117,103 @@ async def send_otp_email(to_email: str, code: str, purpose: str) -> bool:
     html = _otp_html(code, purpose, cafe_name)
     text = f"Your {label} code is: {code}\n\nIt expires in 10 minutes. Do not share it."
     return await send_email(to_email, subject, html, text)
+
+
+def _escape(value: object) -> str:
+    import html
+    return html.escape(str(value or ""))
+
+
+async def send_cafe_request_admin_notification(
+    *,
+    to_email: str,
+    cafe_name: str,
+    owner_name: str,
+    owner_email: str,
+    owner_phone: str | None,
+    notes: str | None,
+    submitted_at: object,
+    review_url: str,
+) -> bool:
+    subject = f"New Cafe Request: {cafe_name} - {owner_email}"
+    rows = "".join(
+        f"<tr><th style='text-align:left;padding:8px;border-bottom:1px solid #eee'>{label}</th><td style='padding:8px;border-bottom:1px solid #eee'>{_escape(value)}</td></tr>"
+        for label, value in (
+            ("Cafe Name", cafe_name),
+            ("Owner Name", owner_name),
+            ("Email", owner_email),
+            ("Phone", owner_phone or "-"),
+            ("Notes", notes or "-"),
+            ("Submitted", submitted_at),
+        )
+    )
+    html = f"""
+    <div style="font-family:Arial,sans-serif;color:#222;line-height:1.5">
+      <h2>New Cafe Account Request</h2>
+      <table style="border-collapse:collapse;width:100%;max-width:640px">{rows}</table>
+      <p style="margin-top:20px"><a href="{_escape(review_url)}" style="background:#92400E;color:white;padding:10px 14px;border-radius:6px;text-decoration:none">Review request</a></p>
+    </div>
+    """
+    text = f"New cafe request\nCafe: {cafe_name}\nOwner: {owner_name}\nEmail: {owner_email}\nPhone: {owner_phone or '-'}\nNotes: {notes or '-'}\nReview: {review_url}"
+    return await send_email(to_email, subject, html, text)
+
+
+async def send_cafe_request_acknowledgment(*, to_email: str, owner_name: str, cafe_name: str) -> bool:
+    subject = f"We received your request - {cafe_name}"
+    safe_owner = _escape(owner_name)
+    safe_cafe = _escape(cafe_name)
+    html = f"""
+<!DOCTYPE html>
+<html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
+  <div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
+    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">SwadSync</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
+    <div style="padding:28px;color:#44260F;line-height:1.6">
+      <p>Hi {safe_owner},</p>
+      <p>Thank you for your interest in SwadSync. We received your request for <strong>{safe_cafe}</strong>.</p>
+      <p>Our team will review your details and reach out to you shortly.</p>
+      <p>You do not need to do anything right now. We will email you at this address once your account is ready.</p>
+    </div>
+    <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Powered by SwadSync</div>
+  </div>
+</body></html>
+"""
+    text = f"Hi {owner_name},\n\nWe received your request for {cafe_name}. Our team will review your details and reach out shortly.\n\nPowered by SwadSync"
+    return await send_email(to_email, subject, html, text)
+
+
+async def send_cafe_approval_email(
+    *,
+    to_email: str,
+    owner_name: str,
+    cafe_name: str,
+    login_url: str,
+    admin_login_token: str,
+) -> bool:
+    subject = f"Your cafe account is ready - {cafe_name}"
+    html = f"""
+<!DOCTYPE html>
+<html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
+  <div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
+    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">Your cafe account is ready</h1><p style="margin:6px 0 0;color:#fff8">{_escape(cafe_name)}</p></div>
+    <div style="padding:28px;color:#44260F;line-height:1.6">
+      <p>Hi {_escape(owner_name)}, your SwadSync account for <strong>{_escape(cafe_name)}</strong> has been approved.</p>
+      <h3>Your Login Details</h3>
+      <p>Staff and admin login URL:</p>
+      <p><a href="{_escape(login_url)}" style="color:#92400E;font-weight:bold">{_escape(login_url)}</a></p>
+      <p>Share this URL with your staff. It is the cafe-specific login link for your team.</p>
+      <h3>Quick Start</h3>
+      <ol>
+        <li>Log in at your link, then go to Settings and add your cafe details.</li>
+        <li>Go to Menu, create categories, and add items with prices.</li>
+        <li>Go to Tables and QR, create tables, then print or display QR codes for customers.</li>
+      </ol>
+      <h3>Team roles</h3>
+      <p>Admin: full access. Staff/Waiter: take orders. Kitchen Staff: kitchen tickets. Cashier: payments.</p>
+      <p style="font-size:12px;color:#6B4220">Login token: {_escape(admin_login_token)}</p>
+    </div>
+    <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Need help? Reply to this email.</div>
+  </div>
+</body></html>
+"""
+    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
+    return await send_email(to_email, subject, html, text)

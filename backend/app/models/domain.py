@@ -37,6 +37,12 @@ class UserRole(str, enum.Enum):
     customer = "customer"
 
 
+class CafeRequestStatus(str, enum.Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+
+
 class TableStatus(str, enum.Enum):
     available = "available"
     occupied = "occupied"
@@ -135,6 +141,30 @@ class Cafe(Base):
 
     users: Mapped[list["User"]] = relationship(back_populates="cafe")
 
+
+
+class CafeRequest(Base):
+    __tablename__ = "cafe_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    owner_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    owner_email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    owner_phone: Mapped[str | None] = mapped_column(String(15))
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    status: Mapped[CafeRequestStatus] = mapped_column(
+        Enum(CafeRequestStatus, name="cafe_request_status"),
+        nullable=False,
+        default=CafeRequestStatus.pending,
+        index=True,
+    )
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+
+    @validates("owner_email")
+    def normalize_owner_email(self, _: str, value: str) -> str:
+        return value.strip().lower()
 
 class User(Base):
     __tablename__ = "users"

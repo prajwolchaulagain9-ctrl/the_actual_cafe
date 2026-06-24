@@ -1,0 +1,42 @@
+import api from '@/lib/api';
+
+export type CafeRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CafeRequestPayload {
+  cafe_name: string;
+  owner_name: string;
+  owner_email: string;
+  owner_phone?: string;
+  notes?: string;
+}
+
+export interface CafeRequest {
+  id: string;
+  cafe_name: string;
+  owner_name: string;
+  owner_email: string;
+  owner_phone: string | null;
+  notes: string | null;
+  status: CafeRequestStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export async function submitCafeRequest(payload: CafeRequestPayload): Promise<{ message: string; request_id: string }> {
+  const res = await api.post('/cafe/request', payload);
+  return res.data;
+}
+
+export async function listCafeRequests(status?: CafeRequestStatus): Promise<CafeRequest[]> {
+  const res = await api.get('/cafe/platform/requests', { params: status ? { request_status: status } : undefined });
+  return res.data;
+}
+
+export async function approveCafeRequest(requestId: string, tempPassword: string): Promise<void> {
+  await api.post(`/cafe/platform/requests/${requestId}/approve`, { temp_password: tempPassword });
+}
+
+export async function rejectCafeRequest(requestId: string): Promise<void> {
+  await api.patch(`/cafe/platform/requests/${requestId}/reject`);
+}

@@ -17,7 +17,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Marketing pages are always public — no auth check
-  const PUBLIC_PATHS = ['/auth', '/cafe', '/qr-gate', '/_next', '/favicon.ico', '/features', '/pricing'];
+  const PUBLIC_PATHS = ['/auth', '/cafe', '/qr-gate', '/_next', '/favicon.ico', '/features', '/pricing', '/request-cafe'];
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (pathname === '/') return NextResponse.next();
 

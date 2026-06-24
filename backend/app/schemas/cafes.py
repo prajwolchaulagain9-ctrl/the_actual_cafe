@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
@@ -34,6 +35,38 @@ class CafeLoginResolveResponse(BaseModel):
     slug: str
     is_active: bool
 
+
+
+class CafeRequestCreate(BaseModel):
+    cafe_name: SafeName = Field(max_length=100)
+    owner_name: str = Field(min_length=2, max_length=100)
+    owner_email: EmailStr
+    owner_phone: str | None = Field(default=None, pattern=r"^(97|98)\d{8}$")
+    notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("notes")
+    @classmethod
+    def sanitize_notes(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 1000)
+
+
+class CafeRequestResponse(BaseModel):
+    id: uuid.UUID
+    cafe_name: str
+    owner_name: str
+    owner_email: str
+    owner_phone: str | None
+    notes: str | None
+    status: str
+    reviewed_by: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CafeApproveRequest(BaseModel):
+    temp_password: str = Field(min_length=8, max_length=128)
 
 class CafeProfileUpdate(BaseModel):
     name: SafeName | None = Field(default=None, max_length=100)

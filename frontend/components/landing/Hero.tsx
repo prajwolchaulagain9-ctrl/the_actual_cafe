@@ -167,13 +167,13 @@ export default function Hero() {
         {/* CTA buttons */}
         <motion.div {...fadeUp(0.7)} className="flex flex-col sm:flex-row items-center gap-3 mb-6">
           <motion.a
-            href="mailto:hello@swadsync.com?subject=SwadSync Demo Request"
+            href="/request-cafe"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             className="flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#92400E] text-white font-satoshi font-semibold text-sm shadow-xl shadow-[#92400E]/20 hover:shadow-[#92400E]/40 transition-shadow"
           >
             <Coffee size={16} />
-            Request a demo
+            Request cafe access
           </motion.a>
           <motion.a
             href="#features"
