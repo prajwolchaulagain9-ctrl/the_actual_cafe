@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
+import { logoutRouteForRole } from '@/lib/routes';
 
 export default function SessionManager() {
   const router = useRouter();
@@ -9,8 +10,10 @@ export default function SessionManager() {
 
   useEffect(() => {
     const handleSessionExpired = () => {
+      const role = useAuthStore.getState().user?.role;
+      const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
       logout();
-      router.push('/auth/login');
+      router.push(logoutRouteForRole(role, cafeLoginToken));
       alert('Your session has expired. Please log in again.');
     };
 
@@ -20,3 +23,5 @@ export default function SessionManager() {
 
   return null;
 }
+
+

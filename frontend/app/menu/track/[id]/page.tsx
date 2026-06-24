@@ -27,6 +27,7 @@ const stageByStatus: Record<OrderStatus, number> = {
   ready: 3,
   served: 4,
   billed: 4,
+  completed: 4,
   cancelled: 0,
 };
 
@@ -91,7 +92,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
   useEffect(() => {
     if (!authChecked) return;
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || (typeof window !== 'undefined' && window.location.protocol === 'https:' ? '/api/v1' : 'http://localhost:8000');
     const guestSessionId = getExistingGuestSessionId();
     const qrContext = getQrContext();
     const socket = io(socketUrl, {

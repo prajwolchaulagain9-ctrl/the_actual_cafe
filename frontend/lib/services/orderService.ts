@@ -1,11 +1,11 @@
 import api from '@/lib/api';
 
 export type OrderType = 'dine_in' | 'takeaway';
-export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'cancelled';
+export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'completed' | 'cancelled';
 // Must stay in sync with backend OrderItemStatus enum (no 'cancelled' value)
 export type OrderItemStatus = 'pending' | 'preparing' | 'ready' | 'served';
 // Must stay in sync with backend PaymentMethod enum
-export type PaymentMethod = 'cash' | 'card' | 'esewa' | 'khalti' | 'khata';
+export type PaymentMethod = 'cash' | 'card' | 'esewa' | 'khalti' | 'khata' | 'bank';
 export type PaymentStatus = 'paid' | 'unpaid' | 'partial';
 
 export interface OrderItemCreate {
@@ -111,6 +111,12 @@ export async function listRecentOrders(params?: { status?: string; limit?: numbe
 // PATCH /api/v1/orders/:id/status
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<OrderResponse> {
   const res = await api.patch(`/orders/${orderId}/status`, { status });
+  return res.data;
+}
+
+// PATCH /api/v1/orders/:id/pay — cashier marks order completed with payment
+export async function payOrder(orderId: string, paymentMethod: PaymentMethod, paymentStatus: PaymentStatus = 'paid'): Promise<OrderResponse> {
+  const res = await api.patch(`/orders/${orderId}/pay`, { payment_method: paymentMethod, payment_status: paymentStatus });
   return res.data;
 }
 

@@ -2,28 +2,31 @@
 
 import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, MessageSquare, Package, QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X } from 'lucide-react';
+import { Building2, Gift, LayoutDashboard, MessageSquare, Package, QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { logoutRouteForRole } from '@/lib/routes';
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/owner/dashboard' },
     { label: 'Menu', icon: FileText, path: '/owner/menu' },
     { label: 'Tables & QR', icon: QrCode, path: '/owner/tables' },
+    { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes' },
     { label: 'Coupons', icon: Ticket, path: '/owner/coupons' },
     { label: 'Streaks', icon: Flame, path: '/owner/streaks' },
+    { label: 'Loyalty', icon: Gift, path: '/owner/loyalty' },
     { label: 'Reviews', icon: MessageSquare, path: '/owner/reviews' },
     { label: 'Inventory', icon: Package, path: '/owner/inventory' },
     { label: 'Customers', icon: Users, path: '/owner/customers' },
     { label: 'Staff', icon: UserCog, path: '/owner/staff' },
   ];
 
-  const handleLogout = () => { logout(); router.push('/auth/login'); };
+  const handleLogout = () => { const role = user?.role; const cafeLoginToken = useAuthStore.getState().cafeLoginToken; logout(); router.push(logoutRouteForRole(role, cafeLoginToken)); };
 
   const handleNavClick = (path: string) => {
     router.push(path);
@@ -117,4 +120,5 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Loader2, QrCode } from 'lucide-react';
 import { resolveQr } from '@/lib/services/qrService';
-import { setQrContext } from '@/lib/customerSession';
+import { storeScanSession } from '@/lib/qrSession';
 
 export default function QrPage() {
   const params = useParams<{ token: string }>();
@@ -15,7 +15,7 @@ export default function QrPage() {
     if (!params?.token) return;
     resolveQr(params.token)
       .then((result) => {
-        setQrContext(result.table.id, result.qr_token);
+        storeScanSession(result.table.id, result.qr_token);
         router.replace(result.customer_url);
       })
       .catch(() => setError('This QR link is invalid or no longer active.'));

@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Building2, DollarSign, Loader2, Package, Star, Users } from 'lucide-react';
+import { Building2, DollarSign, EyeOff, Loader2, Package, Star, Users } from 'lucide-react';
 import { PriceTag } from '@/components/shared';
 import { getPlatformSummary, getHourlyHeatmap, type PlatformSummary, type HourlyReportRow } from '@/lib/services/reportService';
-
 function money(value: number | string): number {
   return Number(value || 0);
 }
@@ -14,12 +13,18 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [hourly, setHourly] = useState<HourlyReportRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   useEffect(() => {
     Promise.all([getPlatformSummary(), getHourlyHeatmap().catch(() => [])])
       .then(([s, h]) => {
         setSummary(s);
         setHourly(h);
+      })
+      .catch((err) => {
+        if (err?.response?.status === 403) {
+          setAccessDenied(true);
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -37,6 +42,20 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen p-8 flex items-center justify-center text-ink-soft">
         <Loader2 size={24} className="animate-spin mr-2" /> Loading report...
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen p-8 flex flex-col items-center justify-center text-center">
+        <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+          <EyeOff size={28} className="text-gray-400" />
+        </div>
+        <h2 className="text-xl font-bold text-ink mb-2">Analytics Access Restricted</h2>
+        <p className="text-ink-soft max-w-md">
+          You don&apos;t have permission to view analytics. Ask the cafe owner to enable analytics access for your account.
+        </p>
       </div>
     );
   }

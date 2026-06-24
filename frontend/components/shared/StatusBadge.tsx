@@ -1,4 +1,4 @@
-export type BadgeStatus = 'available' | 'occupied' | 'reserved' | 'cleaning' | 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'paid' | 'unpaid' | 'cancelled';
+export type BadgeStatus = 'available' | 'occupied' | 'reserved' | 'cleaning' | 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'completed' | 'paid' | 'unpaid' | 'cancelled';
 
 interface StatusBadgeProps {
   status: BadgeStatus;
@@ -22,7 +22,8 @@ export default function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
       case 'cleaning':
       case 'served':
       case 'billed':
-        return 'bg-paper-dark text-ink-soft';
+      case 'completed':
+        return 'bg-forest-light text-forest-dark';
       case 'unpaid':
       case 'cancelled':
         return 'bg-crimson-light text-crimson';

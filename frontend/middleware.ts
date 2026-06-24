@@ -17,7 +17,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Marketing pages are always public — no auth check
-  const PUBLIC_PATHS = ['/auth', '/_next', '/favicon.ico', '/features', '/pricing'];
+  const PUBLIC_PATHS = ['/auth', '/cafe', '/qr-gate', '/_next', '/favicon.ico', '/features', '/pricing'];
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (pathname === '/') return NextResponse.next();
 
@@ -32,13 +32,13 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/super-admin')) {
-    if (role !== 'ADMIN' && role !== 'PLATFORM_ADMIN') {
+    if (role !== 'PLATFORM_ADMIN') {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
 
   if (pathname.startsWith('/admin')) {
-    if (role !== 'ADMIN' && role !== 'PLATFORM_ADMIN') {
+    if (role !== 'ADMIN' && role !== 'PLATFORM_ADMIN' && role !== 'CAFE_OWNER') {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
@@ -50,7 +50,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/staff')) {
-    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
+    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'ADMIN', 'PLATFORM_ADMIN', 'CASHIER'].includes(role || '')) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
@@ -134,3 +134,4 @@ function timingSafeEqual(a: string, b: string): boolean {
   }
   return diff === 0;
 }
+

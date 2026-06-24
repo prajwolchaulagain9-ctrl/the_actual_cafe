@@ -161,7 +161,7 @@ export default function Hero() {
 
         {/* Subtext */}
         <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-[#6B4220] font-satoshi leading-relaxed mb-10">
-          SwadSync gives your café QR ordering, loyalty rewards, table reservations, real-time kitchen display, staff POS, inventory, and analytics — all in one platform, ready in minutes.
+          SwadSync gives your café QR ordering, loyalty rewards, real-time kitchen display, staff POS, cashier, inventory, and analytics — all in one platform, ready in minutes.
         </motion.p>
 
         {/* CTA buttons */}

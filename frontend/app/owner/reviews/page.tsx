@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { MessageSquare, Send, Star } from 'lucide-react';
-import { listReviews, replyToReview, type Review } from '@/lib/services/reviewService';
+import { listReviews, moderateReview, replyToReview, type Review } from '@/lib/services/reviewService';
 
 export default function OwnerReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -25,7 +25,7 @@ export default function OwnerReviewsPage() {
     <div className="p-4 md:p-8 max-w-5xl mx-auto w-full pb-20">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><MessageSquare size={24} /> Cafe Reviews</h1>
-        <p className="text-sm text-ink-soft mt-1">Reply to published customer reviews for your cafe.</p>
+        <p className="text-sm text-ink-soft mt-1">Moderate and reply to customer reviews for your cafe.</p>
       </div>
       <div className="grid gap-4">
         {reviews.map((review) => (
@@ -39,9 +39,20 @@ export default function OwnerReviewsPage() {
                   ))}
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-forest-light text-forest w-fit">
-                {review.status}
-              </span>
+              <div className="flex gap-2 items-center">
+                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-forest-light text-forest w-fit">
+                  {review.status}
+                </span>
+                {(['published', 'hidden'] as const).map((status) => (
+                  <button
+                    key={status}
+                    onClick={() => moderateReview(review.id, status).then(load)}
+                    className={`min-h-8 px-2.5 rounded-lg text-xs font-bold ${review.status === status ? 'bg-forest text-white' : 'bg-paper-dark text-ink-soft'}`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
             </div>
             <p className="mt-3 text-sm text-ink-soft">{review.comment}</p>
             {review.owner_reply && (

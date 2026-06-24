@@ -7,6 +7,7 @@ export interface StaffMember {
   phone: string | null;
   role: string;
   is_active: boolean;
+  can_view_analytics: boolean;
   failed_login_attempts: number;
   locked_until: string | null;
   created_at: string;
@@ -17,11 +18,12 @@ export interface StaffCreate {
   email: string;
   phone?: string;
   role: string;
+  password: string;
 }
 
 export interface StaffCreateResponse {
   staff: StaffMember;
-  setup_link: string;
+  setup_link?: string;
 }
 
 export async function listStaff(): Promise<StaffMember[]> {
@@ -51,5 +53,10 @@ export async function unlockStaff(id: string): Promise<StaffMember> {
 
 export async function resetStaffPassword(id: string): Promise<{ setup_link: string }> {
   const res = await api.post(`/staff/${id}/reset-password`);
+  return res.data;
+}
+
+export async function toggleAnalyticsPermission(id: string, canViewAnalytics: boolean): Promise<StaffMember> {
+  const res = await api.patch(`/staff/${id}/analytics-permission`, { can_view_analytics: canViewAnalytics });
   return res.data;
 }

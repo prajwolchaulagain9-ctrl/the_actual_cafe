@@ -67,10 +67,8 @@ export default function OwnerStreaksPage() {
       }
       await loadMilestones();
       handleCancel();
-    } catch (error: unknown) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const err = error as any;
-      alert(err.response?.data?.detail?.[0]?.msg || err.response?.data?.detail?.message || 'Error saving milestone');
+    } catch {
+      alert('Error saving milestone');
     } finally {
       setSaving(false);
     }

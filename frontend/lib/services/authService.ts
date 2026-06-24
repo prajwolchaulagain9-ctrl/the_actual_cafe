@@ -4,16 +4,18 @@ export interface UserResponse {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'waiter' | 'kitchen_staff' | 'customer';
+  role: 'admin' | 'platform_admin' | 'cafe_owner' | 'staff' | 'waiter' | 'kitchen_staff' | 'cashier' | 'customer';
   phone: string | null;
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  cafe_id: string | null;
 }
 
 export interface LoginRequest {
   email: string;
   password: string;
+  cafe_id?: string;
 }
 
 export interface CustomerRegisterRequest {
@@ -50,3 +52,6 @@ export async function getMe(): Promise<UserResponse> {
   const res = await api.get('/auth/me');
   return res.data.user;
 }
+
+
+

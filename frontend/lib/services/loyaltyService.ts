@@ -59,10 +59,42 @@ export async function getMyLoyalty(): Promise<LoyaltySummary> {
   return res.data;
 }
 
+export interface CouponRedeemRequest {
+  points: number;
+}
+
+export interface CouponRedeemResponse {
+  code: string;
+  discount_amount: string | number;
+  points_used: number;
+  message: string;
+}
+
+export interface CustomerCoupon {
+  id: string;
+  code: string;
+  value: string | number;
+  type: string;
+  valid_from: string;
+  valid_to: string;
+  is_active: boolean;
+  uses_count: number;
+}
+
 export async function previewRedemption(orderTotal: number, pointsRequested = 0): Promise<RedeemPreview> {
   const res = await api.post('/loyalty/redeem-preview', {
     order_total: orderTotal,
     points_requested: pointsRequested,
   });
+  return res.data;
+}
+
+export async function redeemCoupon(points: number): Promise<CouponRedeemResponse> {
+  const res = await api.post('/loyalty/redeem-coupon', { points });
+  return res.data;
+}
+
+export async function getMyCoupons(): Promise<CustomerCoupon[]> {
+  const res = await api.get('/loyalty/my-coupons');
   return res.data;
 }

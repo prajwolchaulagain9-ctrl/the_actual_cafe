@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CalendarClock, Gift, MapPin, MessageSquare, ReceiptText, Star, Store, Coffee, ChevronRight } from 'lucide-react';
+import { Gift, MapPin, MessageSquare, ReceiptText, Star, Store, Coffee, ChevronRight } from 'lucide-react';
 import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
 import { LoadingSkeleton } from '@/components/shared';
@@ -94,17 +94,17 @@ export default function CustomerDashboardPage() {
             </div>
           </Link>
 
-          <Link href="/customer/reservations" className="group relative overflow-hidden rounded-3xl bg-white border border-border shadow-md hover:shadow-xl transition-all hover:-translate-y-1 p-8 flex flex-col justify-end min-h-[200px]">
+          <Link href="/customer/orders" className="group relative overflow-hidden rounded-3xl bg-white border border-border shadow-md hover:shadow-xl transition-all hover:-translate-y-1 p-8 flex flex-col justify-end min-h-[200px]">
             <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity">
-              <CalendarClock size={120} className="text-saffron" />
+              <ReceiptText size={120} className="text-saffron" />
             </div>
             <div className="relative z-10">
               <div className="w-14 h-14 bg-saffron-light rounded-2xl flex items-center justify-center mb-4 text-saffron group-hover:scale-110 transition-transform duration-300">
-                <CalendarClock size={28} />
+                <ReceiptText size={28} />
               </div>
-              <h3 className="font-fraunces text-3xl font-bold text-ink mb-2">Book a Table</h3>
+              <h3 className="font-fraunces text-3xl font-bold text-ink mb-2">Order History</h3>
               <p className="text-ink-soft font-medium flex items-center gap-2 group-hover:text-saffron transition-colors">
-                Reserve your spot <ChevronRight size={16} />
+                View your past orders <ChevronRight size={16} />
               </p>
             </div>
           </Link>
@@ -115,7 +115,7 @@ export default function CustomerDashboardPage() {
           {[
             { href: '/customer/orders', icon: ReceiptText, label: 'Order History', color: 'text-saffron', bg: 'bg-saffron-light' },
             { href: '/customer/menu', icon: MessageSquare, label: 'Leave a Review', color: 'text-forest', bg: 'bg-forest-light' },
-            { href: '/customer/menu', icon: Gift, label: 'My Rewards', color: 'text-crimson', bg: 'bg-crimson-light' },
+            { href: '/customer/loyalty', icon: Gift, label: 'My Rewards', color: 'text-crimson', bg: 'bg-crimson-light' },
             { href: '/customer/menu', icon: Star, label: 'Favorites', color: 'text-turmeric', bg: 'bg-turmeric-light' },
           ].map((item, i) => (
             <Link key={i} href={item.href} className="bg-white rounded-2xl p-5 border border-border shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center group">

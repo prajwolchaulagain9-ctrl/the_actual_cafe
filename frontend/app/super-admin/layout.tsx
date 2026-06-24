@@ -4,11 +4,12 @@ import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { BarChart3, Building2, LayoutDashboard, LogOut, Menu, Shield, Users, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { logoutRouteForRole } from '@/lib/routes';
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
@@ -18,7 +19,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
     { label: 'Analytics', icon: BarChart3, path: '/super-admin/analytics' },
   ];
 
-  const handleLogout = () => { logout(); router.push('/auth/login'); };
+  const handleLogout = () => { const role = user?.role; const cafeLoginToken = useAuthStore.getState().cafeLoginToken; logout(); router.push(logoutRouteForRole(role, cafeLoginToken)); };
 
   const handleNavClick = (path: string) => {
     router.push(path);
@@ -124,3 +125,4 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
     </div>
   );
 }
+

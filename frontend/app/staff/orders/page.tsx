@@ -10,8 +10,9 @@ const STATUS_COLOR: Record<string, string> = {
   confirmed: 'text-saffron bg-saffron-light',
   preparing: 'text-saffron bg-saffron-light',
   ready: 'text-forest bg-forest-light',
-  served: 'text-ink-soft bg-paper-dark',
+  served: 'text-saffron bg-saffron-light',
   billed: 'text-ink-soft bg-paper-dark',
+  completed: 'text-forest bg-forest-light',
   cancelled: 'text-crimson/60 bg-crimson-light/50',
 };
 

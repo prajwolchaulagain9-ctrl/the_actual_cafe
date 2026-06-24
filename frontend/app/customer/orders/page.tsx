@@ -10,9 +10,9 @@ import { getMe } from '@/lib/services/authService';
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { useCartStore } from '@/store/cartStore';
 
-const FILTERS: Array<{ label: string; value: OrderStatus | 'all' }> = [
+const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> = [
   { label: 'All', value: 'all' },
-  { label: 'Active', value: 'preparing' },
+  { label: 'Active', value: 'active' },
   { label: 'Ready', value: 'ready' },
   { label: 'Served', value: 'served' },
 ];
@@ -36,7 +36,7 @@ export default function CustomerOrdersPage() {
   const { lastOrderId } = useCartStore();
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [customerName, setCustomerName] = useState<string | null>(null);
-  const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
+  const [filter, setFilter] = useState<OrderStatus | 'all' | 'active'>('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function CustomerOrdersPage() {
 
   const visibleOrders = useMemo(() => {
     if (filter === 'all') return orders;
-    if (filter === 'preparing') {
+    if (filter === 'active') {
       return orders.filter((order) => ['pending', 'confirmed', 'preparing'].includes(order.status));
     }
     return orders.filter((order) => order.status === filter);

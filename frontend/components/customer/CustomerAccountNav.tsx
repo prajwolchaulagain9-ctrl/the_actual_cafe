@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Home, LogIn, LogOut, ReceiptText, Store, UserRound } from 'lucide-react';
+import { Gift, Home, LogIn, LogOut, ReceiptText, Store, UserRound } from 'lucide-react';
 import { logout as logoutRequest } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
+import { logoutRouteForRole } from '@/lib/routes';
 
 type Props = {
   customerName?: string | null;
@@ -26,9 +27,11 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
     } catch {
       // Clear local auth even if the server session has already expired.
     } finally {
+      const role = useAuthStore.getState().user?.role;
+      const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
       logout();
       import('@/lib/qrSession').then(({ clearScanSession }) => clearScanSession());
-      router.push('/qr-gate');
+      router.push(logoutRouteForRole(role, cafeLoginToken));
     }
   };
 
@@ -56,6 +59,9 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
       <Link href="/customer/orders" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Order history">
         <ReceiptText size={17} />
       </Link>
+      <Link href="/customer/loyalty" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="My Rewards">
+        <Gift size={17} />
+      </Link>
       {lastOrderId && (
         <Link href={`/menu/track/${lastOrderId}`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
           Track
@@ -67,3 +73,5 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
     </nav>
   );
 }
+
+

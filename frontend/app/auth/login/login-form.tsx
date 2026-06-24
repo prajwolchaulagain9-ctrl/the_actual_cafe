@@ -34,10 +34,17 @@ function apiOrigin(): string {
   return raw.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
 }
 
-export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
+type LoginFormProps = {
+  forcedMode?: LoginMode;
+  cafeId?: string;
+  cafeName?: string;
+  cafeLoginToken?: string;
+};
+
+export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { setUser } = useAuthStore();
+  const { setUser, setCafeLoginToken } = useAuthStore();
 
   const [mode, setMode] = useState<LoginMode>(forcedMode || 'customer');
   const [email, setEmail] = useState('');
@@ -55,7 +62,7 @@ export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
     setError(null);
 
     try {
-      await login({ email, password });
+      await login({ email, password, cafe_id: cafeId || undefined });
       const user = await getMe();
       const uppercaseRole = normalizeRole(user.role);
 
@@ -80,7 +87,10 @@ export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
         return;
       }
 
-      setUser({ id: user.id, name: user.name, email: user.email, role: uppercaseRole });
+      setUser({ id: user.id, name: user.name, email: user.email, role: uppercaseRole, cafe_id: user.cafe_id });
+      if (cafeLoginToken) {
+        setCafeLoginToken(cafeLoginToken);
+      }
       setShowRole(uppercaseRole);
 
       setTimeout(() => {
@@ -123,7 +133,7 @@ export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
         <div className="w-20 h-20 bg-saffron rounded-full flex items-center justify-center mb-4 shadow-elevated overflow-hidden border-4 border-white">
           <span className="text-white font-fraunces text-2xl font-bold">CP</span>
         </div>
-        <h1 className="font-fraunces text-[28px] text-ink font-semibold">SwadSync</h1>
+        <h1 className="font-fraunces text-[28px] text-ink font-semibold">{cafeName || 'SwadSync'}</h1>
         <p className="font-devanagari text-ink-soft text-sm mt-1 opacity-85">स्वाद-सिंक</p>
       </div>
 
@@ -172,7 +182,7 @@ export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
           {mode === 'super_admin'
             ? 'Access the global management portal.'
             : isStaffMode
-              ? 'Use your work credentials provided by the admin.'
+              ? cafeName ? `Use your ${cafeName} work credentials.` : 'Use your work credentials provided by the admin.'
               : 'Sign in to your customer account.'}
         </p>
 
@@ -289,3 +299,6 @@ export default function LoginForm({ forcedMode }: { forcedMode?: LoginMode }) {
     </>
   );
 }
+
+
+

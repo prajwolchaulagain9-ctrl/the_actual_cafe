@@ -4,7 +4,7 @@ export interface ActiveOrder {
   id: string;
   tableId: string;
   tableName: string;
-  status: 'pending' | 'preparing' | 'ready' | 'served' | 'paid';
+  status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'served' | 'billed' | 'completed' | 'cancelled';
   items: any[];
   createdAt: string;
   updatedAt: string;

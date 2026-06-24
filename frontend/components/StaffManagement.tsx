@@ -2,8 +2,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, UserPlus, Shield, Ban, Key, CheckCircle, Copy, Unlock } from 'lucide-react';
-import { listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff, resetStaffPassword, type StaffMember } from '@/lib/services/staffService';
+import { Eye, EyeOff, Loader2, UserPlus, Shield, Ban, Key, CheckCircle, Copy, Unlock } from 'lucide-react';
+import { listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff, resetStaffPassword, toggleAnalyticsPermission, type StaffMember } from '@/lib/services/staffService';
 import { useAuthStore } from '@/store/authStore';
 
 export default function StaffManagement() {
@@ -13,7 +13,7 @@ export default function StaffManagement() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'STAFF' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'waiter', password: '' });
   const [setupLink, setSetupLink] = useState<string | null>(null);
 
   const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'PLATFORM_ADMIN';
@@ -39,9 +39,8 @@ export default function StaffManagement() {
     setError(null);
     setSetupLink(null);
     try {
-      const res = await createStaff({ ...form, role: form.role });
-      setSetupLink(`${window.location.origin}${res.setup_link}`);
-      setForm({ name: '', email: '', phone: '', role: 'STAFF' });
+      await createStaff({ name: form.name, email: form.email, role: form.role, password: form.password, ...(form.phone.trim() ? { phone: form.phone.trim() } : {}) });
+      setForm({ name: '', email: '', phone: '', role: 'waiter', password: '' });
       await loadStaff();
     } catch (e: unknown) {
       setError((e as any).response?.data?.detail?.message || 'Failed to create staff');
@@ -89,6 +88,15 @@ export default function StaffManagement() {
     }
   };
 
+  const handleToggleAnalytics = async (id: string, current: boolean) => {
+    try {
+      await toggleAnalyticsPermission(id, !current);
+      await loadStaff();
+    } catch (e: unknown) {
+      alert((e as any).response?.data?.detail?.message || 'Failed to update analytics permission');
+    }
+  };
+
   if (loading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-saffron" /></div>;
 
   return (
@@ -122,7 +130,7 @@ export default function StaffManagement() {
 
       <form onSubmit={handleCreate} className="bg-white border border-border rounded-lg p-5 mb-8">
         <h2 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2"><UserPlus size={18} /> Add New Staff</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-ink-soft">Full Name</label>
             <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
@@ -138,11 +146,15 @@ export default function StaffManagement() {
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-ink-soft">Role</label>
             <select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm bg-white">
-              <option value="staff">Staff</option>
               <option value="waiter">Waiter</option>
               <option value="kitchen_staff">Kitchen</option>
+              <option value="cashier">Cashier</option>
               {isOwner && <option value="admin">Admin</option>}
             </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink-soft">Password</label>
+            <input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
           </div>
           <button disabled={submitting} type="submit" className="h-10 bg-forest text-white rounded font-semibold text-sm flex items-center justify-center gap-2 hover:bg-forest-light transition-colors">
             {submitting ? <Loader2 size={16} className="animate-spin" /> : 'Create Account'}
@@ -158,6 +170,7 @@ export default function StaffManagement() {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Status</th>
+                {isOwner && <th className="px-4 py-3">Analytics</th>}
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
@@ -170,16 +183,16 @@ export default function StaffManagement() {
                   </td>
                   <td className="px-4 py-3">
                     {isOwner && staff.id !== user?.id && staff.role !== 'platform_admin' ? (
-                      <select 
-                        value={staff.role} 
-                        onChange={(e) => handleRoleChange(staff.id, e.target.value)}
-                        className="text-xs border border-border rounded px-2 py-1 bg-white outline-none focus:border-saffron"
-                      >
-                        <option value="staff">Staff</option>
-                        <option value="waiter">Waiter</option>
-                        <option value="kitchen_staff">Kitchen</option>
-                        <option value="admin">Admin</option>
-                      </select>
+                        <select 
+                          value={staff.role} 
+                          onChange={(e) => handleRoleChange(staff.id, e.target.value)}
+                          className="text-xs border border-border rounded px-2 py-1 bg-white outline-none focus:border-saffron"
+                        >
+                          <option value="waiter">Waiter</option>
+                          <option value="kitchen_staff">Kitchen</option>
+                          <option value="cashier">Cashier</option>
+                          {isOwner && <option value="admin">Admin</option>}
+                        </select>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink border border-border">
                         <Shield size={12} /> {staff.role.replace('_', ' ').toUpperCase()}
@@ -203,6 +216,25 @@ export default function StaffManagement() {
                       </span>
                     )}
                   </td>
+                  {isOwner && (
+                    <td className="px-4 py-3">
+                      {staff.role === 'admin' ? (
+                        <button
+                          onClick={() => handleToggleAnalytics(staff.id, staff.can_view_analytics)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                            staff.can_view_analytics
+                              ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
+                              : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
+                          }`}
+                        >
+                          {staff.can_view_analytics ? <Eye size={12} /> : <EyeOff size={12} />}
+                          {staff.can_view_analytics ? 'Enabled' : 'Disabled'}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-ink-soft">&mdash;</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       {staff.is_active && staff.id !== user?.id && staff.role !== 'platform_admin' && (

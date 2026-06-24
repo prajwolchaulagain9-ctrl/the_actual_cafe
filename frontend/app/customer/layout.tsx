@@ -1,32 +1,50 @@
 'use client';
 
-import { ReactNode, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { ReactNode, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
+import { getMe } from '@/lib/services/authService';
 
 import { useAuthStore } from '@/store/authStore';
 
+const PUBLIC_CUSTOMER_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty'];
+
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { logout } = useAuthStore();
+  const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    // Check for active QR session
-    const session = getScanSession();
-    if (!session) {
-      // No active session — kick to QR gate
-      logout(); // clear out auth as well if they don't have a table session
-      router.replace('/qr-gate');
-      return;
+    let cancelled = false;
+    async function checkAccess() {
+      const session = getScanSession();
+      if (session) {
+        if (!cancelled) setAuthorized(true);
+        return;
+      }
+
+      // Allow access to non-menu customer pages if logged in
+      const isPublicRoute = PUBLIC_CUSTOMER_ROUTES.some((route) => pathname.startsWith(route));
+      if (isPublicRoute) {
+        try {
+          await getMe();
+          if (!cancelled) setAuthorized(true);
+          return;
+        } catch {
+          // Not logged in — fall through to redirect
+        }
+      }
+
+      if (!cancelled) {
+        logout();
+        router.replace('/qr-gate');
+      }
     }
+    checkAccess();
+    return () => { cancelled = true; };
+  }, [router, logout, pathname]);
 
-    // Optional: Also check if they are logged in as customer, if auth is required for /customer routes.
-    // If auth is optional for browsing the menu but required for ordering, then we only check QR session.
-    // In this app, users can browse the menu without auth, but need it for some things.
-    // Actually, earlier prompt said: "A person after being logged out tries to open the link without qr code scan shouldn't be allowed to go to that cafe".
-    // So if no QR session -> qr-gate.
-  }, [router, logout]);
-
-  // We show a loading state while checking? No, just let it render and redirect if needed.
+  if (!authorized) return null;
   return <>{children}</>;
 }
