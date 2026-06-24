@@ -126,7 +126,16 @@ export default function SuperAdminCafesPage() {
                       {request.whatsapp_number && <div className="flex items-center gap-2 mt-1"><MessageCircle size={14} /> {request.whatsapp_number}</div>}
                     </td>
                     <td className="px-4 py-3 text-ink-soft min-w-44">
-                      {request.location ? <span className="inline-flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" /> {request.location}</span> : '-'}
+                      {request.location ? (
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${request.location.split(',')[0]?.trim()}&mlon=${request.location.split(',')[1]?.trim()}#map=18/${request.location.split(',')[0]?.trim()}/${request.location.split(',')[1]?.trim()}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-start gap-2 font-semibold text-saffron hover:text-ink"
+                        >
+                          <MapPin size={14} className="mt-0.5 shrink-0" /> View map
+                        </a>
+                      ) : '-'}
                     </td>
                     <td className="px-4 py-3 text-ink-soft max-w-xs">{request.notes || '-'}</td>
                     <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(request.status)}`}>{request.status}</span></td>
