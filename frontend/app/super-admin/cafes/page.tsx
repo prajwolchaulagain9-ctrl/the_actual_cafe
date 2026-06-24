@@ -127,14 +127,9 @@ export default function SuperAdminCafesPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-soft min-w-44">
                       {request.location ? (
-                        <a
-                          href={`https://www.openstreetmap.org/?mlat=${request.location.split(',')[0]?.trim()}&mlon=${request.location.split(',')[1]?.trim()}#map=18/${request.location.split(',')[0]?.trim()}/${request.location.split(',')[1]?.trim()}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-start gap-2 font-semibold text-saffron hover:text-ink"
-                        >
-                          <MapPin size={14} className="mt-0.5 shrink-0" /> View map
-                        </a>
+                        <span className="inline-flex items-start gap-2">
+                          <MapPin size={14} className="mt-0.5 shrink-0" /> {request.location}
+                        </span>
                       ) : '-'}
                     </td>
                     <td className="px-4 py-3 text-ink-soft max-w-xs">{request.notes || '-'}</td>

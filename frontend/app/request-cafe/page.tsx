@@ -2,20 +2,20 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { FormEvent, MouseEvent, useMemo, useState } from 'react';
+import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search } from 'lucide-react';
 import { submitCafeRequest } from '@/lib/services/cafeRequestService';
 
 type ErrorShape = { response?: { status?: number; data?: { error?: { message?: string }; detail?: { message?: string } } } };
 type LatLng = { lat: number; lng: number };
-
-type Tile = { x: number; y: number; key: string; left: number; top: number; url: string };
+type Tile = { key: string; left: number; top: number; url: string };
+type SearchResult = { lat: number; lng: number; label: string };
 
 const TILE_SIZE = 256;
 const MAP_WIDTH = 512;
 const MAP_HEIGHT = 288;
-const DEFAULT_CENTER: LatLng = { lat: 27.7172, lng: 85.3240 };
+const DEFAULT_CENTER: LatLng = { lat: 27.7172, lng: 85.324 };
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -56,8 +56,6 @@ function buildTiles(center: LatLng, zoom: number): Tile[] {
       if (y < 0 || y >= maxTile) continue;
       const wrappedX = ((x % maxTile) + maxTile) % maxTile;
       tiles.push({
-        x: wrappedX,
-        y,
         key: `${zoom}-${x}-${y}`,
         left: x * TILE_SIZE - centerPixel.x + MAP_WIDTH / 2,
         top: y * TILE_SIZE - centerPixel.y + MAP_HEIGHT / 2,
@@ -71,8 +69,12 @@ function buildTiles(center: LatLng, zoom: number): Tile[] {
 
 export default function RequestCafePage() {
   const [form, setForm] = useState({ cafe_name: '', owner_name: '', owner_email: '', owner_phone: '', whatsapp_number: '', notes: '' });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [mapCenter, setMapCenter] = useState<LatLng>(DEFAULT_CENTER);
   const [selectedLocation, setSelectedLocation] = useState<LatLng | null>(null);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [zoom, setZoom] = useState(13);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +85,50 @@ export default function RequestCafePage() {
   const markerOffset = selectedLocation ? latLngToPixel(selectedLocation, zoom) : null;
   const centerPixel = useMemo(() => latLngToPixel(mapCenter, zoom), [mapCenter, zoom]);
 
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const url = new URL('https://nominatim.openstreetmap.org/search');
+        url.searchParams.set('format', 'jsonv2');
+        url.searchParams.set('q', query);
+        url.searchParams.set('limit', '5');
+        url.searchParams.set('addressdetails', '1');
+        url.searchParams.set('countrycodes', 'np');
+
+        const response = await fetch(url.toString(), {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as Array<{ lat: string; lon: string; display_name: string }>;
+        setSearchResults(
+          data.map((item) => ({
+            lat: Number(item.lat),
+            lng: Number(item.lon),
+            label: item.display_name,
+          })),
+        );
+      } catch {
+        if (!controller.signal.aborted) setSearchResults([]);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 350);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery]);
+
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   const moveMap = (dx: number, dy: number) => {
@@ -90,13 +136,20 @@ export default function RequestCafePage() {
     setMapCenter(pixelToLatLng(current.x + dx, current.y + dy, zoom));
   };
 
+  const selectLocation = (point: LatLng, label?: string) => {
+    setSelectedLocation(point);
+    setSelectedLabel(label ?? null);
+    setMapCenter(point);
+    setZoom((value) => Math.max(value, 15));
+    setSearchResults([]);
+    setSearchQuery('');
+  };
+
   const handleMapClick = (event: MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = centerPixel.x + (event.clientX - rect.left) - rect.width / 2;
     const y = centerPixel.y + (event.clientY - rect.top) - rect.height / 2;
-    const point = pixelToLatLng(x, y, zoom);
-    setSelectedLocation(point);
-    setMapCenter(point);
+    selectLocation(pixelToLatLng(x, y, zoom));
   };
 
   const useCurrentLocation = () => {
@@ -109,13 +162,11 @@ export default function RequestCafePage() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-        setSelectedLocation(point);
-        setMapCenter(point);
-        setZoom(16);
+        selectLocation(point, 'Current location');
         setLocating(false);
       },
       () => {
-        setError('Could not access your current location. Please select it on the map.');
+        setError('Could not access your current location. Search and select it on the map instead.');
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -179,7 +230,7 @@ export default function RequestCafePage() {
         ) : (
           <section className="bg-white border border-border rounded-lg p-6 shadow-sm">
             <h1 className="text-2xl font-bold text-ink">Request a Cafe Account</h1>
-            <p className="mt-2 text-sm text-ink-soft">Tell us about your cafe. We review every request before activating a paid workspace.</p>
+            <p className="mt-2 text-sm text-ink-soft">Search the map first, then fine-tune the pin before submitting.</p>
 
             {error && (
               <div className="mt-5 rounded-lg border border-crimson/20 bg-crimson-light px-3 py-2 text-sm text-crimson flex gap-2">
@@ -194,10 +245,40 @@ export default function RequestCafePage() {
               <input value={form.owner_phone} onChange={(e) => update('owner_phone', e.target.value)} placeholder="Nepal mobile number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <input value={form.whatsapp_number} onChange={(e) => update('whatsapp_number', e.target.value)} placeholder="WhatsApp number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
 
+              <div className="grid gap-2">
+                <div className="relative">
+                  <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search cafe, area, or landmark" className="h-12 w-full rounded-lg border border-border pl-10 pr-3 outline-none focus:border-saffron" />
+                  <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+                </div>
+                {(searching || searchResults.length > 0) && (
+                  <div className="rounded-lg border border-border bg-white shadow-sm overflow-hidden">
+                    {searching && <div className="px-3 py-2 text-sm text-ink-soft">Searching...</div>}
+                    {searchResults.map((result) => (
+                      <button
+                        key={`${result.lat}-${result.lng}`}
+                        type="button"
+                        onClick={() => selectLocation({ lat: result.lat, lng: result.lng }, result.label)}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-paper border-t border-border first:border-t-0"
+                      >
+                        <div className="font-medium text-ink">{result.label}</div>
+                        <div className="text-xs text-ink-soft">{formatCoords(result)}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="rounded-lg border border-border overflow-hidden bg-paper">
                 <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-3 py-2">
                   <div className="min-w-0 text-sm text-ink-soft">
-                    {selectedLocation ? <span className="font-semibold text-ink">{formatCoords(selectedLocation)}</span> : 'Select cafe location'}
+                    {selectedLocation ? (
+                      <div className="flex flex-col">
+                        <span className="font-semibold text-ink">{selectedLabel ?? 'Selected location'}</span>
+                        <span>{formatCoords(selectedLocation)}</span>
+                      </div>
+                    ) : (
+                      'Select cafe location'
+                    )}
                   </div>
                   <button type="button" onClick={useCurrentLocation} disabled={locating} className="min-h-9 shrink-0 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink inline-flex items-center gap-2 disabled:opacity-60">
                     {locating ? <Loader2 size={15} className="animate-spin" /> : <Navigation size={15} />} Current
@@ -217,22 +298,40 @@ export default function RequestCafePage() {
                     </div>
                   )}
                   <div className="absolute right-3 top-3 z-30 grid gap-2">
-                    <button type="button" onClick={() => setZoom((value) => clamp(value + 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom in"><Plus size={17} /></button>
-                    <button type="button" onClick={() => setZoom((value) => clamp(value - 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom out"><Minus size={17} /></button>
-                    <button type="button" onClick={() => selectedLocation && setMapCenter(selectedLocation)} disabled={!selectedLocation} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink disabled:opacity-50" aria-label="Center selected location"><Crosshair size={17} /></button>
+                    <button type="button" onClick={() => setZoom((value) => clamp(value + 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom in">
+                      <Plus size={17} />
+                    </button>
+                    <button type="button" onClick={() => setZoom((value) => clamp(value - 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom out">
+                      <Minus size={17} />
+                    </button>
+                    <button type="button" onClick={() => selectedLocation && setMapCenter(selectedLocation)} disabled={!selectedLocation} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink disabled:opacity-50" aria-label="Center selected location">
+                      <Crosshair size={17} />
+                    </button>
                   </div>
                   <div className="absolute bottom-3 left-3 z-30 grid grid-cols-3 gap-1">
                     <span />
-                    <button type="button" onClick={() => moveMap(0, -180)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink"><ArrowUp size={15} /></button>
+                    <button type="button" onClick={() => moveMap(0, -180)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink">
+                      <ArrowUp size={15} />
+                    </button>
                     <span />
-                    <button type="button" onClick={() => moveMap(-180, 0)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink"><ArrowLeft size={15} /></button>
-                    <button type="button" onClick={() => setMapCenter(DEFAULT_CENTER)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink text-xs">NP</button>
-                    <button type="button" onClick={() => moveMap(180, 0)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink"><ArrowRight size={15} /></button>
+                    <button type="button" onClick={() => moveMap(-180, 0)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink">
+                      <ArrowLeft size={15} />
+                    </button>
+                    <button type="button" onClick={() => setMapCenter(DEFAULT_CENTER)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink text-xs">
+                      NP
+                    </button>
+                    <button type="button" onClick={() => moveMap(180, 0)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink">
+                      <ArrowRight size={15} />
+                    </button>
                     <span />
-                    <button type="button" onClick={() => moveMap(0, 180)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink"><ArrowDown size={15} /></button>
+                    <button type="button" onClick={() => moveMap(0, 180)} className="h-8 w-8 rounded bg-white/95 border border-border text-ink">
+                      <ArrowDown size={15} />
+                    </button>
                     <span />
                   </div>
-                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-2 z-30 text-[10px] text-ink-soft bg-white/80 px-1 rounded">OpenStreetMap</a>
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-2 z-30 text-[10px] text-ink-soft bg-white/80 px-1 rounded">
+                    OpenStreetMap
+                  </a>
                 </div>
               </div>
 
