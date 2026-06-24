@@ -1,18 +1,19 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import zxcvbn from 'zxcvbn';
+import api from '@/lib/api';
 
-export default function SetupPage() {
+function SetupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Mock staff lookup
-  const staffName = "Bikash Tamang";
+  const [error, setError] = useState<string | null>(null);
 
   const score = password ? zxcvbn(password).score : 0; // 0-4
   
@@ -29,21 +30,32 @@ export default function SetupPage() {
 
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password !== confirmPassword) return; // Normally show error
+    if (password !== confirmPassword) return;
+    if (!token) { setError('Invalid or missing setup token.'); return; }
     
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    setError(null);
+    try {
+      await api.post('/auth/setup-password', { token, new_password: password });
       router.push('/auth/login');
-    }, 1500);
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { detail?: string | { message?: string } } } };
+      const detail = errorObj.response?.data?.detail;
+      const msg = (typeof detail === 'object' ? detail?.message : detail) || 'Failed to set password. The link may have expired.';
+      setError(msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
       <h2 className="font-jakarta text-[22px] font-bold text-ink mb-1 text-center">Set Your Password</h2>
       <p className="text-center text-ink-soft text-sm mb-6">
-        Welcome, <span className="font-semibold text-ink">{staffName}</span>
+        Choose a strong password for your account.
       </p>
+
+      {error && <p className="mb-4 text-sm text-crimson bg-crimson/10 rounded-lg px-3 py-2">{error}</p>}
 
       <form onSubmit={handleSetup} className="space-y-4">
         <div className="relative">
@@ -88,12 +100,29 @@ export default function SetupPage() {
 
         <button 
           type="submit"
-          disabled={isLoading || password !== confirmPassword || score < 2}
+          disabled={isLoading || password !== confirmPassword || score < 2 || !token}
           className="w-full h-[52px] mt-2 bg-saffron text-white rounded-xl font-semibold text-base active:bg-saffron-dark transition-colors flex items-center justify-center disabled:opacity-50"
         >
           {isLoading ? <Loader2 size={24} className="animate-spin" /> : 'Set Password'}
         </button>
       </form>
     </div>
+  );
+}
+
+function SetupFallback() {
+  return (
+    <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
+      <h2 className="font-jakarta text-[22px] font-bold text-ink mb-1 text-center">Set Your Password</h2>
+      <p className="text-center text-ink-soft text-sm">Loading setup link...</p>
+    </div>
+  );
+}
+
+export default function SetupPage() {
+  return (
+    <Suspense fallback={<SetupFallback />}>
+      <SetupForm />
+    </Suspense>
   );
 }

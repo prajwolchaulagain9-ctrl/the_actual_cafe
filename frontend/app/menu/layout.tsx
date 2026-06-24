@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Home, ShoppingBag, Timer } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
+import { getScanSession } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
 
 export default function MenuLayout({ children }: { children: ReactNode }) {
@@ -23,18 +24,18 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
   }, [tableId, qrToken]);
 
   useEffect(() => {
-    // Check for active QR session
-    import('@/lib/qrSession').then(({ getScanSession }) => {
-      const session = getScanSession();
-      if (!session) {
-        router.replace('/qr-gate');
-        return;
-      }
-    });
+    let cancelled = false;
+    const session = getScanSession();
+    if (!session) {
+      router.replace('/qr-gate');
+      return;
+    }
 
     getMe()
-      .then((user) => setCustomerName(user.role === 'customer' ? user.name : null))
-      .catch(() => setCustomerName(null));
+      .then((user) => { if (!cancelled) setCustomerName(user.role === 'customer' ? user.name : null); })
+      .catch(() => null);
+
+    return () => { cancelled = true; };
   }, [router]);
 
   const navItems = useMemo(() => [
