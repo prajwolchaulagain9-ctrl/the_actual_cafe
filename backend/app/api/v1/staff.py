@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import hash_password, hash_token, require_cafe_manager, user_is_platform_admin
+from app.core.security import hash_password, hash_token, require_cafe_manager, require_cafe_owner, user_is_platform_admin
 from app.models.domain import AuditStatus, User, UserRole
-from app.schemas.admin import StaffCreate, StaffCreateResponse, StaffResponse, StaffUpdate
+from app.schemas.admin import StaffAnalyticsPermission, StaffCreate, StaffCreateResponse, StaffResponse, StaffUpdate
 from app.utils.audit import write_audit_log
 
 router = APIRouter(prefix="/staff", tags=["staff"])
@@ -18,9 +18,9 @@ router = APIRouter(prefix="/staff", tags=["staff"])
 
 @router.get("", response_model=list[StaffResponse])
 async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
-    query = select(User).order_by(User.name)
+    query = select(User).where(User.role != UserRole.customer).order_by(User.name)
     if not user_is_platform_admin(user):
-        query = query.where(User.role.in_([UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff]))
+        query = query.where(User.role.in_([UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier]))
     return (await db.execute(query)).scalars().all()
 
 
@@ -41,17 +41,15 @@ async def create_staff(
     elif payload.role == UserRole.admin:
         if admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    elif payload.role not in {UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+    elif payload.role not in {UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})
-    setup_token = secrets.token_hex(16)
-    staff = User(name=payload.name, email=payload.email, phone=payload.phone, role=payload.role, password_hash=hash_password(secrets.token_urlsafe(32)), is_active=True)
+    staff = User(name=payload.name, email=payload.email, phone=payload.phone, role=payload.role, password_hash=hash_password(payload.password), is_active=True)
     db.add(staff)
     await db.flush()
-    await redis.set(f"setup-token:{sanitize_redis_value(hash_token(setup_token))}", str(staff.id), ex=24 * 60 * 60)
     await write_audit_log(db, request=request, action="staff.created", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
     await db.commit()
     await db.refresh(staff)
-    return StaffCreateResponse(staff=StaffResponse.model_validate(staff), setup_link=f"/auth/setup-password?token={setup_token}")
+    return StaffCreateResponse(staff=StaffResponse.model_validate(staff))
 
 
 @router.put("/{staff_id}", response_model=StaffResponse)
@@ -79,6 +77,8 @@ async def deactivate_staff(staff_id: uuid.UUID, request: Request, db: AsyncSessi
     staff = await db.get(User, staff_id)
     if not staff:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    if staff.id == admin.id:
+        raise HTTPException(status_code=422, detail={"code": "CANNOT_DEACTIVATE_SELF", "message": "You cannot deactivate yourself."})
     staff.is_active = False
     await write_audit_log(db, request=request, action="staff.deactivated", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
     await db.commit()
@@ -94,6 +94,20 @@ async def unlock_staff(staff_id: uuid.UUID, request: Request, db: AsyncSession =
     staff.failed_login_attempts = 0
     staff.locked_until = None
     await write_audit_log(db, request=request, action="auth.account_unlocked", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))
+    await db.commit()
+    await db.refresh(staff)
+    return staff
+
+
+@router.patch("/{staff_id}/analytics-permission", response_model=StaffResponse)
+async def toggle_analytics_permission(staff_id: uuid.UUID, payload: StaffAnalyticsPermission, request: Request, db: AsyncSession = Depends(get_db), owner: User = Depends(require_cafe_owner)) -> User:
+    staff = await db.get(User, staff_id)
+    if not staff:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    if staff.role != UserRole.admin:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Analytics permission can only be set for admin users."})
+    staff.can_view_analytics = payload.can_view_analytics
+    await write_audit_log(db, request=request, action="staff.analytics_permission_updated", status=AuditStatus.success, actor=owner, resource_type="user", resource_id=str(staff.id), new_value={"can_view_analytics": payload.can_view_analytics})
     await db.commit()
     await db.refresh(staff)
     return staff

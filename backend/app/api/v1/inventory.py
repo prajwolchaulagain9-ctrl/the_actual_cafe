@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import require_staff
+from app.core.security import require_cafe_manager, require_staff
 from app.models.domain import AuditStatus, Inventory, User
 from app.schemas.admin import InventoryCreate, InventoryResponse, InventoryUpdate
 from app.utils.audit import write_audit_log
@@ -45,7 +45,7 @@ async def update_inventory(inventory_id: uuid.UUID, payload: InventoryUpdate, re
 
 
 @router.patch("/{inventory_id}/stock", response_model=InventoryResponse)
-async def update_stock(inventory_id: uuid.UUID, payload: InventoryUpdate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Inventory:
+async def update_stock(inventory_id: uuid.UUID, payload: InventoryUpdate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_cafe_manager)) -> Inventory:
     item = await db.get(Inventory, inventory_id)
     if not item:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})

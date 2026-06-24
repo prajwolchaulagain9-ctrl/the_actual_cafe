@@ -1,8 +1,10 @@
+import hmac
 import json
 import random
 import string
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from secrets import token_urlsafe
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -36,7 +38,7 @@ from app.core.security import (
     store_refresh_token,
     verify_password,
 )
-from app.models.domain import AuditStatus, OtpCode, PasswordHistory, User, UserRole
+from app.models.domain import AuditStatus, Customer, OtpCode, PasswordHistory, User, UserRole
 from app.schemas.auth import (
     AuthMeResponse,
     AuthMessageResponse,
@@ -104,7 +106,7 @@ async def _record_failed_login(db: AsyncSession, redis: Redis, request: Request,
 
 
 @router.post("/login", response_model=AuthMessageResponse)
-@limiter.limit("100/15minutes")
+@limiter.limit("10/15minutes")
 async def login(
     request: Request,
     response: Response,
@@ -115,6 +117,15 @@ async def login(
 ) -> AuthMessageResponse:
     result = await db.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
+
+    # Constant-time: always verify password (or dummy) to prevent timing-based user enumeration
+    dummy_hash = "$2b$12$abcdefghijklmnopqrstuu5TkHbNRq6FzXmPJGt0kOg4Q2SG0KjK"  # bcrypt of "dummy"
+    password_matches = False
+    if user and user.is_active:
+        password_matches = verify_password(payload.password, user.password_hash)
+    else:
+        verify_password(payload.password, dummy_hash)  # waste time to match timing
+
     if not user or not user.is_active:
         await _record_failed_login(db, redis, request, user)
         await db.commit()
@@ -128,10 +139,27 @@ async def login(
         locked_until = user.locked_until.astimezone(UTC).isoformat()
         raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_until}. Contact your admin."})
 
-    if not verify_password(payload.password, user.password_hash):
+    if not password_matches:
         await _record_failed_login(db, redis, request, user)
         await db.commit()
         raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
+
+    # Cafe-scoped login: if cafe_id was provided, verify the user belongs to that cafe
+    if payload.cafe_id:
+        if user.cafe_id != payload.cafe_id:
+            await _record_failed_login(db, redis, request, user)
+            await db.commit()
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "WRONG_CAFE", "message": "You do not belong to this cafe."},
+            )
+        if user.role == UserRole.customer:
+            await _record_failed_login(db, redis, request, user)
+            await db.commit()
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "WRONG_CAFE", "message": "Customers must use the regular login page."},
+            )
 
     csrf_token = create_csrf_token()
     access_token, _ = create_access_token(user, csrf_token, settings)
@@ -184,6 +212,18 @@ async def register_customer(
     )
     db.add(user)
     await db.flush()
+
+    customer = Customer(
+        user_id=user.id,
+        name=user.name,
+        phone=user.phone or "",
+        email=user.email,
+        total_visits=0,
+        total_spent=Decimal("0.00"),
+        khata_balance=Decimal("0.00"),
+        created_at=now_utc(),
+    )
+    db.add(customer)
     await remember_password(db, user, user.password_hash)
     await write_audit_log(db, request=request, action="auth.customer_registered", status=AuditStatus.success, actor=user)
 
@@ -275,6 +315,18 @@ async def google_oauth_callback(
         )
         db.add(user)
         await db.flush()
+
+        customer = Customer(
+            user_id=user.id,
+            name=user.name,
+            phone=user.phone or "",
+            email=user.email,
+            total_visits=0,
+            total_spent=Decimal("0.00"),
+            khata_balance=Decimal("0.00"),
+            created_at=now_utc(),
+        )
+        db.add(customer)
         await remember_password(db, user, user.password_hash)
         await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
     else:
@@ -336,7 +388,7 @@ async def complete_oauth_sign_in(
 
 
 @router.post("/refresh", response_model=AuthMessageResponse)
-@limiter.limit("20/hour")
+@limiter.limit("60/hour")
 async def refresh(
     request: Request,
     response: Response,
@@ -356,12 +408,9 @@ async def refresh(
     key = f"refresh:{sanitize_redis_value(user_id)}:{sanitize_redis_value(old_jti)}"
     stored_hash = await redis.get(key)
     if not stored_hash:
-        await invalidate_all_user_sessions(redis, user_id)
-        user = await db.get(User, uuid.UUID(user_id))
-        await write_audit_log(db, request=request, action="suspicious_activity.detected", status=AuditStatus.failure, actor_id=user.id if user else None)
-        await db.commit()
+        # Token already rotated by concurrent request — don't invalidate all sessions
         clear_auth_cookies(response, settings)
-        raise HTTPException(status_code=401, detail={"code": "REFRESH_REPLAY", "message": "Session expired. Please log in again."})
+        raise HTTPException(status_code=401, detail={"code": "TOKEN_ROTATED", "message": "Token already refreshed. Please retry."})
     if stored_hash != hash_token(refresh_token):
         await invalidate_all_user_sessions(redis, user_id)
         clear_auth_cookies(response, settings)
@@ -530,7 +579,7 @@ async def verify_otp(
             ).order_by(OtpCode.created_at.desc()).limit(1)
         )
     ).scalar_one_or_none()
-    if not otp or otp.code != payload.code:
+    if not otp or not hmac.compare_digest(str(otp.code), str(payload.code)):
         raise HTTPException(status_code=400, detail={"code": "INVALID_OTP", "message": "Invalid or expired code."})
     otp.used = True
     await db.commit()

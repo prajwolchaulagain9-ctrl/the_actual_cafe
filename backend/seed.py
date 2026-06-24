@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
 from app.models.domain import (
+    Cafe,
     CafeSettings,
     Category,
     Customer,
@@ -37,6 +38,8 @@ from app.models.domain import (
 
 PASSWORD = "demo1234"
 VAT_RATE = Decimal("0.13")
+DEMO_CAFE_SLUG = "himalayan-java-house"
+DEMO_CAFE_LOGIN_TOKEN = "himalayan-java-house-x8f9a1b2"
 
 
 CAFE = {
@@ -48,7 +51,7 @@ CAFE = {
     "email": "hello@himalayanjava.demo",
     "image_url": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=1200",
     "owner": ("Aarav Shrestha", "owner@swad-sync.com"),
-    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com")],
+    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com"), ("Sita Sharma", "cashier@swad-sync.com")],
     "categories": [
         ("Mountain Brews", "माउन्टेन ब्रु"),
         ("Himalayan Bites", "हिमाली खाजा"),
@@ -87,11 +90,13 @@ REVIEW_COMMENTS = [
 ]
 
 
-async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone: str | None = None) -> User:
+async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone: str | None = None, cafe_id=None) -> User:
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user:
         user.role = role
         user.is_active = True
+        if cafe_id is not None:
+            user.cafe_id = cafe_id
         return user
     user = User(
         name=name,
@@ -99,6 +104,7 @@ async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone
         password_hash=hash_password(PASSWORD),
         role=role,
         phone=phone,
+        cafe_id=cafe_id,
         is_active=True,
         last_login_at=datetime.now(UTC) - timedelta(days=random.randint(1, 10)),
     )
@@ -107,12 +113,23 @@ async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone
     return user
 
 
-async def seed_cafe(db, platform_admin: User) -> None:
+async def seed_cafe(db, platform_admin: User) -> Cafe:
+    cafe = (await db.execute(select(Cafe).where(Cafe.slug == DEMO_CAFE_SLUG))).scalar_one_or_none()
+    if not cafe:
+        cafe = Cafe(
+            name=CAFE["name"],
+            slug=DEMO_CAFE_SLUG,
+            admin_login_token=DEMO_CAFE_LOGIN_TOKEN,
+            is_active=True,
+        )
+        db.add(cafe)
+        await db.flush()
+
     owner_name, owner_email = CAFE["owner"]
-    await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner)
+    await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner, cafe_id=cafe.id)
     for index, (staff_name, staff_email) in enumerate(CAFE["staff"]):
-        role = UserRole.waiter if index == 0 else UserRole.kitchen_staff
-        await get_or_create_user(db, name=staff_name, email=staff_email, role=role)
+        role = UserRole.waiter if index == 0 else (UserRole.kitchen_staff if index == 1 else UserRole.cashier)
+        await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
 
     settings = (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
     if not settings:
@@ -190,6 +207,8 @@ async def seed_cafe(db, platform_admin: User) -> None:
                     cost_per_unit=Decimal(str(cost)),
                 )
             )
+
+    return cafe
 
 
 async def seed_activity(db) -> None:
@@ -313,9 +332,10 @@ async def seed_db():
             email="admin@swad-sync.com",
             role=UserRole.platform_admin,
         )
-        await get_or_create_user(db, name="System Admin", email="system@swad-sync.com", role=UserRole.admin)
+        system_admin = await get_or_create_user(db, name="System Admin", email="system@swad-sync.com", role=UserRole.admin)
 
-        await seed_cafe(db, platform_admin)
+        cafe = await seed_cafe(db, platform_admin)
+        system_admin.cafe_id = cafe.id
 
         if not (await db.execute(select(Discount))).scalar_one_or_none():
             db.add(
@@ -359,9 +379,16 @@ async def seed_db():
         print(f"  platform admin: admin@swad-sync.com / {PASSWORD}")
         print(f"  system admin:   system@swad-sync.com / {PASSWORD}")
         print(f"  cafe owner:     {CAFE['owner'][1]} / {PASSWORD}")
-        print(f"  staff sample:   {CAFE['staff'][0][1]} / {PASSWORD}")
+        print(f"  waiter sample:  {CAFE['staff'][0][1]} / {PASSWORD}")
+        print(f"  kitchen sample: {CAFE['staff'][1][1]} / {PASSWORD}")
+        print(f"  cashier sample: {CAFE['staff'][2][1]} / {PASSWORD}")
         print(f"  customer:       {CUSTOMERS[0][1]} / {PASSWORD}")
+        print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")
+        print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")
 
 
 if __name__ == "__main__":
     asyncio.run(seed_db())
+
+
+

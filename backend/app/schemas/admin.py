@@ -13,6 +13,7 @@ class StaffCreate(BaseModel):
     email: EmailStr
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
     role: UserRole = UserRole.waiter
+    password: str = Field(min_length=6, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -34,15 +35,20 @@ class StaffResponse(BaseModel):
     role: UserRole
     phone: str | None
     is_active: bool
+    can_view_analytics: bool = False
     last_login_at: datetime | None
     is_locked: bool
 
     model_config = {"from_attributes": True}
 
 
+class StaffAnalyticsPermission(BaseModel):
+    can_view_analytics: bool
+
+
 class StaffCreateResponse(BaseModel):
     staff: StaffResponse
-    setup_link: str
+    setup_link: str = ""
 
 
 class CustomerCreate(BaseModel):
@@ -61,6 +67,7 @@ class CustomerResponse(BaseModel):
     khata_balance: Decimal
     total_visits: int
     total_spent: Decimal
+    created_at: datetime
 
     model_config = {"from_attributes": True}
 

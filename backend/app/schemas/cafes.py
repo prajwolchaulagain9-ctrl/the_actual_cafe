@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -5,6 +6,33 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
 from app.utils.validation import SafeName, sanitize_plain_text
+
+
+class CafeRegisterRequest(BaseModel):
+    cafe_name: SafeName = Field(max_length=100)
+    owner_name: str = Field(min_length=2, max_length=100)
+    owner_email: EmailStr
+    owner_password: str = Field(min_length=8, max_length=128)
+    owner_phone: str | None = Field(default=None, pattern=r"^(97|98)\d{8}$")
+
+
+class CafeRegisterResponse(BaseModel):
+    cafe_id: uuid.UUID
+    cafe_name: str
+    slug: str
+    admin_login_token: str
+    login_url: str
+    owner_user_id: uuid.UUID
+    message: str
+
+    model_config = {"from_attributes": True}
+
+
+class CafeLoginResolveResponse(BaseModel):
+    cafe_id: uuid.UUID
+    cafe_name: str
+    slug: str
+    is_active: bool
 
 
 class CafeProfileUpdate(BaseModel):
@@ -57,3 +85,4 @@ class PublicMenuResponse(BaseModel):
     items: list[MenuItemResponse]
     average_rating: Decimal | None = None
     review_count: int = 0
+

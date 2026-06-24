@@ -33,6 +33,7 @@ class UserRole(str, enum.Enum):
     staff = "staff"
     waiter = "waiter"
     kitchen_staff = "kitchen_staff"
+    cashier = "cashier"
     customer = "customer"
 
 
@@ -50,6 +51,7 @@ class OrderStatus(str, enum.Enum):
     ready = "ready"
     served = "served"
     billed = "billed"
+    completed = "completed"
     cancelled = "cancelled"
 
 
@@ -64,6 +66,7 @@ class PaymentMethod(str, enum.Enum):
     esewa = "esewa"
     khalti = "khalti"
     khata = "khata"
+    bank = "bank"
 
 
 class PaymentStatus(str, enum.Enum):
@@ -120,6 +123,18 @@ class ReviewStatus(str, enum.Enum):
     hidden = "hidden"
 
 
+class Cafe(Base):
+    __tablename__ = "cafes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    admin_login_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+
+    users: Mapped[list["User"]] = relationship(back_populates="cafe")
+
 
 class User(Base):
     __tablename__ = "users"
@@ -131,6 +146,7 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role"), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(10))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    can_view_analytics: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -139,7 +155,9 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
     )
+    cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), nullable=True, index=True)
 
+    cafe: Mapped["Cafe | None"] = relationship(back_populates="users")
     password_history: Mapped[list["PasswordHistory"]] = relationship(back_populates="user")
     customer_orders: Mapped[list["Order"]] = relationship(foreign_keys="Order.customer_user_id", back_populates="customer_user")
     loyalty_ledger: Mapped[list["LoyaltyLedger"]] = relationship(back_populates="user")
@@ -421,6 +439,7 @@ class Discount(Base):
     valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     valid_to: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    customer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
 
     @validates("code")
     def normalize_code(self, _: str, value: str) -> str:

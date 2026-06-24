@@ -70,7 +70,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
     if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return query
-    if user.role in {UserRole.waiter, UserRole.staff}:
+    if user.role in {UserRole.waiter, UserRole.staff, UserRole.cashier}:
         return query.where(Notification.recipient_role == NotificationRecipientRole.waiter)
     if user.role == UserRole.kitchen_staff:
         return query.where(Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
@@ -82,7 +82,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
 def visible_notification_filter(user: User):
     if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return True
-    if user.role in {UserRole.waiter, UserRole.staff}:
+    if user.role in {UserRole.waiter, UserRole.staff, UserRole.cashier}:
         return Notification.recipient_role == NotificationRecipientRole.waiter
     if user.role == UserRole.kitchen_staff:
         return Notification.recipient_role == NotificationRecipientRole.kitchen_staff
@@ -131,16 +131,18 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             )
         )
 
-    if event_type in {"order.preparing", "order.ready", "order.served"}:
+    if event_type in {"order.preparing", "order.ready", "order.served", "order.completed"}:
         title_by_event = {
             "order.preparing": "Order in preparation",
             "order.ready": "Order ready",
             "order.served": "Order served",
+            "order.completed": "Order completed",
         }
         message_by_event = {
             "order.preparing": f"Order {order_label} is now being prepared.",
             "order.ready": f"Order {order_label} is ready.",
             "order.served": f"Order {order_label} has been served.",
+            "order.completed": f"Order {order_label} payment received. Thank you!",
         }
         if order.customer_user_id:
             notifications.append(

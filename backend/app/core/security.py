@@ -263,7 +263,7 @@ async def require_admin(user: User = Depends(get_current_user)) -> User:
 
 
 async def require_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
@@ -280,6 +280,12 @@ async def require_kitchen_staff(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+async def require_cashier(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.cashier}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    return user
+
+
 async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
     if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
@@ -292,8 +298,16 @@ async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+async def require_can_view_analytics(user: User = Depends(get_current_user)) -> User:
+    if user.role not in {UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin}:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
+    if user.role == UserRole.admin and not user.can_view_analytics:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Analytics access not granted. Ask the cafe owner to enable it."})
+    return user
+
+
 async def require_platform_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin}:
+    if user.role != UserRole.platform_admin:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
@@ -305,4 +319,4 @@ async def require_customer(user: User = Depends(get_current_user)) -> User:
 
 
 def user_is_platform_admin(user: User) -> bool:
-    return user.role in {UserRole.admin, UserRole.platform_admin}
+    return user.role == UserRole.platform_admin

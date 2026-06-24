@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import require_admin
+from app.core.security import require_cafe_manager
 from app.models.domain import AuditLog, AuditStatus, User
 from app.schemas.admin import AuditLogResponse
 
@@ -21,7 +21,7 @@ async def list_audit_logs(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_cafe_manager),
 ) -> list[AuditLog]:
     query = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
     if action:

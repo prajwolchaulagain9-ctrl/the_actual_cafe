@@ -14,6 +14,7 @@ PASSWORD_SPECIAL_RE = re.compile(r"[^A-Za-z0-9]")
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
+    cafe_id: uuid.UUID | None = None
 
     @field_validator("email")
     @classmethod
@@ -58,6 +59,7 @@ class UserResponse(BaseModel):
     password_changed_at: datetime
     created_at: datetime
     updated_at: datetime
+    cafe_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True}
 

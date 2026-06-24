@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user, require_cafe_manager
+from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager
 from app.models.domain import AuditStatus, Discount, DiscountType, Order, User, now_utc
 from app.schemas.discounts import (
     DiscountCreate,
@@ -30,7 +30,7 @@ def compute_discount_amount(discount: Discount, order_total: Decimal) -> Decimal
     return money(min(amount, order_total))
 
 
-async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decimal) -> Discount:
+async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decimal, customer_user_id: uuid.UUID | None = None) -> Discount:
     """Look up an active, in-window discount usable for order_total, or raise 400."""
     normalized = code.strip().upper()
     discount = (await db.execute(select(Discount).where(Discount.code == normalized))).scalar_one_or_none()
@@ -38,6 +38,8 @@ async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decim
         raise HTTPException(status_code=400, detail={"code": "INVALID_COUPON", "message": "Invalid coupon code."})
     if not discount.is_active:
         raise HTTPException(status_code=400, detail={"code": "COUPON_INACTIVE", "message": "This coupon is no longer active."})
+    if discount.customer_user_id is not None and discount.customer_user_id != customer_user_id:
+        raise HTTPException(status_code=400, detail={"code": "COUPON_NOT_FOR_YOU", "message": "This coupon is not valid for your account."})
     now = now_utc()
     if discount.valid_from and now < discount.valid_from:
         raise HTTPException(status_code=400, detail={"code": "COUPON_NOT_STARTED", "message": "This coupon is not valid yet."})
@@ -55,7 +57,13 @@ async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decim
 
 @router.get("", response_model=list[DiscountResponse])
 async def list_discounts(db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> list[Discount]:
-    return (await db.execute(select(Discount).order_by(Discount.valid_to.desc()))).scalars().all()
+    return (
+        await db.execute(
+            select(Discount)
+            .where(Discount.customer_user_id.is_(None))
+            .order_by(Discount.valid_to.desc())
+        )
+    ).scalars().all()
 
 
 @router.post("", response_model=DiscountResponse)
@@ -128,9 +136,9 @@ async def delete_discount(
 async def validate_discount_route(
     payload: DiscountValidateRequest,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User | None = Depends(get_optional_current_user),
 ) -> DiscountValidateResponse:
-    discount = await resolve_valid_discount(db, payload.code, payload.order_total)
+    discount = await resolve_valid_discount(db, payload.code, payload.order_total, _.id if _ else None)
     discount_amount = compute_discount_amount(discount, payload.order_total)
     return DiscountValidateResponse(
         code=discount.code,

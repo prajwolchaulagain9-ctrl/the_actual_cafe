@@ -1,11 +1,13 @@
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_FLOOR
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import (
+    Discount,
+    DiscountType,
     LoyaltyLedger,
     LoyaltyLedgerType,
     LoyaltyRule,
@@ -183,6 +185,59 @@ async def award_order_points(db: AsyncSession, *, order: Order) -> int:
         )
     )
     return points
+
+
+def _generate_coupon_code() -> str:
+    import secrets
+    return "LOYAL-" + secrets.token_hex(4).upper()
+
+
+async def redeem_points_for_coupon(db: AsyncSession, *, user_id: uuid.UUID, points: int) -> dict:
+    rule = await get_active_loyalty_rule(db)
+    balance = await loyalty_balance(db, user_id)
+    if not rule or not rule.is_active:
+        return {"success": False, "message": "Loyalty redemptions are not active."}
+    if balance < rule.minimum_points:
+        return {"success": False, "message": f"Collect at least {rule.minimum_points} points to redeem."}
+    if points < rule.minimum_points:
+        return {"success": False, "message": f"Minimum {rule.minimum_points} points required to redeem."}
+    if points > balance:
+        return {"success": False, "message": "You don't have enough points."}
+    if rule.redeem_rate <= 0:
+        return {"success": False, "message": "Redemption rate is not configured."}
+    discount_amount = money(Decimal(points) * Decimal(rule.redeem_rate))
+    code = _generate_coupon_code()
+    now = now_utc()
+    discount = Discount(
+        code=code,
+        type=DiscountType.flat,
+        value=discount_amount,
+        min_order=Decimal("0.00"),
+        max_uses=1,
+        uses_count=0,
+        valid_from=now,
+        valid_to=now + timedelta(days=30),
+        is_active=True,
+        customer_user_id=user_id,
+    )
+    db.add(discount)
+    db.add(
+        LoyaltyLedger(
+            user_id=user_id,
+            type=LoyaltyLedgerType.redeem,
+            points=-points,
+            amount_npr=discount_amount,
+            description=f"Redeemed for coupon {code}",
+        )
+    )
+    await db.flush()
+    return {
+        "success": True,
+        "code": code,
+        "discount_amount": discount_amount,
+        "points_used": points,
+        "message": f"Coupon {code} generated for Rs {discount_amount:.0f} discount.",
+    }
 
 
 async def reverse_order_redemption(db: AsyncSession, *, order: Order) -> None:

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import get_current_user, get_optional_current_user, require_platform_admin, require_staff, user_is_platform_admin
+from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager, require_staff, user_is_platform_admin
 from app.models.domain import AuditStatus, Order, Review, ReviewStatus, User, UserRole, now_utc
 from app.schemas.reviews import ReviewCreate, ReviewModerationUpdate, ReviewReplyCreate, ReviewResponse
 from app.utils.audit import write_audit_log
@@ -27,7 +27,7 @@ async def list_reviews(
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
     if status:
         query = query.where(Review.status == status)
     elif not user or (not user_is_platform_admin(user) and not is_manager):
@@ -73,7 +73,7 @@ async def moderate_review(
     request: Request,
     payload: ReviewModerationUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_platform_admin),
+    admin: User = Depends(require_cafe_manager),
 ) -> ReviewResponse:
     review = (
         await db.execute(select(Review).where(Review.id == review_id).options(selectinload(Review.customer_user)))

@@ -13,11 +13,12 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, require_customer, require_staff, require_waiter, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, decode_token, require_cashier, require_customer, require_staff, require_waiter, user_is_platform_admin
 from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
     AuditStatus,
+    Customer,
     Kot,
     MenuItem,
     Order,
@@ -36,6 +37,19 @@ from app.utils.validation import money
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 VAT_RATE = Decimal("0.13")
+
+VALID_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
+    OrderStatus.pending: {OrderStatus.confirmed, OrderStatus.preparing, OrderStatus.cancelled},
+    OrderStatus.confirmed: {OrderStatus.preparing, OrderStatus.cancelled},
+    OrderStatus.preparing: {OrderStatus.ready, OrderStatus.cancelled},
+    OrderStatus.ready: {OrderStatus.served, OrderStatus.cancelled},
+    OrderStatus.served: {OrderStatus.billed, OrderStatus.cancelled},
+    OrderStatus.billed: {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.completed: set(),
+    OrderStatus.cancelled: set(),
+}
+
+TERMINAL_STATUSES = {OrderStatus.completed, OrderStatus.cancelled}
 
 
 async def optional_user_from_cookie(
@@ -57,7 +71,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+    if user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
         return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
         return
@@ -106,7 +120,7 @@ def is_customer_user(user: User | None) -> bool:
 
 
 def is_staff_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
 
 
 def is_waiter_user(user: User | None) -> bool:
@@ -330,6 +344,9 @@ async def update_order_status(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
+    allowed = VALID_STATUS_TRANSITIONS.get(order.status, set())
+    if payload.status not in allowed:
+        raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot transition from '{order.status.value}' to '{payload.status.value}'."})
     if payload.status in {OrderStatus.preparing, OrderStatus.ready} and not is_kitchen_user(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only kitchen staff can update kitchen preparation status."})
     if payload.status in {OrderStatus.served, OrderStatus.billed} and not is_waiter_user(user):
@@ -360,6 +377,8 @@ async def add_order_item(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
+    if order.status in TERMINAL_STATUSES:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items to a completed or cancelled order."})
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
         await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.is_available.is_(True)))
@@ -393,22 +412,44 @@ async def pay_order(
     request: Request,
     payload: OrderPayRequest,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_cashier),
 ) -> Order:
     for attempt in range(3):
         order = await load_order_or_404(db, order_id)
         ensure_order_access(order, user)
+        if OrderStatus.completed not in VALID_STATUS_TRANSITIONS.get(order.status, set()):
+            raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
         if not order.bill_number:
             order.bill_number = await next_bill_number(db)
         order.payment_method = payload.payment_method
         order.payment_status = payload.payment_status
-        order.status = OrderStatus.billed
+        order.status = OrderStatus.completed
         order.billed_at = datetime.now(UTC)
         if payload.payment_status == PaymentStatus.paid:
             await award_order_points(db, order=order)
+            if order.customer_user_id:
+                customer = (await db.execute(select(Customer).where(Customer.user_id == order.customer_user_id))).scalar_one_or_none()
+                if customer:
+                    customer.total_visits += 1
+                    customer.total_spent += order.grand_total
+                else:
+                    order_user = (await db.execute(select(User).where(User.id == order.customer_user_id))).scalar_one_or_none()
+                    customer = Customer(
+                        user_id=order.customer_user_id,
+                        name=order_user.name if order_user else "Unknown",
+                        phone=order_user.phone if order_user else "",
+                        email=order_user.email if order_user else None,
+                        total_visits=1,
+                        total_spent=order.grand_total,
+                        khata_balance=Decimal("0.00"),
+                        created_at=datetime.now(UTC),
+                    )
+                    db.add(customer)
         await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
+        notifications = await create_order_event_notifications(db, order, "order.completed")
         try:
             await db.commit()
+            await emit_notifications(notifications)
             return await load_order_or_404(db, order.id)
         except IntegrityError:
             await db.rollback()

@@ -77,6 +77,30 @@ class RedeemPreviewResponse(BaseModel):
     message: str
 
 
+class CouponRedeemRequest(BaseModel):
+    points: int = Field(ge=1, le=1_000_000)
+
+
+class CouponRedeemResponse(BaseModel):
+    code: str
+    discount_amount: Decimal
+    points_used: int
+    message: str
+
+
+class CustomerCouponResponse(BaseModel):
+    id: uuid.UUID
+    code: str
+    value: Decimal
+    type: str
+    valid_from: datetime
+    valid_to: datetime
+    is_active: bool
+    uses_count: int
+
+    model_config = {"from_attributes": True}
+
+
 class RewardRedemptionResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID

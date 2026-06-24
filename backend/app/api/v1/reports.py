@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import require_platform_admin, require_staff
+from app.core.security import require_cafe_manager, require_can_view_analytics, require_staff
 from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -19,7 +19,7 @@ async def platform_summary(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_platform_admin),
+    user: User = Depends(require_can_view_analytics),
 ) -> dict:
     order_filters = []
     if date_from:
