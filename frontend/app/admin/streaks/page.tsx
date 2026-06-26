@@ -97,14 +97,14 @@ export default function AdminStreaksPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="font-fraunces text-3xl font-bold text-ink flex items-center gap-2">
-            <Flame className="text-orange-500" /> Streak Milestones
+            <Flame className="text-saffron" /> Streak Milestones
           </h1>
           <p className="text-ink-soft text-sm mt-1">Configure daily check-in rewards for your customers.</p>
         </div>
         {!isCreating && !editingId && (
           <button
             onClick={handleCreate}
-            className="bg-saffron text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors shadow-sm"
+            className="bg-forest text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-forest-dark transition-colors shadow-sm"
           >
             <Plus size={16} /> Add Milestone
           </button>
@@ -121,7 +121,7 @@ export default function AdminStreaksPage() {
                 type="number"
                 value={dayNumber}
                 onChange={(e) => setDayNumber(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
+                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-forest/50 transition-shadow"
                 min="1"
               />
             </div>
@@ -131,7 +131,7 @@ export default function AdminStreaksPage() {
                 type="number"
                 value={pointsReward}
                 onChange={(e) => setPointsReward(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
+                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-forest/50 transition-shadow"
                 min="0"
               />
             </div>
@@ -141,7 +141,7 @@ export default function AdminStreaksPage() {
                 type="number"
                 value={resetAfter}
                 onChange={(e) => setResetAfter(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
+                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-forest/50 transition-shadow"
                 min="1"
               />
             </div>
@@ -162,7 +162,7 @@ export default function AdminStreaksPage() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="bg-saffron text-white px-6 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-50"
+              className="bg-forest text-white px-6 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-forest-dark transition-colors disabled:opacity-50"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               Save
@@ -185,7 +185,7 @@ export default function AdminStreaksPage() {
           ) : (
             milestones.map((m) => (
               <div key={m.id} className="grid grid-cols-5 items-center px-6 py-4 text-sm text-ink group hover:bg-paper/50 transition-colors">
-                <div className="font-fraunces font-bold text-lg text-orange-500">Day {m.day_number}</div>
+                <div className="font-fraunces font-bold text-lg text-saffron">Day {m.day_number}</div>
                 <div className="font-bold">+{m.points_reward} pts</div>
                 <div className="text-ink-soft">Day {m.reset_after}</div>
                 <div>
@@ -194,7 +194,7 @@ export default function AdminStreaksPage() {
                   </span>
                 </div>
                 <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => handleEdit(m)} className="p-2 text-ink-soft hover:text-saffron hover:bg-saffron-light rounded-lg transition-colors">
+                  <button onClick={() => handleEdit(m)} className="p-2 text-ink-soft hover:text-forest hover:bg-forest-light rounded-lg transition-colors">
                     <Edit2 size={16} />
                   </button>
                   <button onClick={() => handleDelete(m.id)} className="p-2 text-ink-soft hover:text-crimson hover:bg-crimson-light rounded-lg transition-colors">

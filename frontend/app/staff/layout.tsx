@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ClipboardList, LayoutDashboard, LayoutGrid, ChefHat, LogOut, X, DollarSign } from 'lucide-react';
+import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { io, Socket } from 'socket.io-client';
@@ -15,7 +15,9 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   const { logout, user } = useAuthStore();
   const socketRef = useRef<Socket | null>(null);
   const [alerts, setAlerts] = useState<StaffAlert[]>([]);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const role = user?.role;
+
   const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'CASHIER'].includes(role);
   const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'KITCHEN_STAFF'].includes(role);
   const canUseCashier = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'CASHIER'].includes(role);
@@ -28,20 +30,23 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     ...(canUseService ? [{ label: 'Orders', icon: ClipboardList, path: '/staff/orders' }] : []),
   ];
 
+  const alertNavLabel = canUseService ? 'Orders' : 'Kitchen';
+
   const handleLogout = () => {
     socketRef.current?.disconnect();
-    const role = user?.role;
+    const r = user?.role;
     const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
     logout();
-    router.push(logoutRouteForRole(role, cafeLoginToken));
+    router.push(logoutRouteForRole(r, cafeLoginToken));
+  };
+
+  const handleNavClick = (path: string) => {
+    router.push(path);
+    setMobileOpen(false);
   };
 
   useEffect(() => {
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
-
-    // access_token is httpOnly — we cannot read it via document.cookie.
-    // Instead connect with withCredentials:true so the browser sends all cookies
-    // during the WebSocket upgrade; the server extracts access_token from the header.
     const socket = io(socketUrl, {
       path: '/socket.io',
       transports: ['websocket'],
@@ -50,7 +55,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     });
 
     const pushAlert = (data: NotificationResponse) => {
-      setAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.filter((alert) => alert.id !== data.id).slice(0, 4)]);
+      setAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.filter((a) => a.id !== data.id).slice(0, 4)]);
       try {
         const ctx = new AudioContext();
         const osc = ctx.createOscillator();
@@ -99,96 +104,144 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     }
   };
 
-  return (
-    <div className="min-h-screen w-full bg-paper flex flex-col md:flex-row font-sora">
-      <aside className="w-64 bg-white border-r border-border shrink-0 h-screen sticky top-0 hidden md:flex flex-col z-40">
-        <div className="h-20 flex items-center px-6 border-b border-border shrink-0">
-          <div className="w-8 h-8 rounded bg-saffron flex items-center justify-center font-bold text-white text-xs mr-3">SS</div>
-          <div>
-            <p className="font-bold text-ink text-sm">Swad-Sync</p>
-            <p className="text-ink-soft text-xs">Staff Portal</p>
+  const avatarLetter = user?.name ? user.name.charAt(0).toUpperCase() : 'S';
+
+  const Logo = () => (
+    <div className="flex items-center gap-3">
+      <div className="w-9 h-9 bg-saffron rounded-xl flex items-center justify-center shrink-0">
+        <ChefHat size={18} className="text-white" />
+      </div>
+      <div className="flex flex-col leading-tight">
+        <span className="font-fraunces font-bold text-ink text-base leading-none">SwadSync</span>
+        <span className="text-[11px] text-saffron font-semibold uppercase tracking-widest leading-none mt-0.5">Staff Portal</span>
+      </div>
+    </div>
+  );
+
+  const NavLinks = () => (
+    <>
+      <nav className="flex-1 py-4 px-3 flex flex-col gap-0.5 overflow-auto">
+        {navItems.map((item) => (
+          <button
+            key={item.label}
+            onClick={() => handleNavClick(item.path)}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-semibold w-full text-left ${
+              pathname.includes(item.path)
+                ? 'bg-saffron text-white shadow-sm'
+                : 'text-ink-soft hover:bg-paper-dark hover:text-ink'
+            }`}
+          >
+            <item.icon size={16} className="shrink-0" />
+            {item.label}
+            {alerts.length > 0 && item.label === alertNavLabel && (
+              <span className="ml-auto flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
+                {alerts.length}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+      <div className="p-3 border-t border-border shrink-0 flex flex-col gap-2">
+        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-paper-dark">
+          <div className="w-8 h-8 bg-saffron rounded-full flex items-center justify-center shrink-0">
+            <span className="text-white text-sm font-bold">{avatarLetter}</span>
+          </div>
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="text-ink text-sm font-semibold truncate leading-none">{user?.name ?? 'Staff'}</span>
+            <span className="text-[11px] text-saffron font-semibold uppercase tracking-widest leading-none mt-0.5">{user?.role?.toLowerCase() ?? 'staff'}</span>
           </div>
         </div>
-        <nav className="flex-1 py-6 px-4 flex flex-col gap-1 overflow-auto">
-          {navItems.map((item) => (
-            <button
-              key={item.label}
-              onClick={() => router.push(item.path)}
-              className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-sm font-semibold w-full text-left ${
-                pathname.includes(item.path) ? 'bg-saffron text-white' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'
-              }`}
-            >
-              <item.icon size={18} />
-              {item.label}
-              {alerts.length > 0 && item.label === (canUseService ? 'Orders' : 'Kitchen') && (
-                <span className="ml-auto flex w-5 h-5 bg-crimson rounded-full text-white text-[10px] font-bold items-center justify-center">
-                  {alerts.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="p-4 border-t border-border shrink-0">
-          <button onClick={handleLogout} className="flex items-center gap-3 p-3 rounded-lg text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-colors">
-            <LogOut size={18} /> Logout
+        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-crimson hover:bg-crimson-light w-full text-sm font-semibold transition-all duration-200">
+          <LogOut size={16} className="shrink-0" /> Logout
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen w-full bg-paper flex font-jakarta">
+      {/* Desktop sidebar */}
+      <aside className="w-64 bg-white border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
+        <div className="flex items-center px-5 py-4 border-b border-border shrink-0 bg-gradient-to-r from-saffron-light to-paper">
+          <Logo />
+        </div>
+        <NavLinks />
+      </aside>
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 bg-black/50 z-50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+      )}
+
+      {/* Mobile drawer */}
+      <div className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-border shrink-0 bg-gradient-to-r from-saffron-light to-paper">
+          <Logo />
+          <button onClick={() => setMobileOpen(false)} className="p-2 text-ink-soft hover:text-ink rounded-xl hover:bg-paper-dark" aria-label="Close menu">
+            <X size={20} />
           </button>
         </div>
-      </aside>
+        <NavLinks />
+      </div>
 
       {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative pb-20 md:pb-0">
-        <div className="md:hidden h-16 border-b border-border bg-white flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-saffron flex items-center justify-center font-bold text-white text-xs">SS</div>
-            <div>
-              <p className="font-bold text-ink text-sm">Staff Portal</p>
-            </div>
+        {/* Mobile top bar */}
+        <div className="md:hidden h-14 border-b border-border bg-gradient-to-r from-saffron-light to-paper flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-3">
+            <button onClick={() => setMobileOpen(true)} className="p-2 -ml-1 text-ink rounded-xl hover:bg-paper-dark" aria-label="Open navigation">
+              <Menu size={22} />
+            </button>
+            <Logo />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {alerts.length > 0 && (
               <button
                 onClick={() => router.push(canUseService ? '/staff/orders' : '/staff/kitchen')}
-                className="relative p-2 text-saffron"
+                className="relative p-2 text-saffron hover:bg-paper-dark rounded-xl"
+                aria-label="View alerts"
               >
                 <Bell size={20} />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-crimson rounded-full" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-crimson rounded-full" />
               </button>
             )}
-            <button onClick={handleLogout} className="p-2 text-ink-soft hover:text-ink">
+            <button onClick={handleLogout} className="p-2 text-crimson hover:bg-crimson-light rounded-xl" aria-label="Logout">
               <LogOut size={20} />
             </button>
           </div>
         </div>
-        {/* Waiter alert bar (desktop) */}
+
+        {/* Desktop alert bars */}
         {alerts.length > 0 && (
           <div className="hidden md:block">
             {alerts.slice(0, 2).map((alert) => (
               <div key={alert.ts} className="bg-turmeric-light border-b border-turmeric/40 px-6 py-2.5 flex items-center gap-3">
                 <Bell size={16} className="text-turmeric shrink-0" />
                 <p className="text-sm font-semibold text-ink flex-1">{alert.message}</p>
-                <button onClick={() => dismissAlert(alert)} className="text-ink-soft hover:text-ink">
+                <button onClick={() => dismissAlert(alert)} className="text-ink-soft hover:text-ink p-1 rounded-lg hover:bg-paper-dark">
                   <X size={16} />
                 </button>
               </div>
             ))}
           </div>
         )}
+
         {children}
       </main>
 
       {/* Mobile bottom nav */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-border flex items-center justify-around h-16 pb-safe z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-border flex items-center justify-around h-16 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         {navItems.map((item) => (
           <button
             key={item.label}
             onClick={() => router.push(item.path)}
-            className={`relative flex flex-col items-center justify-center w-full h-full gap-1 ${
+            className={`relative flex flex-col items-center justify-center w-full h-full gap-1 transition-colors ${
               pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'
             }`}
           >
-            <item.icon size={22} className={pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'} />
+            <item.icon size={20} />
             <span className="text-[10px] font-medium">{item.label}</span>
-            {alerts.length > 0 && item.label === (canUseService ? 'Orders' : 'Kitchen') && (
+            {alerts.length > 0 && item.label === alertNavLabel && (
               <span className="absolute top-1.5 right-[22%] w-2 h-2 bg-crimson rounded-full" />
             )}
           </button>
@@ -197,5 +250,3 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-

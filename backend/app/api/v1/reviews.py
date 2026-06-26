@@ -30,6 +30,8 @@ async def list_reviews(
     is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
     if user and user.cafe_id:
         query = query.where(Review.cafe_id == user.cafe_id)
+    elif user and user.role == UserRole.customer:
+        query = query.where(Review.customer_user_id == user.id)
     if status:
         query = query.where(Review.status == status)
     elif not user or (not user_is_platform_admin(user) and not is_manager):

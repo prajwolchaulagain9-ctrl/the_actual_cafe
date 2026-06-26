@@ -1,9 +1,7 @@
 'use client';
 
-'use client';
-
 import Link from 'next/link';
-import { ChefHat, ClipboardList, LayoutGrid } from 'lucide-react';
+import { ChefHat, ClipboardList, LayoutGrid, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 const actions = [
@@ -37,21 +35,32 @@ export default function StaffDashboardPage() {
   });
 
   return (
-    <div className="p-4 md:p-8 h-full overflow-auto bg-paper">
-      <div className="mb-6">
-        <p className="text-sm font-semibold text-saffron uppercase tracking-wide">Staff dashboard</p>
-        <h1 className="mt-1 text-2xl md:text-3xl font-bold text-ink">Service workspace</h1>
-        <p className="mt-2 max-w-2xl text-sm text-ink-soft">Open the operational view you need for orders, kitchen flow, or counter service.</p>
+    <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20 font-jakarta">
+      <div className="flex flex-col gap-1">
+        <p className="text-xs font-semibold text-saffron uppercase tracking-widest">Service workspace</p>
+        <h1 className="text-3xl md:text-4xl font-bold text-ink font-fraunces leading-tight">
+          Welcome back
+        </h1>
+        <p className="text-sm text-ink-soft mt-1 max-w-xl">
+          Open the operational view you need for orders, kitchen flow, or counter service.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {visibleActions.map((action) => (
-          <Link key={action.href} href={action.href} className="bg-white border border-border rounded-lg p-5 shadow-sm hover:shadow-card transition-shadow">
-            <div className="w-11 h-11 rounded-lg bg-forest-light text-forest flex items-center justify-center">
-              <action.icon size={22} />
+          <Link
+            key={action.href}
+            href={action.href}
+            className="bg-white border border-border rounded-2xl p-6 shadow-card hover:shadow-lg transition-shadow cursor-pointer flex flex-col"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-saffron-light flex items-center justify-center">
+              <action.icon size={26} className="text-saffron" />
             </div>
-            <h2 className="mt-4 font-bold text-lg text-ink">{action.title}</h2>
-            <p className="mt-2 text-sm text-ink-soft">{action.description}</p>
+            <h2 className="text-xl font-bold text-ink mt-4">{action.title}</h2>
+            <p className="text-sm text-ink-soft mt-2 flex-1">{action.description}</p>
+            <div className="flex justify-end mt-5">
+              <ArrowRight size={20} className="text-saffron" />
+            </div>
           </Link>
         ))}
       </div>

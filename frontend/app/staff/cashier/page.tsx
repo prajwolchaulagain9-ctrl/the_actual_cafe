@@ -70,69 +70,92 @@ export default function CashierPage() {
   const recentOrders = orders.filter((o) => ['completed', 'billed', 'cancelled'].includes(o.status)).slice(0, 10);
 
   return (
-    <div className="p-4 md:p-8 h-full flex flex-col absolute inset-0 md:static pb-20 md:pb-4 bg-paper">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
-          <DollarSign size={24} className="text-forest" /> Cashier
-        </h1>
+    <div className="font-jakarta p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-ink font-fraunces flex items-center gap-2">
+            <DollarSign size={24} className="text-saffron" />
+            Cashier
+          </h1>
+          <p className="text-sm text-ink-soft mt-1">Process payments and manage orders awaiting billing.</p>
+        </div>
         <button
           onClick={loadOrders}
           disabled={loading}
-          className="flex items-center gap-1.5 text-sm text-ink-soft border border-border rounded-lg px-3 py-1.5 hover:bg-paper-dark transition-colors disabled:opacity-50"
+          className="h-10 px-4 border border-border text-ink rounded-xl font-semibold text-sm hover:bg-paper-dark transition-colors inline-flex items-center gap-2 disabled:opacity-50"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           Refresh
         </button>
       </div>
 
-      <div className="flex-1 overflow-auto space-y-6">
+      {/* Pending Payments Section */}
+      <div className="flex flex-col gap-4">
+        {/* Section label */}
+        {!loading && servedOrders.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 bg-saffron rounded-full inline-block" />
+            <h2 className="text-base font-bold text-ink">
+              Pending Payment
+            </h2>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron">
+              {servedOrders.length}
+            </span>
+          </div>
+        )}
+
         {loading ? (
-          <div className="p-8 text-center text-ink-soft">
-            <Loader2 size={18} className="animate-spin inline mr-2" /> Loading orders...
+          <div className="flex items-center justify-center py-20 text-ink-soft">
+            <Loader2 size={24} className="animate-spin text-saffron mr-2" />
+            <span>Loading orders...</span>
           </div>
         ) : servedOrders.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-border p-12 text-center">
-            <DollarSign size={48} className="mx-auto text-ink-soft/40 mb-4" />
-            <h2 className="text-lg font-bold text-ink mb-2">No pending payments</h2>
-            <p className="text-ink-soft text-sm">Orders ready for payment will appear here once served.</p>
+          <div className="flex flex-col items-center justify-center py-16 text-center bg-white border border-border rounded-2xl shadow-card">
+            <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4">
+              <DollarSign size={26} className="text-ink-soft" />
+            </div>
+            <p className="font-semibold text-ink">No pending payments</p>
+            <p className="text-sm text-ink-soft mt-1">Orders ready for payment will appear here once served.</p>
           </div>
         ) : (
-          <div className="grid gap-4">
-            <h2 className="text-lg font-bold text-ink flex items-center gap-2">
-              <span className="w-2 h-2 bg-saffron rounded-full inline-block" />
-              Pending Payment ({servedOrders.length})
-            </h2>
+          <div className="flex flex-col gap-4">
             {servedOrders.map((order) => (
-              <div key={order.id} className="bg-white border border-border rounded-xl p-5 shadow-sm">
-                <div className="flex flex-col md:flex-row md:items-center gap-4">
+              <div key={order.id} className="bg-white border border-border rounded-2xl shadow-card p-5">
+                <div className="flex flex-col md:flex-row md:items-center gap-5">
+                  {/* Order info */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="font-mono text-xs font-bold text-ink bg-paper-dark px-2 py-1 rounded">
+                    <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-ink bg-paper-dark px-2.5 py-1 rounded-lg">
                         #{order.id.slice(0, 8)}
                       </span>
                       <span className="text-sm font-semibold text-ink-soft">
                         {order.table_name || (order.table_id ? `Table #${order.table_id.slice(0, 8)}` : 'Takeaway')}
                       </span>
-                      <span className={`px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 ${STATUS_COLOR[order.status] || 'text-ink-soft bg-paper-dark'}`}>
-                        <CheckCircle2 size={12} />
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLOR[order.status] || 'text-ink-soft bg-paper-dark'}`}>
+                        <CheckCircle2 size={11} />
                         {order.status}
                       </span>
                     </div>
-                    <div className="text-sm text-ink-soft">
+                    <p className="text-sm text-ink-soft leading-relaxed">
                       {order.items.map((i) => `${i.quantity}× ${i.name_en || `#${i.menu_item_id.slice(0, 8)}`}`).join(', ')}
-                    </div>
+                    </p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-2xl font-bold text-ink mb-2">
+
+                  {/* Total + payment actions */}
+                  <div className="shrink-0 flex flex-col items-start md:items-end gap-3">
+                    <div className="text-2xl font-bold text-ink font-fraunces">
                       ₨ {Number(order.grand_total).toLocaleString()}
                     </div>
-                    <div className="flex gap-2">
+
+                    {/* Payment method selector - tab style */}
+                    <div className="inline-flex bg-paper-dark rounded-xl p-1 gap-1">
                       {PAYMENT_OPTIONS.map((opt) => (
                         <button
                           key={opt.value}
                           onClick={() => handleComplete(order.id, opt.value)}
                           disabled={payingId === order.id}
-                          className="min-h-10 px-4 rounded-lg bg-ink text-white text-xs font-bold flex items-center gap-1.5 hover:bg-ink/80 transition-colors disabled:opacity-50"
+                          className="px-3 py-2 rounded-lg text-sm font-semibold bg-saffron text-white shadow-sm transition-all hover:bg-saffron/90 inline-flex items-center gap-1.5 disabled:opacity-50"
                         >
                           {payingId === order.id ? (
                             <Loader2 size={14} className="animate-spin" />
@@ -149,41 +172,46 @@ export default function CashierPage() {
             ))}
           </div>
         )}
-
-        {recentOrders.length > 0 && (
-          <div className="mt-8">
-            <h3 className="text-sm font-bold text-ink-soft mb-3 uppercase tracking-wider">Recently Completed</h3>
-            <div className="bg-white border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-paper text-ink-soft">
-                  <tr>
-                    <th className="text-left p-3 font-semibold">Order</th>
-                    <th className="text-left p-3 font-semibold">Table</th>
-                    <th className="text-left p-3 font-semibold">Payment</th>
-                    <th className="text-right p-3 font-semibold">Total</th>
-                    <th className="text-right p-3 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {recentOrders.map((o) => (
-                    <tr key={o.id} className="text-ink-soft">
-                      <td className="p-3 font-mono text-xs font-bold text-ink">#{o.id.slice(0, 8)}</td>
-                      <td className="p-3">{o.table_name || (o.table_id ? `#${o.table_id.slice(0, 8)}` : 'Takeaway')}</td>
-                      <td className="p-3 capitalize">{o.payment_method || '-'}</td>
-                      <td className="p-3 text-right font-bold text-ink">₨ {Number(o.grand_total).toLocaleString()}</td>
-                      <td className="p-3 text-right">
-                        <span className={`px-2 py-1 rounded-md text-xs font-bold ${STATUS_COLOR[o.status] || ''}`}>
-                          {o.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Recently Completed Table */}
+      {recentOrders.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs font-semibold text-ink-soft uppercase tracking-wider">Recently Completed</p>
+          <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-card">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-paper border-b border-border">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Order</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Table</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Payment</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-ink-soft uppercase tracking-wider">Total</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-ink-soft uppercase tracking-wider">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {recentOrders.map((o) => (
+                  <tr key={o.id} className="hover:bg-paper/50 transition-colors">
+                    <td className="px-4 py-3 text-sm text-ink font-mono font-bold">#{o.id.slice(0, 8)}</td>
+                    <td className="px-4 py-3 text-sm text-ink">
+                      {o.table_name || (o.table_id ? `#${o.table_id.slice(0, 8)}` : 'Takeaway')}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-ink capitalize">{o.payment_method || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-ink text-right font-bold">
+                      ₨ {Number(o.grand_total).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLOR[o.status] || 'text-ink-soft bg-paper-dark'}`}>
+                        {o.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </div>

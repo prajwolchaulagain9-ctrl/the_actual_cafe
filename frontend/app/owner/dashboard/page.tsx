@@ -40,67 +40,61 @@ export default function OwnerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen p-8 flex items-center justify-center text-ink-soft">
-        <Loader2 size={24} className="animate-spin mr-2" /> Loading business insights...
+      <div className="flex items-center justify-center py-20 text-ink-soft">
+        <Loader2 size={24} className="animate-spin text-saffron mr-2" /> Loading business insights...
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 flex flex-col gap-6 w-full max-w-7xl mx-auto pb-20">
+    <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20 font-jakarta">
       <div>
-        <h1 className="text-2xl font-bold text-ink mb-1">Cafe Owner Dashboard</h1>
-        <p className="text-ink-soft text-sm">Live cafe-scoped revenue, orders, traffic, payments, and menu performance.</p>
+        <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Dashboard</h1>
+        <p className="text-sm text-ink-soft mt-1">Live cafe-scoped revenue, orders, traffic, payments, and menu performance.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-lg border border-border shadow-card">
-          <DollarSign className="text-forest mb-4" size={24} />
-          <p className="text-sm text-ink-soft font-semibold">Revenue</p>
-          <PriceTag amount={money(summary?.revenue || 0)} className="text-3xl font-bold text-ink" />
-        </div>
-        <div className="bg-white p-5 rounded-lg border border-border shadow-card">
-          <Receipt className="text-saffron mb-4" size={24} />
-          <p className="text-sm text-ink-soft font-semibold">Orders</p>
-          <p className="text-3xl font-bold text-ink mt-1">{summary?.orders || 0}</p>
-        </div>
-        <div className="bg-white p-5 rounded-lg border border-border shadow-card">
-          <Package className="text-turmeric mb-4" size={24} />
-          <p className="text-sm text-ink-soft font-semibold">Avg Order Value</p>
-          <PriceTag amount={money(summary?.avg_order_value || 0)} className="text-3xl font-bold text-ink" />
-        </div>
-        <div className="bg-white p-5 rounded-lg border border-border shadow-card">
-          <Users className="text-crimson mb-4" size={24} />
-          <p className="text-sm text-ink-soft font-semibold">Traffic Peaks</p>
-          <p className="text-3xl font-bold text-ink mt-1">{Math.max(0, ...hourly.map((row) => row.orders))}</p>
-        </div>
+        {[
+          { label: 'Revenue', value: <PriceTag amount={money(summary?.revenue || 0)} className="text-2xl font-bold text-ink" />, icon: DollarSign, bg: 'bg-saffron-light', color: 'text-saffron' },
+          { label: 'Orders', value: <p className="text-2xl font-bold text-ink mt-1">{summary?.orders || 0}</p>, icon: Receipt, bg: 'bg-turmeric-light', color: 'text-turmeric' },
+          { label: 'Avg Order Value', value: <PriceTag amount={money(summary?.avg_order_value || 0)} className="text-2xl font-bold text-ink" />, icon: Package, bg: 'bg-forest-light', color: 'text-forest' },
+          { label: 'Peak Orders/hr', value: <p className="text-2xl font-bold text-ink mt-1">{Math.max(0, ...hourly.map((row) => row.orders))}</p>, icon: Users, bg: 'bg-crimson-light', color: 'text-crimson' },
+        ].map((stat) => (
+          <div key={stat.label} className="bg-white border border-border rounded-2xl p-5 shadow-card">
+            <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-4`}>
+              <stat.icon size={20} className={stat.color} />
+            </div>
+            <p className="text-sm text-ink-soft font-medium">{stat.label}</p>
+            {stat.value}
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <section className="bg-white border border-border rounded-lg p-5 shadow-card">
-          <h2 className="text-lg font-bold text-ink mb-4 flex items-center gap-2"><Clock size={19} /> Customer Traffic by Hour</h2>
-          <div className="h-[320px]">
+        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+          <h2 className="text-base font-bold text-ink mb-4 flex items-center gap-2"><Clock size={17} /> Customer Traffic by Hour</h2>
+          <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={hourlyRows} margin={{ top: 8, right: 12, left: -12, bottom: 12 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                 <XAxis dataKey="hour" tick={{ fill: '#6B7280', fontSize: 11 }} interval={3} />
                 <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} />
                 <Tooltip />
-                <Line type="monotone" dataKey="orders" stroke="#92400E" strokeWidth={3} dot={false} />
+                <Line type="monotone" dataKey="orders" stroke="#D97706" strokeWidth={3} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        <section className="bg-white border border-border rounded-lg p-5 shadow-card">
-          <h2 className="text-lg font-bold text-ink mb-4">Payment Mix</h2>
-          <div className="h-[320px]">
+        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+          <h2 className="text-base font-bold text-ink mb-4">Payment Mix</h2>
+          <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={paymentChartRows} margin={{ top: 8, right: 8, left: -12, bottom: 24 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                 <XAxis dataKey="name" tick={{ fill: '#6B7280', fontSize: 12 }} />
-                <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} tickFormatter={(value) => `Rs ${value}`} />
-                <Tooltip formatter={(value) => [`Rs ${Number(value).toLocaleString()}`, 'Total']} />
+                <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} tickFormatter={(v) => `Rs ${v}`} />
+                <Tooltip formatter={(v) => [`Rs ${Number(v).toLocaleString()}`, 'Total']} />
                 <Bar dataKey="total" fill="#D97706" radius={[6, 6, 0, 0]} maxBarSize={54} />
               </BarChart>
             </ResponsiveContainer>
@@ -108,14 +102,14 @@ export default function OwnerDashboardPage() {
         </section>
       </div>
 
-      <section className="bg-white border border-border rounded-lg shadow-card overflow-hidden">
+      <section className="bg-white border border-border rounded-2xl shadow-card overflow-hidden">
         <div className="p-5 border-b border-border">
-          <h2 className="text-lg font-bold text-ink">Top Menu Revenue</h2>
-          <p className="text-sm text-ink-soft mt-1">Best-selling items for your cafe.</p>
+          <h2 className="text-base font-bold text-ink">Top Menu Revenue</h2>
+          <p className="text-sm text-ink-soft mt-0.5">Best-selling items for your cafe.</p>
         </div>
         <div className="divide-y divide-border">
           {topItems.length ? topItems.map((item, index) => (
-            <div key={item.menu_item_id} className="p-4 flex items-center justify-between gap-4">
+            <div key={item.menu_item_id} className="p-4 flex items-center justify-between gap-4 hover:bg-paper/50 transition-colors">
               <div className="min-w-0">
                 <p className="font-semibold text-ink truncate">#{index + 1} {item.name_en}</p>
                 {item.name_ne && <p className="text-xs text-ink-soft truncate">{item.name_ne}</p>}

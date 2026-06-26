@@ -185,7 +185,7 @@ async def my_streak(
 async def scan_analytics(
     days: int = Query(default=30, ge=1, le=365),
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(require_cafe_manager),
+    user: User = Depends(require_cafe_manager),
 ) -> dict:
     """Admin: scan counts per table and peak hours."""
     since = datetime.now(UTC) - timedelta(days=days)
@@ -199,7 +199,7 @@ async def scan_analytics(
             func.count(QrScanEvent.customer_user_id.distinct()).label("unique_customers"),
         )
         .outerjoin(Table, QrScanEvent.table_id == Table.id)
-        .where(QrScanEvent.scanned_at >= since)
+        .where(QrScanEvent.scanned_at >= since, Table.cafe_id == user.cafe_id)
         .group_by(QrScanEvent.table_id, Table.name)
         .order_by(func.count(QrScanEvent.id).desc())
     )).all()
@@ -207,7 +207,8 @@ async def scan_analytics(
     # Peak hours (0–23)
     peak_hours = (await db.execute(
         select(func.extract("hour", QrScanEvent.scanned_at).label("h"), func.count(QrScanEvent.id).label("c"))
-        .where(QrScanEvent.scanned_at >= since)
+        .join(Table, QrScanEvent.table_id == Table.id)
+        .where(QrScanEvent.scanned_at >= since, Table.cafe_id == user.cafe_id)
         .group_by(func.extract("hour", QrScanEvent.scanned_at))
         .order_by(func.extract("hour", QrScanEvent.scanned_at))
     )).all()

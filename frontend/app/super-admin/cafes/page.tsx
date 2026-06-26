@@ -7,9 +7,9 @@ import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeReque
 type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
 function statusClass(status: CafeRequestStatus) {
-  if (status === 'approved') return 'bg-green-50 text-green-700 border-green-200';
-  if (status === 'rejected') return 'bg-red-50 text-red-700 border-red-200';
-  return 'bg-amber-50 text-amber-700 border-amber-200';
+  if (status === 'approved') return 'bg-forest/10 text-forest border-forest/20';
+  if (status === 'rejected') return 'bg-crimson-light text-crimson border-crimson/20';
+  return 'bg-turmeric-light text-turmeric border-turmeric/20';
 }
 
 export default function SuperAdminCafesPage() {

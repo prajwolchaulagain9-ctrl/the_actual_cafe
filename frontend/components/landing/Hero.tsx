@@ -39,7 +39,7 @@ function QRVisual() {
     0,0,0,0,0,0,0, 0, 0,1,1,0,1, 0, 0,0,0,0,0,0,0,
   ];
   return (
-    <div className="relative w-32 h-32 bg-white rounded-2xl p-2.5 shadow-xl shadow-[#92400E]/5 overflow-hidden border border-[#F0E3CC]">
+    <div className="relative w-32 h-32 bg-white/90 backdrop-blur-sm rounded-2xl p-2.5 shadow-2xl shadow-black/30 overflow-hidden border border-white/30">
       <div className="grid gap-[1.5px]" style={{ gridTemplateColumns: 'repeat(21, 1fr)' }}>
         {modules.map((m, i) => (
           <div
@@ -53,7 +53,7 @@ function QRVisual() {
         className="scan-beam absolute left-2 right-2 h-[2px] rounded-full"
         style={{ background: 'linear-gradient(to right, transparent, #92400E, transparent)' }}
       />
-      <div className="absolute inset-0 rounded-2xl border-2 border-[#92400E]/20" />
+      <div className="absolute inset-0 rounded-2xl border-2 border-[#92400E]/30" />
     </div>
   );
 }
@@ -65,7 +65,7 @@ function OrderPing({ table, item, delay }: { table: string; item: string; delay:
       initial={{ opacity: 0, x: 20, scale: 0.95 }}
       animate={{ opacity: [0, 1, 1, 0], x: [20, 0, 0, -10], scale: [0.95, 1, 1, 0.95] }}
       transition={{ duration: 3, delay, repeat: Infinity, repeatDelay: 6, ease: EASE }}
-      className="flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-[#F0E3CC] rounded-xl px-3 py-2 shadow-lg shadow-[#92400E]/5 text-xs font-satoshi"
+      className="flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-white/30 rounded-xl px-3 py-2 shadow-xl shadow-black/20 text-xs font-jakarta"
     >
       <span className="w-2 h-2 rounded-full bg-[#15803D] shrink-0 animate-pulse" />
       <span className="text-[#44260F] font-semibold">Table {table}</span>
@@ -76,46 +76,59 @@ function OrderPing({ table, item, delay }: { table: string; item: string; delay:
 
 export default function Hero() {
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-paper">
-      {/* Warm radial glows */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] opacity-40"
-          style={{ background: 'radial-gradient(ellipse, #FBEAD7 0%, transparent 70%)' }} />
-        <div className="absolute bottom-0 left-0 w-[500px] h-[400px] opacity-30"
-          style={{ background: 'radial-gradient(ellipse, #FBEAD7 0%, transparent 70%)' }} />
-        {/* Subtle grid */}
-        <div className="absolute inset-0 opacity-[0.4]"
-          style={{ backgroundImage: 'linear-gradient(#F0E3CC 1px,transparent 1px),linear-gradient(to right,#F0E3CC 1px,transparent 1px)', backgroundSize: '72px 72px' }} />
-      </div>
+    <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden">
+      {/* Full-viewport cafe hero image background */}
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{
+          backgroundImage: `url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1920&q=80')`,
+        }}
+      />
 
-      {/* Floating metric cards */}
+      {/* Warm gradient overlay: from-ink/80 to-ink/60 */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: 'linear-gradient(135deg, rgba(68,38,15,0.85) 0%, rgba(68,38,15,0.65) 60%, rgba(44,20,6,0.80) 100%)',
+        }}
+      />
+
+      {/* Subtle warm vignette */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: 'radial-gradient(ellipse at center, transparent 40%, rgba(44,20,6,0.4) 100%)',
+        }}
+      />
+
+      {/* Floating metric cards — desktop only */}
       <div className="absolute inset-0 pointer-events-none hidden lg:block">
         {/* top-left */}
         <motion.div {...fadeUp(0.8)} className={`absolute top-[22%] left-[6%] ${METRICS[0].cls}`}>
-          <div className="bg-white/80 backdrop-blur-md border border-[#F0E3CC] rounded-2xl px-4 py-3 text-center shadow-xl shadow-[#92400E]/5">
-            <p className="text-2xl font-satoshi font-bold text-[#44260F]">{METRICS[0].value}</p>
-            <p className="text-xs font-satoshi text-[#6B4220] mt-0.5">{METRICS[0].label}</p>
+          <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-center shadow-xl shadow-black/20">
+            <p className="text-2xl font-jakarta font-bold text-white">{METRICS[0].value}</p>
+            <p className="text-xs font-jakarta text-white/70 mt-0.5">{METRICS[0].label}</p>
           </div>
         </motion.div>
         {/* top-right */}
         <motion.div {...fadeUp(1)} className={`absolute top-[18%] right-[6%] ${METRICS[1].cls}`}>
-          <div className="bg-white/80 backdrop-blur-md border border-[#F0E3CC] rounded-2xl px-4 py-3 text-center shadow-xl shadow-[#92400E]/5">
-            <p className="text-2xl font-satoshi font-bold text-[#44260F]">{METRICS[1].value}</p>
-            <p className="text-xs font-satoshi text-[#6B4220] mt-0.5">{METRICS[1].label}</p>
+          <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-center shadow-xl shadow-black/20">
+            <p className="text-2xl font-jakarta font-bold text-white">{METRICS[1].value}</p>
+            <p className="text-xs font-jakarta text-white/70 mt-0.5">{METRICS[1].label}</p>
           </div>
         </motion.div>
         {/* bottom-left */}
         <motion.div {...fadeUp(1.1)} className={`absolute bottom-[22%] left-[7%] ${METRICS[2].cls}`}>
-          <div className="bg-white/80 backdrop-blur-md border border-[#F0E3CC] rounded-2xl px-4 py-3 text-center shadow-xl shadow-[#92400E]/5">
-            <p className="text-2xl font-satoshi font-bold text-[#44260F]">{METRICS[2].value}</p>
-            <p className="text-xs font-satoshi text-[#6B4220] mt-0.5">{METRICS[2].label}</p>
+          <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-center shadow-xl shadow-black/20">
+            <p className="text-2xl font-jakarta font-bold text-white">{METRICS[2].value}</p>
+            <p className="text-xs font-jakarta text-white/70 mt-0.5">{METRICS[2].label}</p>
           </div>
         </motion.div>
         {/* bottom-right */}
         <motion.div {...fadeUp(1.2)} className={`absolute bottom-[20%] right-[6%] ${METRICS[3].cls}`}>
-          <div className="bg-white/80 backdrop-blur-md border border-[#F0E3CC] rounded-2xl px-4 py-3 text-center shadow-xl shadow-[#92400E]/5">
-            <p className="text-2xl font-satoshi font-bold text-[#44260F]">{METRICS[3].value}</p>
-            <p className="text-xs font-satoshi text-[#6B4220] mt-0.5">{METRICS[3].label}</p>
+          <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 text-center shadow-xl shadow-black/20">
+            <p className="text-2xl font-jakarta font-bold text-white">{METRICS[3].value}</p>
+            <p className="text-xs font-jakarta text-white/70 mt-0.5">{METRICS[3].label}</p>
           </div>
         </motion.div>
       </div>
@@ -125,42 +138,38 @@ export default function Hero() {
 
         {/* Eyebrow badge */}
         <motion.div {...fadeUp(0.1)}>
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/60 backdrop-blur border border-[#F0E3CC] px-4 py-1.5 text-sm font-satoshi font-medium text-[#92400E] mb-8 shadow-sm">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur border border-white/20 px-4 py-1.5 text-sm font-jakarta font-medium text-white/90 mb-8 shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-[#B45309] animate-pulse" />
             Built for Nepal cafés
           </span>
         </motion.div>
 
-        {/* Headline */}
-        <div className="overflow-hidden mb-2">
+        {/* Headline — "SwadSync" in font-fraunces text-6xl md:text-8xl */}
+        <div className="overflow-hidden mb-3">
           <motion.h1
             initial={{ opacity: 0, y: 60 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: EASE, delay: 0.2 }}
-            className="text-5xl sm:text-7xl md:text-8xl font-satoshi font-bold text-[#2A1A0E] leading-[1.02] tracking-[-0.03em]"
+            className="text-6xl sm:text-7xl md:text-8xl font-fraunces font-bold text-white leading-[1.0] tracking-[-0.02em]"
           >
-            From QR Scan
-          </motion.h1>
-        </div>
-        <div className="overflow-hidden mb-8">
-          <motion.h1
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, ease: EASE, delay: 0.35 }}
-            className="text-5xl sm:text-7xl md:text-8xl font-satoshi font-bold leading-[1.02] tracking-[-0.03em]"
-            style={{
-              background: 'linear-gradient(135deg, #92400E 0%, #B45309 50%, #92400E 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
-            }}
-          >
-            to Kitchen Sync
+            SwadSync
           </motion.h1>
         </div>
 
+        {/* Subheadline */}
+        <div className="overflow-hidden mb-8">
+          <motion.p
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, ease: EASE, delay: 0.35 }}
+            className="text-xl md:text-2xl font-jakarta text-white/80 leading-relaxed"
+          >
+            From QR Scan to Kitchen Sync — all in one platform
+          </motion.p>
+        </div>
+
         {/* Subtext */}
-        <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-[#6B4220] font-satoshi leading-relaxed mb-10">
+        <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/65 font-jakarta leading-relaxed mb-10">
           SwadSync gives your café QR ordering, loyalty rewards, real-time kitchen display, staff POS, cashier, inventory, and analytics — all in one platform, ready in minutes.
         </motion.p>
 
@@ -170,18 +179,18 @@ export default function Hero() {
             href="/request-cafe"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#92400E] text-white font-satoshi font-semibold text-sm shadow-xl shadow-[#92400E]/20 hover:shadow-[#92400E]/40 transition-shadow"
+            className="flex items-center gap-2 bg-[#92400E] hover:bg-[#78350F] text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg shadow-2xl shadow-[#92400E]/40 transition-colors"
           >
-            <Coffee size={16} />
-            Request cafe access
+            <Coffee size={18} />
+            Request a Cafe
           </motion.a>
           <motion.a
-            href="#features"
+            href="#how-it-works"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-2 px-7 py-3.5 rounded-full bg-white border border-[#E0CBA3] text-[#44260F] font-satoshi font-semibold text-sm hover:bg-[#FBEAD7]/50 transition-colors shadow-sm"
+            className="flex items-center gap-2 border border-white/40 text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg hover:bg-white/10 backdrop-blur-sm transition-colors"
           >
-            See how it works
+            See How It Works
           </motion.a>
         </motion.div>
 
@@ -189,7 +198,7 @@ export default function Hero() {
         <motion.div {...fadeUp(0.85)}>
           <Link
             href="/qr-gate"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#92400E]/30 text-[#92400E] font-satoshi font-semibold text-sm hover:bg-[#FBEAD7]/50 transition-all bg-white/50 backdrop-blur-sm"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/25 text-white/80 font-jakarta font-semibold text-sm hover:bg-white/10 transition-all backdrop-blur-sm"
           >
             <Scan size={15} />
             I&apos;m at a Café — Scan &amp; Order
@@ -209,6 +218,12 @@ export default function Hero() {
           </div>
         </motion.div>
       </div>
+
+      {/* Bottom fade to paper */}
+      <div
+        className="absolute bottom-0 left-0 right-0 h-24 pointer-events-none"
+        style={{ background: 'linear-gradient(to bottom, transparent, #FFFBF3)' }}
+      />
     </section>
   );
 }

@@ -15,7 +15,7 @@ router = APIRouter(prefix="/kot", tags=["kot"])
 
 @router.get("/active", response_model=list[KotResponse])
 async def active_kot(db: AsyncSession = Depends(get_db), staff: User = Depends(require_kitchen_staff)) -> list[Kot]:
-    query = select(Kot).join(Order, Kot.order_id == Order.id).where(Kot.completed_at.is_(None))
+    query = select(Kot).join(Order, Kot.order_id == Order.id).where(Kot.completed_at.is_(None), Order.cafe_id == staff.cafe_id)
     return (await db.execute(query)).scalars().all()
 
 
@@ -27,7 +27,7 @@ async def update_kot_item_status(
     db: AsyncSession = Depends(get_db),
     staff: User = Depends(require_kitchen_staff),
 ) -> dict[str, str]:
-    item = await db.get(OrderItem, item_id)
+    item = (await db.execute(select(OrderItem).join(Order, OrderItem.order_id == Order.id).where(OrderItem.id == item_id, Order.cafe_id == staff.cafe_id))).scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = {"status": item.status.value}

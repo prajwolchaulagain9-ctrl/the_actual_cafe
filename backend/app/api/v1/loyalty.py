@@ -86,7 +86,7 @@ async def redeem_points_for_coupon_route(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_customer),
 ) -> dict:
-    result = await redeem_points_for_coupon(db, user_id=user.id, points=payload.points)
+    result = await redeem_points_for_coupon(db, user_id=user.id, points=payload.points, cafe_id=user.cafe_id)
     if not result["success"]:
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail={"code": "REDEMPTION_FAILED", "message": result["message"]})

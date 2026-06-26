@@ -91,7 +91,7 @@ export default function POSPage() {
             placeholder="Search POS..." 
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full h-12 pl-12 pr-4 rounded-xl border border-border focus:border-saffron outline-none font-sora"
+            className="w-full h-12 pl-12 pr-4 rounded-xl border border-border focus:border-saffron outline-none font-jakarta"
           />
           <Search className="absolute left-4 top-3.5 text-ink-soft" size={20} />
         </div>

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import require_cafe_manager, require_can_view_analytics, require_staff
+from app.core.security import require_can_view_analytics, require_staff
 from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -28,26 +28,29 @@ async def platform_summary(
         order_filters.append(Order.created_at <= date_to)
 
     paid_revenue_expr = func.coalesce(func.sum(case((Order.payment_status == PaymentStatus.paid, Order.grand_total), else_=0)), 0)
-    totals = (
+    customer_count = select(func.count(Customer.id)).scalar_subquery()
+    review_count = select(func.count(Review.id)).scalar_subquery()
+
+    row = (
         await db.execute(
             select(
                 func.coalesce(func.sum(Order.grand_total), 0),
                 func.count(Order.id),
                 func.coalesce(func.avg(Order.grand_total), 0),
                 paid_revenue_expr,
+                customer_count.label("customers"),
+                review_count.label("reviews"),
             ).where(*order_filters)
         )
     ).one()
-    customers = await db.scalar(select(func.count(Customer.id)))
-    reviews = await db.scalar(select(func.count(Review.id)))
 
     return {
-        "total_revenue": totals[0],
-        "total_orders": totals[1],
-        "avg_order_value": totals[2],
-        "paid_revenue": totals[3],
-        "customers": customers or 0,
-        "reviews": reviews or 0,
+        "total_revenue": row[0],
+        "total_orders": row[1],
+        "avg_order_value": row[2],
+        "paid_revenue": row[3],
+        "customers": row[4] or 0,
+        "reviews": row[5] or 0,
     }
 
 

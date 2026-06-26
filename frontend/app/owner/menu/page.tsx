@@ -199,7 +199,7 @@ export default function MenuManagementPage() {
   const visibleItems = filterCat === 'all' ? items : items.filter(i => i.category_id === filterCat);
 
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto pb-24">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto pb-24 font-jakarta">
 
       {/* Toast */}
       {toast && (
@@ -211,12 +211,12 @@ export default function MenuManagementPage() {
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Cafe Menu Management</h1>
+          <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Menu</h1>
           <p className="text-ink-soft text-sm mt-1">Edit your cafe categories and items, upload photos</p>
         </div>
         <button
           onClick={() => tab === 'items' ? openItemModal() : openCatModal()}
-          className="flex items-center gap-2 bg-forest text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-forest-dark transition-colors shadow-sm"
+          className="flex items-center gap-2 bg-saffron text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-saffron/90 transition-colors shadow-sm"
         >
           <Plus size={16} /> {tab === 'items' ? 'Add Item' : 'Add Category'}
         </button>
@@ -239,12 +239,12 @@ export default function MenuManagementPage() {
           {/* Category filter */}
           <div className="flex gap-2 flex-wrap mb-5">
             <button onClick={() => setFilterCat('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === 'all' ? 'bg-forest text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === 'all' ? 'bg-saffron text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
               All
             </button>
             {categories.map(c => (
               <button key={c.id} onClick={() => setFilterCat(c.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === c.id ? 'bg-forest text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === c.id ? 'bg-saffron text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
                 {c.name_en}
               </button>
             ))}
@@ -373,7 +373,7 @@ export default function MenuManagementPage() {
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Category *</label>
                 <select value={itemForm.category_id} onChange={e => setItemForm(f => ({ ...f, category_id: e.target.value }))}
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm">
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm">
                   <option value="">— Select —</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name_en}</option>)}
                 </select>
@@ -385,13 +385,13 @@ export default function MenuManagementPage() {
                   <label className="block text-xs font-semibold text-ink-soft mb-1">Name (English) *</label>
                   <input value={itemForm.name_en} onChange={e => setItemForm(f => ({ ...f, name_en: e.target.value }))}
                     placeholder="e.g. Everest Cappuccino"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
                   <input value={itemForm.name_ne} onChange={e => setItemForm(f => ({ ...f, name_ne: e.target.value }))}
                     placeholder="e.g. एभरेस्ट क्यापुचिनो"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
                 </div>
               </div>
 
@@ -400,13 +400,13 @@ export default function MenuManagementPage() {
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Description (English)</label>
                 <textarea value={itemForm.description_en || ''} onChange={e => setItemForm(f => ({ ...f, description_en: e.target.value }))}
                   rows={2} placeholder="Short description…"
-                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-forest outline-none text-sm resize-none" />
+                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Description (Nepali)</label>
                 <textarea value={itemForm.description_ne || ''} onChange={e => setItemForm(f => ({ ...f, description_ne: e.target.value }))}
                   rows={2} placeholder="छोटो विवरण…"
-                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-forest outline-none text-sm resize-none" />
+                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none" />
               </div>
 
               {/* Price & Prep time */}
@@ -415,13 +415,13 @@ export default function MenuManagementPage() {
                   <label className="block text-xs font-semibold text-ink-soft mb-1">Price (₨) *</label>
                   <input type="number" min="0" step="0.01" value={itemForm.price}
                     onChange={e => setItemForm(f => ({ ...f, price: parseFloat(e.target.value) || 0 }))}
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-ink-soft mb-1">Prep Time (mins)</label>
                   <input type="number" min="0" max="240" value={itemForm.preparation_time_mins}
                     onChange={e => setItemForm(f => ({ ...f, preparation_time_mins: parseInt(e.target.value) || 0 }))}
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
                 </div>
               </div>
 
@@ -429,7 +429,7 @@ export default function MenuManagementPage() {
               <div className="flex gap-6">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={itemForm.is_available} onChange={e => setItemForm(f => ({ ...f, is_available: e.target.checked }))}
-                    className="w-4 h-4 accent-forest" />
+                    className="w-4 h-4 accent-saffron" />
                   <span className="text-sm font-medium text-ink">Available</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -446,7 +446,7 @@ export default function MenuManagementPage() {
                   Cancel
                 </button>
                 <button onClick={saveItem} disabled={saving || imgUploading}
-                  className="flex-1 h-11 rounded-xl bg-forest text-white text-sm font-semibold hover:bg-forest-dark transition-colors disabled:opacity-60">
+                  className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-semibold hover:bg-saffron/90 transition-colors disabled:opacity-60">
                   {saving ? 'Saving…' : itemModal.editing ? 'Update Item' : 'Create Item'}
                 </button>
               </div>
@@ -470,23 +470,23 @@ export default function MenuManagementPage() {
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Name (English) *</label>
                 <input value={catForm.name_en} onChange={e => setCatForm(f => ({ ...f, name_en: e.target.value }))}
                   placeholder="e.g. Hot Beverages"
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
                 <input value={catForm.name_ne} onChange={e => setCatForm(f => ({ ...f, name_ne: e.target.value }))}
                   placeholder="e.g. तातो पेय"
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Sort Order</label>
                 <input type="number" min="0" max="9999" value={catForm.sort_order}
                   onChange={e => setCatForm(f => ({ ...f, sort_order: parseInt(e.target.value) || 0 }))}
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={catForm.is_active} onChange={e => setCatForm(f => ({ ...f, is_active: e.target.checked }))}
-                  className="w-4 h-4 accent-forest" />
+                  className="w-4 h-4 accent-saffron" />
                 <span className="text-sm font-medium text-ink">Active</span>
               </label>
               <div className="flex gap-3 pt-1">
@@ -495,7 +495,7 @@ export default function MenuManagementPage() {
                   Cancel
                 </button>
                 <button onClick={saveCat} disabled={saving}
-                  className="flex-1 h-11 rounded-xl bg-forest text-white text-sm font-semibold hover:bg-forest-dark transition-colors disabled:opacity-60">
+                  className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-semibold hover:bg-saffron/90 transition-colors disabled:opacity-60">
                   {saving ? 'Saving…' : catModal.editing ? 'Update' : 'Create'}
                 </button>
               </div>

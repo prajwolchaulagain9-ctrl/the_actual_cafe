@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.core.config import get_settings
 from app.models import Base
 
+
 config = context.config
 # Escape '%' so configparser doesn't treat URL-encoded chars (e.g. %23) as interpolation
 config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

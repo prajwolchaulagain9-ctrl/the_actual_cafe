@@ -158,6 +158,9 @@ async def get_public_menu(
     if cafe_id is not None:
         categories_query = categories_query.where(Category.cafe_id == cafe_id)
         items_query = items_query.where(MenuItem.cafe_id == cafe_id)
+    else:
+        categories_query = categories_query.where(Category.cafe_id.is_(None))
+        items_query = items_query.where(MenuItem.cafe_id.is_(None))
 
     categories = (await db.execute(categories_query)).scalars().all()
     items = (await db.execute(items_query)).scalars().all()
@@ -165,6 +168,8 @@ async def get_public_menu(
     review_filters = [Review.status == ReviewStatus.published]
     if cafe_id is not None:
         review_filters.append(Review.cafe_id == cafe_id)
+    else:
+        review_filters.append(Review.cafe_id.is_(None))
     rating_row = (
         await db.execute(
             select(func.avg(Review.rating), func.count(Review.id)).where(

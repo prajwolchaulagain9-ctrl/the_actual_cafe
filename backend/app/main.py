@@ -1,8 +1,9 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 from app.api.v1.audit_logs import router as audit_logs_router
@@ -25,13 +26,23 @@ from app.api.v1.settings import router as settings_router
 from app.api.v1.staff import router as staff_router
 from app.api.v1.tables import router as tables_router
 from app.core.config import get_settings
+from app.core.database import warm_pool
 from app.core.headers import SecurityHeadersMiddleware
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler
+from app.core.redis import get_redis_client
 from app.socket.server import socket_app
 
 settings = get_settings()
 
-app = FastAPI(title="SwadSync", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await warm_pool()
+    await get_redis_client()
+    yield
+
+
+app = FastAPI(title="SwadSync", version="0.1.0", lifespan=lifespan)
 app.state.limiter = limiter
 
 app.add_middleware(SecurityHeadersMiddleware)

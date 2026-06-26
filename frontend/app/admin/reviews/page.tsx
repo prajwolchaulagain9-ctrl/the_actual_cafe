@@ -9,9 +9,7 @@ export default function AdminReviewsPage() {
   const [replyText, setReplyText] = useState<Record<string, string>>({});
 
   const load = () => listReviews().then(setReviews).catch(console.error);
-  useEffect(() => {
-    void load();
-  }, []);
+  useEffect(() => { void load(); }, []);
 
   const reply = async (id: string) => {
     const text = replyText[id]?.trim();
@@ -22,29 +20,31 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto w-full pb-20">
+    <div className="p-4 md:p-8 max-w-5xl mx-auto w-full pb-20 font-jakarta">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><MessageSquare size={24} /> Reviews</h1>
+        <h1 className="text-2xl font-bold text-ink font-fraunces flex items-center gap-2">
+          <MessageSquare size={22} className="text-forest" /> Reviews
+        </h1>
         <p className="text-sm text-ink-soft mt-1">Moderate visible reviews and reply for each cafe.</p>
       </div>
-      <div className="grid gap-4">
+      <div className="flex flex-col gap-4">
         {reviews.map((review) => (
-          <div key={review.id} className="bg-white border border-border rounded-lg p-5">
+          <div key={review.id} className="bg-white border border-border rounded-2xl p-5 shadow-card">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
               <div>
                 <p className="font-semibold text-ink">{review.customer_name || 'Customer'}</p>
-                <div className="mt-1 flex gap-0.5 text-turmeric">
+                <div className="mt-1 flex gap-0.5">
                   {Array.from({ length: 5 }).map((_, index) => (
-                    <Star key={index} size={15} className={index < review.rating ? 'fill-turmeric' : 'opacity-25'} />
+                    <Star key={index} size={15} className={index < review.rating ? 'fill-turmeric text-turmeric' : 'text-border'} />
                   ))}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 {(['published', 'hidden'] as const).map((status) => (
                   <button
                     key={status}
                     onClick={() => moderateReview(review.id, status).then(load)}
-                    className={`min-h-9 px-3 rounded-lg text-xs font-bold ${review.status === status ? 'bg-forest text-white' : 'bg-paper-dark text-ink-soft'}`}
+                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${review.status === status ? 'bg-forest text-white' : 'bg-paper-dark text-ink-soft hover:bg-paper'}`}
                   >
                     {status}
                   </button>
@@ -53,27 +53,41 @@ export default function AdminReviewsPage() {
             </div>
             <p className="mt-3 text-sm text-ink-soft">{review.comment}</p>
             {review.owner_reply && (
-              <div className="mt-3 rounded-lg bg-paper-dark border-l-2 border-forest p-3 text-sm text-ink-soft">
+              <div className="mt-3 rounded-xl bg-paper-dark border-l-2 border-forest p-3 text-sm text-ink-soft">
                 {review.owner_reply}
               </div>
             )}
             <div className="mt-4 flex flex-col sm:flex-row gap-2">
               <input
                 value={replyText[review.id] || ''}
-                onChange={(event) => setReplyText({ ...replyText, [review.id]: event.target.value })}
-                placeholder="Write owner reply"
-                className="h-11 flex-1 rounded-lg border border-border px-3 outline-none focus:border-forest"
+                onChange={(e) => setReplyText({ ...replyText, [review.id]: e.target.value })}
+                placeholder="Write owner reply..."
+                className="h-11 flex-1 rounded-xl border border-border px-3 text-sm outline-none focus:border-forest focus:ring-2 focus:ring-forest/20"
               />
-              <button onClick={() => reply(review.id)} className="min-h-11 px-4 rounded-lg bg-forest text-white font-semibold flex items-center justify-center gap-2">
-                <Send size={16} /> Reply
+              <button
+                onClick={() => reply(review.id)}
+                className="h-11 px-4 rounded-xl bg-forest text-white font-semibold text-sm flex items-center gap-2 hover:bg-forest/90 transition-colors"
+              >
+                <Send size={15} /> Reply
               </button>
-              <button onClick={() => moderateReview(review.id, 'hidden').then(load)} className="min-h-11 px-4 rounded-lg border border-border text-crimson font-semibold flex items-center justify-center gap-2">
-                <EyeOff size={16} /> Hide
+              <button
+                onClick={() => moderateReview(review.id, 'hidden').then(load)}
+                className="h-11 px-4 rounded-xl border border-border text-crimson font-semibold text-sm flex items-center gap-2 hover:bg-crimson-light transition-colors"
+              >
+                <EyeOff size={15} /> Hide
               </button>
             </div>
           </div>
         ))}
-        {reviews.length === 0 && <div className="bg-white border border-border rounded-lg p-8 text-center text-ink-soft">No reviews yet.</div>}
+        {reviews.length === 0 && (
+          <div className="bg-white border border-border rounded-2xl p-12 text-center shadow-card">
+            <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4 mx-auto">
+              <MessageSquare size={26} className="text-ink-soft" />
+            </div>
+            <p className="font-semibold text-ink">No reviews yet</p>
+            <p className="text-sm text-ink-soft mt-1">Customer reviews will appear here once submitted.</p>
+          </div>
+        )}
       </div>
     </div>
   );

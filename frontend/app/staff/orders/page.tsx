@@ -1,26 +1,37 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { CheckCircle2, Loader2, RefreshCw, ClipboardList } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
 
-const STATUS_COLOR: Record<string, string> = {
-  pending: 'text-crimson bg-crimson-light',
-  confirmed: 'text-saffron bg-saffron-light',
-  preparing: 'text-saffron bg-saffron-light',
-  ready: 'text-forest bg-forest-light',
-  served: 'text-saffron bg-saffron-light',
-  billed: 'text-ink-soft bg-paper-dark',
-  completed: 'text-forest bg-forest-light',
-  cancelled: 'text-crimson/60 bg-crimson-light/50',
+type FilterTab = 'all' | 'pending' | 'preparing' | 'ready' | 'completed';
+
+const STATUS_BADGE: Record<string, string> = {
+  pending:   'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-turmeric-light text-turmeric',
+  confirmed: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
+  preparing: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
+  ready:     'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-forest/10 text-forest',
+  served:    'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
+  billed:    'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink-soft',
+  completed: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-forest/10 text-forest',
+  cancelled: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-crimson-light text-crimson',
 };
+
+const FILTER_TABS: { key: FilterTab; label: string }[] = [
+  { key: 'all',       label: 'All' },
+  { key: 'pending',   label: 'Pending' },
+  { key: 'preparing', label: 'Preparing' },
+  { key: 'ready',     label: 'Ready' },
+  { key: 'completed', label: 'Completed' },
+];
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
 
   const loadOrders = () => {
     setLoading(true);
@@ -62,77 +73,140 @@ export default function OrdersPage() {
     }
   };
 
+  const filteredOrders = useMemo(() => {
+    if (activeTab === 'all') return orders;
+    if (activeTab === 'pending') return orders.filter((o) => o.status === 'pending' || o.status === 'confirmed');
+    if (activeTab === 'preparing') return orders.filter((o) => o.status === 'preparing');
+    if (activeTab === 'ready') return orders.filter((o) => o.status === 'ready' || o.status === 'served');
+    if (activeTab === 'completed') return orders.filter((o) => o.status === 'completed' || o.status === 'billed' || o.status === 'cancelled');
+    return orders;
+  }, [orders, activeTab]);
+
+  const tabCount = (tab: FilterTab) => {
+    if (tab === 'all') return orders.length;
+    if (tab === 'pending') return orders.filter((o) => o.status === 'pending' || o.status === 'confirmed').length;
+    if (tab === 'preparing') return orders.filter((o) => o.status === 'preparing').length;
+    if (tab === 'ready') return orders.filter((o) => o.status === 'ready' || o.status === 'served').length;
+    if (tab === 'completed') return orders.filter((o) => o.status === 'completed' || o.status === 'billed' || o.status === 'cancelled').length;
+    return 0;
+  };
+
   return (
-    <div className="p-4 md:p-8 h-full flex flex-col absolute inset-0 md:static pb-20 md:pb-4 bg-paper">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-ink">Recent Orders</h1>
+    <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20 font-jakarta">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-ink font-fraunces">Recent Orders</h1>
+          <p className="text-sm text-ink-soft mt-1">View and manage all incoming orders</p>
+        </div>
         <button
           onClick={loadOrders}
           disabled={loading}
-          className="flex items-center gap-1.5 text-sm text-ink-soft border border-border rounded-lg px-3 py-1.5 hover:bg-paper-dark transition-colors disabled:opacity-50"
+          className="h-10 px-4 border border-border text-ink rounded-xl font-semibold text-sm hover:bg-paper-dark transition-colors inline-flex items-center gap-2 disabled:opacity-50 self-start md:self-auto"
         >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           Refresh
         </button>
       </div>
 
-      <div className="flex-1 bg-white rounded-2xl border border-border overflow-hidden overflow-x-auto shadow-sm">
+      {/* Filter Tabs */}
+      <div className="inline-flex bg-paper-dark rounded-xl p-1 gap-1 flex-wrap">
+        {FILTER_TABS.map((tab) => {
+          const count = tabCount(tab.key);
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={
+                activeTab === tab.key
+                  ? 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-ink shadow-sm transition-all inline-flex items-center gap-1.5'
+                  : 'px-4 py-2 rounded-lg text-sm font-semibold text-ink-soft hover:text-ink transition-colors inline-flex items-center gap-1.5'
+              }
+            >
+              {tab.label}
+              {count > 0 && (
+                <span
+                  className={`text-xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 ${
+                    activeTab === tab.key
+                      ? 'bg-saffron text-white'
+                      : 'bg-border text-ink-soft'
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Orders Table */}
+      <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-card">
         <table className="w-full text-left min-w-[700px]">
-          <thead className="bg-paper border-b border-border text-sm text-ink-soft">
+          <thead className="bg-paper border-b border-border">
             <tr>
-              <th className="p-4 font-semibold">Order</th>
-              <th className="p-4 font-semibold">Table</th>
-              <th className="p-4 font-semibold">Time</th>
-              <th className="p-4 font-semibold">Items</th>
-              <th className="p-4 font-semibold">Total</th>
-              <th className="p-4 font-semibold">Status</th>
-              <th className="p-4 font-semibold">Action</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Order</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Table</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Time</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Items</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Total</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-ink-soft uppercase tracking-wider">Action</th>
             </tr>
           </thead>
-          <tbody className="text-sm divide-y divide-border">
+          <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-ink-soft">
-                  <Loader2 size={18} className="animate-spin inline mr-2" /> Loading orders…
+                <td colSpan={7} className="px-4 py-3 text-sm text-ink">
+                  <div className="flex items-center justify-center py-20 text-ink-soft">
+                    <Loader2 size={24} className="animate-spin text-saffron mr-2" />
+                    <span>Loading orders...</span>
+                  </div>
                 </td>
               </tr>
-            ) : orders.length ? (
-              orders.map((order) => (
-                <tr key={order.id} className="hover:bg-paper-dark transition-colors">
-                  <td className="p-4 font-bold text-ink font-mono text-xs">
-                    #{order.id.slice(0, 8)}
+            ) : filteredOrders.length > 0 ? (
+              filteredOrders.map((order) => (
+                <tr key={order.id} className="hover:bg-paper/50 transition-colors">
+                  <td className="px-4 py-3 text-sm text-ink">
+                    <span className="font-bold font-mono text-xs text-ink">
+                      #{order.id.slice(0, 8).toUpperCase()}
+                    </span>
                   </td>
-                  <td className="p-4 text-ink-soft font-medium">
-                    {order.table_name || (order.table_id ? `Table ${order.table_id.slice(0, 8)}` : 'Takeaway')}
+                  <td className="px-4 py-3 text-sm text-ink">
+                    <span className="text-ink-soft font-medium">
+                      {order.table_name || (order.table_id ? `Table ${order.table_id.slice(0, 8)}` : 'Takeaway')}
+                    </span>
                   </td>
-                  <td className="p-4 text-ink-soft font-medium whitespace-nowrap">
-                    {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  <td className="px-4 py-3 text-sm text-ink whitespace-nowrap">
+                    <span className="text-ink-soft font-medium">
+                      {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
                   </td>
-                  <td className="p-4 text-ink max-w-[200px]">
+                  <td className="px-4 py-3 text-sm text-ink max-w-[200px]">
                     <span className="line-clamp-2">
                       {order.items.map((i) => `${i.quantity}× ${i.name_en || `Item #${i.menu_item_id.slice(0, 8)}`}`).join(', ')}
                     </span>
                   </td>
-                  <td className="p-4 font-bold text-ink whitespace-nowrap">
-                    ₨ {Number(order.grand_total).toLocaleString()}
+                  <td className="px-4 py-3 text-sm text-ink whitespace-nowrap">
+                    <span className="font-bold text-ink">₨ {Number(order.grand_total).toLocaleString()}</span>
                   </td>
-                  <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-md text-xs font-bold flex items-center w-fit gap-1 ${STATUS_COLOR[order.status] || 'text-ink-soft bg-paper-dark'}`}>
-                      <CheckCircle2 size={12} />
-                      {order.status}
+                  <td className="px-4 py-3 text-sm text-ink">
+                    <span className={STATUS_BADGE[order.status] || 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink-soft'}>
+                      <CheckCircle2 size={11} className="mr-1" />
+                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                     </span>
                   </td>
-                  <td className="p-4">
+                  <td className="px-4 py-3 text-sm text-ink">
                     {order.status === 'ready' && (
                       <button
                         onClick={() => handleMarkServed(order.id)}
                         disabled={movingId === order.id}
-                        className="px-3 py-1.5 bg-ink text-white text-xs font-bold rounded-lg hover:bg-ink/80 transition-colors disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
+                        className="h-10 px-4 bg-saffron text-white rounded-xl font-semibold text-sm hover:bg-saffron/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
                       >
                         {movingId === order.id ? (
-                          <Loader2 size={12} className="animate-spin" />
+                          <Loader2 size={13} className="animate-spin" />
                         ) : (
-                          <CheckCircle2 size={12} />
+                          <CheckCircle2 size={13} />
                         )}
                         Mark Served
                       </button>
@@ -142,8 +216,18 @@ export default function OrdersPage() {
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-ink-soft">
-                  No orders have been recorded yet.
+                <td colSpan={7} className="px-4 py-3 text-sm text-ink">
+                  <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4">
+                      <ClipboardList size={26} className="text-ink-soft" />
+                    </div>
+                    <p className="font-semibold text-ink">No orders found</p>
+                    <p className="text-sm text-ink-soft mt-1">
+                      {activeTab === 'all'
+                        ? 'No orders have been recorded yet.'
+                        : `No ${activeTab} orders at the moment.`}
+                    </p>
+                  </div>
                 </td>
               </tr>
             )}

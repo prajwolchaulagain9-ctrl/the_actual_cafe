@@ -72,17 +72,21 @@ def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
     if user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
-        return
+        if order.cafe_id == user.cafe_id:
+            return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
         return
     raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
 
 
-async def load_order_or_404(db: AsyncSession, order_id: uuid.UUID) -> Order:
+async def load_order_or_404(db: AsyncSession, order_id: uuid.UUID, cafe_id: uuid.UUID | None = None) -> Order:
+    filters = [Order.id == order_id]
+    if cafe_id is not None:
+        filters.append(Order.cafe_id == cafe_id)
     order = (
         await db.execute(
             select(Order)
-            .where(Order.id == order_id)
+            .where(*filters)
             .options(selectinload(Order.items).selectinload(OrderItem.menu_item), selectinload(Order.table))
         )
     ).scalar_one_or_none()
@@ -106,12 +110,12 @@ async def recalculate_order(db: AsyncSession, order: Order) -> None:
     order.grand_total = money(order.subtotal + order.vat_amount - order.discount_amount)
 
 
-async def next_bill_number(db: AsyncSession) -> str:
+async def next_bill_number(db: AsyncSession, cafe_id: uuid.UUID) -> str:
     bind = db.get_bind()
     if bind and bind.dialect.name == "postgresql":
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
     year = datetime.now(UTC).year
-    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
+    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None), Order.cafe_id == cafe_id))
     return f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
 
 
@@ -217,7 +221,7 @@ async def create_order(
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
         await db.execute(
-            select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.is_available.is_(True))
+            select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == cafe_id, MenuItem.is_available.is_(True))
         )
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
@@ -317,8 +321,7 @@ async def get_guest_order(
 
 @router.get("/{order_id}", response_model=OrderResponse)
 async def get_order(order_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> Order:
-    order = await load_order_or_404(db, order_id)
-    ensure_order_access(order, user)
+    order = await load_order_or_404(db, order_id, cafe_id=user.cafe_id)
     return order
 
 
@@ -387,7 +390,7 @@ async def add_order_item(
         raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items to a completed or cancelled order."})
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
-        await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.is_available.is_(True)))
+        await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == order.cafe_id, MenuItem.is_available.is_(True)))
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
     if len(menu_by_id) != len(set(menu_ids)):
@@ -426,7 +429,7 @@ async def pay_order(
         if OrderStatus.completed not in VALID_STATUS_TRANSITIONS.get(order.status, set()):
             raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
         if not order.bill_number:
-            order.bill_number = await next_bill_number(db)
+            order.bill_number = await next_bill_number(db, order.cafe_id)
         order.payment_method = payload.payment_method
         order.payment_status = payload.payment_status
         order.status = OrderStatus.completed

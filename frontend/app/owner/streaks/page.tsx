@@ -98,7 +98,7 @@ export default function OwnerStreaksPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="font-fraunces text-3xl font-bold text-ink flex items-center gap-2">
-            <Flame className="text-orange-500" /> Streak Milestones
+            <Flame className="text-saffron" /> Streak Milestones
           </h1>
           <p className="text-ink-soft text-sm mt-1">Configure daily check-in rewards for your customers.</p>
         </div>
@@ -186,7 +186,7 @@ export default function OwnerStreaksPage() {
           ) : (
             milestones.map((m) => (
               <div key={m.id} className="grid grid-cols-5 items-center px-6 py-4 text-sm text-ink group hover:bg-paper/50 transition-colors">
-                <div className="font-fraunces font-bold text-lg text-orange-500">Day {m.day_number}</div>
+                <div className="font-fraunces font-bold text-lg text-saffron">Day {m.day_number}</div>
                 <div className="font-bold">+{m.points_reward} pts</div>
                 <div className="text-ink-soft">Day {m.reset_after}</div>
                 <div>

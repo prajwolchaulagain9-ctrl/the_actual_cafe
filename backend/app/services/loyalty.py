@@ -13,6 +13,7 @@ from app.models.domain import (
     LoyaltyRule,
     Order,
     OrderStatus,
+    User,
     PaymentStatus,
     RewardRedemption,
     RewardRedemptionStatus,
@@ -192,7 +193,7 @@ def _generate_coupon_code() -> str:
     return "LOYAL-" + secrets.token_hex(4).upper()
 
 
-async def redeem_points_for_coupon(db: AsyncSession, *, user_id: uuid.UUID, points: int) -> dict:
+async def redeem_points_for_coupon(db: AsyncSession, *, user_id: uuid.UUID, points: int, cafe_id: uuid.UUID | None = None) -> dict:
     rule = await get_active_loyalty_rule(db)
     balance = await loyalty_balance(db, user_id)
     if not rule or not rule.is_active:
@@ -208,8 +209,14 @@ async def redeem_points_for_coupon(db: AsyncSession, *, user_id: uuid.UUID, poin
     discount_amount = money(Decimal(points) * Decimal(rule.redeem_rate))
     code = _generate_coupon_code()
     now = now_utc()
+    if cafe_id is None:
+        user = await db.get(User, user_id)
+        cafe_id = user.cafe_id if user else None
+    if cafe_id is None:
+        return {"success": False, "message": "Could not determine cafe for coupon."}
     discount = Discount(
         code=code,
+        cafe_id=cafe_id,
         type=DiscountType.flat,
         value=discount_amount,
         min_order=Decimal("0.00"),

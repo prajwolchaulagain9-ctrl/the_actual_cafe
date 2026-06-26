@@ -1,15 +1,31 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Copy, Loader2, Plus, QrCode, RefreshCw, Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Edit,
+  Loader2,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
+import StatusBadge from '@/components/shared/StatusBadge';
 
 export default function OwnerTablesPage() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [regeneratingId, setRegeneratingId] = useState<number | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
     listTables().then(setTables).catch(console.error);
@@ -23,6 +39,7 @@ export default function OwnerTablesPage() {
     try {
       await createTable({ name: form.name, capacity: form.capacity, floor: form.floor });
       setForm({ name: '', capacity: 4, floor: 'Main' });
+      setShowForm(false);
       loadTables();
     } finally {
       setSaving(false);
@@ -32,80 +49,242 @@ export default function OwnerTablesPage() {
   const copyQr = async (table: Table) => {
     const url = `${window.location.origin}/qr/${table.qr_token}`;
     await navigator.clipboard.writeText(url);
+    setCopiedId(table.id);
+    setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const downloadQr = (table: Table) => {
+    const canvas = document.getElementById(`qr-canvas-${table.id}`) as HTMLCanvasElement;
+    if (canvas) {
+      const link = document.createElement('a');
+      link.download = `table-${table.name.replace(/\s+/g, '-').toLowerCase()}-qr.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+  };
+
+  const regenerate = async (table: Table) => {
+    setRegeneratingId(table.id);
+    try {
+      await regenerateTableQr(table.id);
+      loadTables();
+    } finally {
+      setRegeneratingId(null);
+    }
+  };
+
+  const getQrUrl = (table: Table) =>
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/qr/${table.qr_token}`
+      : `/qr/${table.qr_token}`;
+
   return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20">
-      <div className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Cafe Tables and QR</h1>
-          <p className="text-sm text-ink-soft mt-1">Generate table-aware QR links for your cafe.</p>
+    <div className="min-h-screen bg-paper pb-20">
+      {/* Page Header */}
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+        <div className="max-w-6xl mx-auto flex items-start justify-between gap-4">
+          <div>
+            <h1 className="font-fraunces text-2xl font-bold text-ink">Tables &amp; QR Codes</h1>
+            <p className="text-ink-soft text-sm mt-1">
+              Manage your cafe tables and generate scannable QR codes for each seat.
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              setShowForm((v) => !v);
+              setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+            }}
+            className="flex items-center gap-2 bg-saffron text-white rounded-xl px-4 py-2.5 font-semibold hover:bg-saffron-dark transition-colors shadow-sm shrink-0"
+          >
+            {showForm ? <ChevronUp size={17} /> : <Plus size={17} />}
+            {showForm ? 'Cancel' : 'Add Table'}
+          </button>
         </div>
       </div>
 
-      <form onSubmit={submit} className="bg-white border border-border rounded-lg p-4 mb-5 grid grid-cols-1 md:grid-cols-[1fr_120px_160px_120px] gap-3">
-        <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Table name" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" required />
-        <input type="number" min={1} value={form.capacity} onChange={(event) => setForm({ ...form, capacity: Number(event.target.value) })} className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-        <input value={form.floor} onChange={(event) => setForm({ ...form, floor: event.target.value })} placeholder="Floor" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-        <button disabled={saving} className="min-h-11 rounded-lg bg-forest text-white font-semibold flex items-center justify-center gap-2">
-          {saving ? <Loader2 size={18} className="animate-spin" /> : <><Plus size={17} /> Add</>}
-        </button>
-      </form>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {tables.map((table) => {
-          const qrUrl = typeof window !== 'undefined' ? `${window.location.origin}/qr/${table.qr_token}` : `/qr/${table.qr_token}`;
-          return (
-            <div key={table.id} className="bg-white border border-border rounded-lg p-5 flex flex-col">
-              <div className="flex items-start justify-between">
-                <div>
-                  <QrCode size={24} className="text-saffron mb-3" />
-                  <h2 className="font-fraunces text-xl font-semibold text-ink">{table.name}</h2>
-                  <p className="text-sm text-ink-soft">{table.floor || 'Floor'} · {table.capacity} seats · {table.status}</p>
+      <div className="max-w-6xl mx-auto px-5 md:px-8 pt-6">
+        {/* Collapsible Add Table Form */}
+        <div
+          ref={formRef}
+          className={`overflow-hidden transition-all duration-300 ${
+            showForm ? 'max-h-[600px] opacity-100 mb-6' : 'max-h-0 opacity-0 mb-0'
+          }`}
+        >
+          <div className="bg-white rounded-2xl border border-border shadow-card p-5">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-4">
+              New Table
+            </p>
+            <form onSubmit={submit}>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-ink-soft font-jakarta">
+                    Table Name
+                  </label>
+                  <input
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g. Table 1, Window Seat"
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+                    required
+                  />
                 </div>
-              </div>
-              
-              <div className="mt-5 flex justify-center">
-                <div className="p-3 bg-white border border-border rounded-xl shadow-sm inline-block">
-                  <QRCodeCanvas 
-                    id={`qr-canvas-${table.id}`}
-                    value={qrUrl} 
-                    size={160} 
-                    level="Q" 
-                    includeMargin={false}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-ink-soft font-jakarta">
+                    Capacity
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={form.capacity}
+                    onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-ink-soft font-jakarta">
+                    Floor / Zone
+                  </label>
+                  <input
+                    value={form.floor}
+                    onChange={(e) => setForm({ ...form, floor: e.target.value })}
+                    placeholder="e.g. Main, Rooftop, Ground"
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
                   />
                 </div>
               </div>
-              
-              <div className="mt-4 rounded-lg bg-paper-dark p-3 text-xs text-ink-soft break-all text-center">
-                {qrUrl}
-              </div>
-              
-              <div className="mt-auto pt-4 grid grid-cols-2 gap-2">
-                <button onClick={() => copyQr(table)} className="min-h-11 rounded-lg border border-border font-semibold flex items-center justify-center gap-2 hover:bg-paper transition-colors">
-                  <Copy size={16} /> Copy
-                </button>
-                <button 
-                  onClick={() => {
-                    const canvas = document.getElementById(`qr-canvas-${table.id}`) as HTMLCanvasElement;
-                    if (canvas) {
-                      const link = document.createElement('a');
-                      link.download = `table-${table.name.replace(/\s+/g, '-').toLowerCase()}-qr.png`;
-                      link.href = canvas.toDataURL('image/png');
-                      link.click();
-                    }
-                  }} 
-                  className="min-h-11 rounded-lg border border-border font-semibold flex items-center justify-center gap-2 hover:bg-paper transition-colors"
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex items-center gap-2 bg-saffron text-white rounded-xl px-5 py-2.5 font-semibold hover:bg-saffron-dark transition-colors disabled:opacity-60"
                 >
-                  <Download size={16} /> Download
-                </button>
-                <button onClick={() => regenerateTableQr(table.id).then(loadTables)} className="min-h-11 col-span-2 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2 hover:bg-saffron-dark transition-colors">
-                  <RefreshCw size={16} /> Regenerate QR
+                  {saving ? (
+                    <Loader2 size={17} className="animate-spin" />
+                  ) : (
+                    <Plus size={17} />
+                  )}
+                  {saving ? 'Creating…' : 'Create Table'}
                 </button>
               </div>
+            </form>
+          </div>
+        </div>
+
+        {/* Empty State */}
+        {tables.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-saffron-light flex items-center justify-center mb-4 shadow-card">
+              <QrCode size={30} className="text-saffron" />
             </div>
-          );
-        })}
+            <h2 className="font-fraunces text-xl font-bold text-ink mb-1">
+              No tables configured yet
+            </h2>
+            <p className="text-ink-soft text-sm mb-6 max-w-xs">
+              Add your first table to generate a scannable QR code for your guests.
+            </p>
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-2 bg-saffron text-white rounded-xl px-5 py-2.5 font-semibold hover:bg-saffron-dark transition-colors"
+            >
+              <Plus size={17} /> Add Your First Table
+            </button>
+          </div>
+        )}
+
+        {/* Tables Grid */}
+        {tables.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {tables.map((table) => {
+              const qrUrl = getQrUrl(table);
+              const isCopied = copiedId === table.id;
+              const isRegenerating = regeneratingId === table.id;
+
+              return (
+                <div
+                  key={table.id}
+                  className="bg-white rounded-2xl border border-border shadow-card p-5 flex flex-col hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200"
+                >
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1 min-w-0">
+                      <h2 className="font-fraunces text-xl font-bold text-ink leading-tight truncate">
+                        {table.name}
+                      </h2>
+                      <div className="flex items-center flex-wrap gap-1.5 mt-2">
+                        {table.floor && (
+                          <span className="bg-paper-dark text-ink-soft text-xs rounded-full px-2 py-0.5 font-medium">
+                            {table.floor}
+                          </span>
+                        )}
+                        <span className="bg-paper-dark text-ink-soft text-xs rounded-full px-2 py-0.5 font-medium flex items-center gap-1">
+                          <Users size={11} />
+                          {table.capacity} seats
+                        </span>
+                        <StatusBadge status={table.status as any} size="sm" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* QR Code */}
+                  <div className="flex justify-center mt-2 mb-3">
+                    <div className="rounded-xl border border-border p-3 bg-paper inline-block">
+                      <QRCodeCanvas
+                        id={`qr-canvas-${table.id}`}
+                        value={qrUrl}
+                        size={156}
+                        level="Q"
+                        includeMargin={false}
+                      />
+                    </div>
+                  </div>
+
+                  {/* QR URL */}
+                  <div className="rounded-xl bg-paper-dark border border-border px-3 py-2 text-[11px] text-ink-soft break-all text-center leading-relaxed mb-4">
+                    {qrUrl}
+                  </div>
+
+                  {/* Action Row */}
+                  <div className="mt-auto grid grid-cols-2 gap-2">
+                    {/* Copy URL */}
+                    <button
+                      onClick={() => copyQr(table)}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-border text-ink-soft text-sm font-semibold hover:bg-paper-dark transition-colors"
+                    >
+                      <Copy size={15} />
+                      {isCopied ? 'Copied!' : 'Copy URL'}
+                    </button>
+
+                    {/* Download QR */}
+                    <button
+                      onClick={() => downloadQr(table)}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-turmeric text-turmeric text-sm font-semibold hover:bg-turmeric/10 transition-colors"
+                    >
+                      <Download size={15} />
+                      Download
+                    </button>
+
+                    {/* Regenerate QR */}
+                    <button
+                      onClick={() => regenerate(table)}
+                      disabled={isRegenerating}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-saffron text-saffron text-sm font-semibold hover:bg-saffron/10 transition-colors disabled:opacity-60"
+                    >
+                      <RefreshCw size={15} className={isRegenerating ? 'animate-spin' : ''} />
+                      {isRegenerating ? 'Regenerating…' : 'Regenerate'}
+                    </button>
+
+                    {/* Edit */}
+                    <button className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-forest text-forest text-sm font-semibold hover:bg-forest/10 transition-colors">
+                      <Edit size={15} />
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

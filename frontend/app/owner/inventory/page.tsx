@@ -79,29 +79,29 @@ export default function OwnerInventoryPage() {
     <div className="p-4 md:p-8 flex flex-col gap-6 w-full max-w-7xl mx-auto pb-20">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Cafe Inventory</h1>
+          <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Inventory</h1>
           <p className="text-sm text-ink-soft mt-1">Manage stock levels for your assigned cafe.</p>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border border-border shadow-card p-4">
+      <div className="bg-white rounded-2xl border border-border shadow-card p-4">
         <h2 className="font-semibold text-ink mb-3 flex items-center gap-2"><Plus size={18} /> {editingId ? 'Edit item' : 'Add item'}</h2>
         <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
-          <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Item name" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron md:col-span-2" />
-          <input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} placeholder="Unit" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-          <input type="number" min={0} step="0.01" value={form.current_stock} onChange={(event) => setForm({ ...form, current_stock: event.target.value })} placeholder="Stock" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-          <input type="number" min={0} step="0.01" value={form.min_threshold} onChange={(event) => setForm({ ...form, min_threshold: event.target.value })} placeholder="Min" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-          <input type="number" min={0} step="0.01" value={form.cost_per_unit} onChange={(event) => setForm({ ...form, cost_per_unit: event.target.value })} placeholder="Cost" className="h-11 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
+          <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Item name" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron md:col-span-2" />
+          <input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} placeholder="Unit" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+          <input type="number" min={0} step="0.01" value={form.current_stock} onChange={(event) => setForm({ ...form, current_stock: event.target.value })} placeholder="Stock" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+          <input type="number" min={0} step="0.01" value={form.min_threshold} onChange={(event) => setForm({ ...form, min_threshold: event.target.value })} placeholder="Min" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+          <input type="number" min={0} step="0.01" value={form.cost_per_unit} onChange={(event) => setForm({ ...form, cost_per_unit: event.target.value })} placeholder="Cost" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
         </div>
         <div className="mt-3 flex gap-2">
-          <button onClick={saveItem} disabled={saving || !form.name.trim()} className="min-h-11 px-4 rounded-lg bg-forest text-white font-semibold disabled:opacity-60">
+          <button onClick={saveItem} disabled={saving || !form.name.trim()} className="h-11 px-4 rounded-2xl bg-saffron text-white font-semibold hover:bg-saffron/90 transition-colors disabled:opacity-60">
             {saving ? 'Saving...' : editingId ? 'Update item' : 'Add item'}
           </button>
-          {editingId && <button onClick={resetForm} className="min-h-11 px-4 rounded-lg border border-border font-semibold">Cancel</button>}
+          {editingId && <button onClick={resetForm} className="min-h-11 px-4 rounded-2xl border border-border font-semibold">Cancel</button>}
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border border-border shadow-card overflow-hidden overflow-x-auto">
+      <div className="bg-white rounded-2xl border border-border shadow-card overflow-hidden overflow-x-auto">
         <table className="w-full text-left min-w-[680px]">
           <thead className="bg-paper border-b border-border text-sm text-ink-soft">
             <tr>
@@ -135,9 +135,9 @@ export default function OwnerInventoryPage() {
                   </td>
                   <td className="p-4">
                     <div className="flex gap-2">
-                      <button onClick={() => adjustStock(item, -1)} className="min-h-9 min-w-9 rounded-lg border border-border font-bold">-</button>
-                      <button onClick={() => adjustStock(item, 1)} className="min-h-9 min-w-9 rounded-lg border border-border font-bold">+</button>
-                      <button onClick={() => startEdit(item)} className="min-h-9 px-3 rounded-lg bg-paper-dark font-semibold">Edit</button>
+                      <button onClick={() => adjustStock(item, -1)} className="min-h-9 min-w-9 rounded-2xl border border-border font-bold">-</button>
+                      <button onClick={() => adjustStock(item, 1)} className="min-h-9 min-w-9 rounded-2xl border border-border font-bold">+</button>
+                      <button onClick={() => startEdit(item)} className="min-h-9 px-3 rounded-2xl bg-paper-dark font-semibold">Edit</button>
                     </div>
                   </td>
                 </tr>
