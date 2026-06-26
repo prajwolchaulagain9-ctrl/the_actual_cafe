@@ -16,13 +16,13 @@ router = APIRouter(prefix="/customers", tags=["customers"])
 @router.get("", response_model=list[CustomerResponse])
 async def list_customers(db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[Customer]:
     return (
-        await db.execute(select(Customer).order_by(Customer.created_at.desc()))
+        await db.execute(select(Customer).where(Customer.cafe_id == user.cafe_id).order_by(Customer.created_at.desc()))
     ).scalars().all()
 
 
 @router.post("", response_model=CustomerResponse)
 async def create_customer(payload: CustomerCreate, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> Customer:
-    customer = Customer(**payload.model_dump())
+    customer = Customer(**payload.model_dump(), cafe_id=user.cafe_id)
     db.add(customer)
     await db.commit()
     await db.refresh(customer)
@@ -32,14 +32,14 @@ async def create_customer(payload: CustomerCreate, db: AsyncSession = Depends(ge
 @router.get("/{customer_id}", response_model=CustomerResponse)
 async def get_customer(customer_id: uuid.UUID, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Customer:
     customer = await db.get(Customer, customer_id)
-    if not customer:
+    if not customer or customer.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     return customer
 
 
 async def _khata(customer_id: uuid.UUID, tx_type: KhataTransactionType, payload: KhataTransactionRequest, request: Request, db: AsyncSession, staff: User) -> Customer:
     customer = await db.get(Customer, customer_id)
-    if not customer:
+    if not customer or customer.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     if tx_type == KhataTransactionType.charge:
         customer.khata_balance += payload.amount

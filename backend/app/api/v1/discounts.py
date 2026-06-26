@@ -30,10 +30,13 @@ def compute_discount_amount(discount: Discount, order_total: Decimal) -> Decimal
     return money(min(amount, order_total))
 
 
-async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decimal, customer_user_id: uuid.UUID | None = None) -> Discount:
+async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decimal, cafe_id: uuid.UUID | None = None, customer_user_id: uuid.UUID | None = None) -> Discount:
     """Look up an active, in-window discount usable for order_total, or raise 400."""
     normalized = code.strip().upper()
-    discount = (await db.execute(select(Discount).where(Discount.code == normalized))).scalar_one_or_none()
+    filters = [Discount.code == normalized]
+    if cafe_id is not None:
+        filters.append(Discount.cafe_id == cafe_id)
+    discount = (await db.execute(select(Discount).where(*filters))).scalar_one_or_none()
     if not discount:
         raise HTTPException(status_code=400, detail={"code": "INVALID_COUPON", "message": "Invalid coupon code."})
     if not discount.is_active:
@@ -56,11 +59,11 @@ async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decim
 
 
 @router.get("", response_model=list[DiscountResponse])
-async def list_discounts(db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> list[Discount]:
+async def list_discounts(db: AsyncSession = Depends(get_db), admin: User = Depends(require_cafe_manager)) -> list[Discount]:
     return (
         await db.execute(
             select(Discount)
-            .where(Discount.customer_user_id.is_(None))
+            .where(Discount.cafe_id == admin.cafe_id, Discount.customer_user_id.is_(None))
             .order_by(Discount.valid_to.desc())
         )
     ).scalars().all()
@@ -74,9 +77,9 @@ async def create_discount(
     admin: User = Depends(require_cafe_manager),
 ) -> Discount:
     code = payload.code.strip().upper()
-    if (await db.execute(select(Discount).where(Discount.code == code))).scalar_one_or_none():
+    if (await db.execute(select(Discount).where(Discount.code == code, Discount.cafe_id == admin.cafe_id))).scalar_one_or_none():
         raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": f'Coupon "{code}" already exists.'})
-    discount = Discount(**payload.model_dump())
+    discount = Discount(**payload.model_dump(), cafe_id=admin.cafe_id)
     db.add(discount)
     await write_audit_log(db, request=request, action="discount.created", status=AuditStatus.success, actor=admin, resource_type="discount", resource_id=code)
     await db.commit()
@@ -93,7 +96,7 @@ async def update_discount(
     admin: User = Depends(require_cafe_manager),
 ) -> Discount:
     discount = await db.get(Discount, discount_id)
-    if not discount:
+    if not discount or discount.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Coupon not found."})
     values = payload.model_dump(exclude_unset=True)
     new_type = values.get("type", discount.type)
@@ -118,7 +121,7 @@ async def delete_discount(
     admin: User = Depends(require_cafe_manager),
 ) -> dict[str, str]:
     discount = await db.get(Discount, discount_id)
-    if not discount:
+    if not discount or discount.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Coupon not found."})
     used = (await db.execute(select(Order.id).where(Order.discount_code == discount.id).limit(1))).scalar_one_or_none()
     if used or discount.uses_count > 0:
@@ -138,7 +141,7 @@ async def validate_discount_route(
     db: AsyncSession = Depends(get_db),
     _: User | None = Depends(get_optional_current_user),
 ) -> DiscountValidateResponse:
-    discount = await resolve_valid_discount(db, payload.code, payload.order_total, _.id if _ else None)
+    discount = await resolve_valid_discount(db, payload.code, payload.order_total, cafe_id=_.cafe_id if _ else None, customer_user_id=_.id if _ else None)
     discount_amount = compute_discount_amount(discount, payload.order_total)
     return DiscountValidateResponse(
         code=discount.code,

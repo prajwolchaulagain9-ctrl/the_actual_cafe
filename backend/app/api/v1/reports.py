@@ -54,11 +54,12 @@ async def platform_summary(
 @router.get("/summary")
 @limiter.limit("30/minute")
 async def summary(request: Request, date_from: datetime | None = None, date_to: datetime | None = None, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> dict:
-    query = select(func.coalesce(func.sum(Order.grand_total), 0), func.count(Order.id), func.coalesce(func.avg(Order.grand_total), 0))
+    filters = [Order.cafe_id == user.cafe_id]
     if date_from:
-        query = query.where(Order.created_at >= date_from)
+        filters.append(Order.created_at >= date_from)
     if date_to:
-        query = query.where(Order.created_at <= date_to)
+        filters.append(Order.created_at <= date_to)
+    query = select(func.coalesce(func.sum(Order.grand_total), 0), func.count(Order.id), func.coalesce(func.avg(Order.grand_total), 0)).where(*filters)
     revenue, orders, avg_order = (await db.execute(query)).one()
     return {"revenue": revenue, "orders": orders, "avg_order_value": avg_order}
 
@@ -66,7 +67,7 @@ async def summary(request: Request, date_from: datetime | None = None, date_to: 
 @router.get("/payments")
 @limiter.limit("30/minute")
 async def payments(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(Order.payment_method, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).group_by(Order.payment_method))).all()
+    rows = (await db.execute(select(Order.payment_method, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).where(Order.cafe_id == user.cafe_id).group_by(Order.payment_method))).all()
     return [{"payment_method": method, "orders": count, "total": total} for method, count, total in rows]
 
 
@@ -84,6 +85,7 @@ async def items(request: Request, db: AsyncSession = Depends(get_db), user: User
             )
             .join(Order, OrderItem.order_id == Order.id)
             .join(MenuItem, OrderItem.menu_item_id == MenuItem.id)
+            .where(Order.cafe_id == user.cafe_id)
             .group_by(OrderItem.menu_item_id, MenuItem.name_en, MenuItem.name_ne)
             .order_by(func.sum(OrderItem.subtotal).desc())
         )
@@ -94,12 +96,12 @@ async def items(request: Request, db: AsyncSession = Depends(get_db), user: User
 @router.get("/staff")
 @limiter.limit("30/minute")
 async def staff(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(Order.waiter_id, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).group_by(Order.waiter_id))).all()
+    rows = (await db.execute(select(Order.waiter_id, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).where(Order.cafe_id == user.cafe_id).group_by(Order.waiter_id))).all()
     return [{"waiter_id": waiter_id, "orders": count, "total": total} for waiter_id, count, total in rows]
 
 
 @router.get("/hourly-heatmap")
 @limiter.limit("30/minute")
 async def hourly_heatmap(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(func.extract("hour", Order.created_at), func.count(Order.id)).group_by(func.extract("hour", Order.created_at)))).all()
+    rows = (await db.execute(select(func.extract("hour", Order.created_at), func.count(Order.id)).where(Order.cafe_id == user.cafe_id).group_by(func.extract("hour", Order.created_at)))).all()
     return [{"hour": int(hour), "orders": count} for hour, count in rows]

@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import hash_password, remember_password, require_cafe_manager, require_platform_admin
+from app.core.security import (
+    get_optional_current_user,
+    hash_password,
+    remember_password,
+    require_cafe_manager,
+    require_platform_admin,
+)
 from app.models.domain import (
     AuditStatus,
     Cafe,
@@ -47,8 +53,13 @@ from app.utils.audit import write_audit_log
 router = APIRouter(prefix="/cafe", tags=["cafe"])
 
 
-async def get_cafe_settings(db: AsyncSession) -> CafeSettings | None:
-    return (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
+async def get_cafe_settings(db: AsyncSession, cafe_id: uuid.UUID | None = None) -> CafeSettings | None:
+    query = select(CafeSettings)
+    if cafe_id is not None:
+        query = query.where(CafeSettings.cafe_id == cafe_id)
+    else:
+        query = query.order_by(CafeSettings.id).limit(1)
+    return (await db.execute(query)).scalar_one_or_none()
 
 
 def _profile_from_settings(settings: CafeSettings) -> CafeProfileResponse:
@@ -66,8 +77,11 @@ def _profile_from_settings(settings: CafeSettings) -> CafeProfileResponse:
 
 
 @router.get("/profile", response_model=CafeProfileResponse)
-async def get_cafe_profile(db: AsyncSession = Depends(get_db)) -> CafeProfileResponse:
-    settings = await get_cafe_settings(db)
+async def get_cafe_profile(
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+) -> CafeProfileResponse:
+    settings = await get_cafe_settings(db, user.cafe_id if user and user.cafe_id else None)
     if not settings:
         raise HTTPException(status_code=404, detail={"code": "NO_CAFE", "message": "No cafe profile is configured."})
     return _profile_from_settings(settings)
@@ -80,9 +94,9 @@ async def update_cafe_profile(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_manager),
 ) -> CafeProfileResponse:
-    settings = await get_cafe_settings(db)
+    settings = await get_cafe_settings(db, admin.cafe_id)
     if not settings:
-        settings = CafeSettings(cafe_name=payload.name or "My Cafe")
+        settings = CafeSettings(cafe_id=admin.cafe_id, cafe_name=payload.name or "My Cafe")
         db.add(settings)
         await db.flush()
     old_value = _profile_from_settings(settings).model_dump(mode="json")
@@ -121,30 +135,40 @@ async def get_public_menu(
     table_id: uuid.UUID | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> PublicMenuResponse:
-    settings = await get_cafe_settings(db)
     table = None
+    cafe_id = None
     if table_id:
         table = (await db.execute(select(Table).where(Table.id == table_id))).scalar_one_or_none()
         if not table:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
-    categories = (
-        await db.execute(
-            select(Category)
-            .where(Category.is_active.is_(True))
-            .order_by(Category.sort_order, Category.name_en)
-        )
-    ).scalars().all()
-    items = (
-        await db.execute(
-            select(MenuItem)
-            .where(MenuItem.is_available.is_(True))
-            .order_by(MenuItem.name_en)
-        )
-    ).scalars().all()
+        cafe_id = table.cafe_id
+
+    settings = await get_cafe_settings(db, cafe_id)
+
+    categories_query = (
+        select(Category)
+        .where(Category.is_active.is_(True))
+        .order_by(Category.sort_order, Category.name_en)
+    )
+    items_query = (
+        select(MenuItem)
+        .where(MenuItem.is_available.is_(True))
+        .order_by(MenuItem.name_en)
+    )
+    if cafe_id is not None:
+        categories_query = categories_query.where(Category.cafe_id == cafe_id)
+        items_query = items_query.where(MenuItem.cafe_id == cafe_id)
+
+    categories = (await db.execute(categories_query)).scalars().all()
+    items = (await db.execute(items_query)).scalars().all()
+
+    review_filters = [Review.status == ReviewStatus.published]
+    if cafe_id is not None:
+        review_filters.append(Review.cafe_id == cafe_id)
     rating_row = (
         await db.execute(
             select(func.avg(Review.rating), func.count(Review.id)).where(
-                Review.status == ReviewStatus.published,
+                *review_filters
             )
         )
     ).one()
@@ -235,6 +259,7 @@ async def create_cafe_owner_account(
     await remember_password(db, owner, owner_password_hash)
 
     settings_row = CafeSettings(
+        cafe_id=cafe.id,
         cafe_name=cafe_name.strip(),
         email=owner_email,
         phone=owner_phone,

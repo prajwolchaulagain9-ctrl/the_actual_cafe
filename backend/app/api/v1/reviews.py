@@ -27,7 +27,9 @@ async def list_reviews(
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
+    if user and user.cafe_id:
+        query = query.where(Review.cafe_id == user.cafe_id)
     if status:
         query = query.where(Review.status == status)
     elif not user or (not user_is_platform_admin(user) and not is_manager):
@@ -44,11 +46,13 @@ async def create_review(
 ) -> ReviewResponse:
     if user.role != UserRole.customer:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only customers can submit reviews."})
+    cafe_id = user.cafe_id
     if payload.order_id:
         order = await db.get(Order, payload.order_id)
         if not order or order.customer_user_id != user.id:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You can only review your own orders."})
-    review = Review(customer_user_id=user.id, **payload.model_dump())
+        cafe_id = order.cafe_id
+    review = Review(cafe_id=cafe_id, customer_user_id=user.id, **payload.model_dump())
     db.add(review)
     await write_audit_log(
         db,
@@ -78,7 +82,7 @@ async def moderate_review(
     review = (
         await db.execute(select(Review).where(Review.id == review_id).options(selectinload(Review.customer_user)))
     ).scalar_one_or_none()
-    if not review:
+    if not review or review.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Review not found."})
     old_value = {"status": review.status.value}
     review.status = payload.status
@@ -109,7 +113,7 @@ async def reply_to_review(
     review = (
         await db.execute(select(Review).where(Review.id == review_id).options(selectinload(Review.customer_user)))
     ).scalar_one_or_none()
-    if not review:
+    if not review or review.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Review not found."})
     old_value = {"owner_reply": review.owner_reply}
     review.owner_reply = payload.owner_reply

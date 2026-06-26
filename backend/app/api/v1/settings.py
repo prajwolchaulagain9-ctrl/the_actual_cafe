@@ -12,8 +12,10 @@ from app.utils.audit import write_audit_log
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 
-async def get_cafe_settings(db: AsyncSession) -> CafeSettings | None:
-    return (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
+async def get_cafe_settings(db: AsyncSession, cafe_id) -> CafeSettings | None:
+    return (
+        await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe_id))
+    ).scalar_one_or_none()
 
 
 def settings_response(settings: CafeSettings) -> SettingsResponse:
@@ -41,7 +43,9 @@ def settings_response(settings: CafeSettings) -> SettingsResponse:
 
 @router.get("", response_model=SettingsResponse)
 async def get_settings_route(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> SettingsResponse:
-    settings = await get_cafe_settings(db)
+    if not user.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not assigned to this user."})
+    settings = await get_cafe_settings(db, user.cafe_id)
     if not settings:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     return settings_response(settings)
@@ -55,12 +59,15 @@ async def update_settings(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_manager),
 ) -> SettingsResponse:
+    if not admin.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not assigned to this user."})
     if not x_admin_password or not verify_password(x_admin_password, admin.password_hash):
         raise HTTPException(status_code=403, detail={"code": "ELEVATED_CONFIRMATION_REQUIRED", "message": "You don't have permission to do this."})
-    settings = await get_cafe_settings(db)
+    settings = await get_cafe_settings(db, admin.cafe_id)
     if not settings:
-        settings = CafeSettings(cafe_name=payload.cafe_name)
+        settings = CafeSettings(cafe_id=admin.cafe_id, cafe_name=payload.cafe_name)
         db.add(settings)
+        await db.flush()
     old_value = settings_response(settings).model_dump(mode="json") if settings.cafe_name else None
     for key, value in payload.model_dump(exclude={"pan_number", "esewa_id", "khalti_public_key"}).items():
         setattr(settings, key, value)
@@ -70,7 +77,7 @@ async def update_settings(
         settings.esewa_id = encrypt_value(payload.esewa_id)
     if payload.khalti_public_key is not None:
         settings.khalti_public_key = encrypt_value(payload.khalti_public_key)
-    await write_audit_log(db, request=request, action="settings.updated", status=AuditStatus.success, actor=admin, resource_type="settings", resource_id="1", old_value=old_value, new_value=settings_response(settings).model_dump(mode="json"))
+    await write_audit_log(db, request=request, action="settings.updated", status=AuditStatus.success, actor=admin, resource_type="settings", resource_id=str(settings.id), old_value=old_value, new_value=settings_response(settings).model_dump(mode="json"))
     await db.commit()
     await db.refresh(settings)
     return settings_response(settings)

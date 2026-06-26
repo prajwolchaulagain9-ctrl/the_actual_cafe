@@ -160,6 +160,7 @@ async def list_orders(
     query = (
         select(Order)
         .options(selectinload(Order.items).selectinload(OrderItem.menu_item), selectinload(Order.table))
+        .where(Order.cafe_id == user.cafe_id)
         .order_by(Order.created_at.desc())
         .limit(limit)
         .offset(offset)
@@ -200,6 +201,10 @@ async def create_order(
         if not table:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
 
+    cafe_id = table.cafe_id if table else (user.cafe_id if user else None)
+    if cafe_id is None:
+        raise HTTPException(status_code=400, detail={"code": "BAD_REQUEST", "message": "Could not determine cafe."})
+
     if not table_id and payload.order_type.value == "dine_in":
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
     if payload.guest_session_id and not qr_context:
@@ -220,6 +225,7 @@ async def create_order(
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
 
     order = Order(
+        cafe_id=cafe_id,
         table_id=table_id,
         waiter_id=user.id if is_waiter_user(user) else None,
         customer_user_id=user.id if is_customer_user(user) else None,
@@ -250,7 +256,7 @@ async def create_order(
     order = await load_order_or_404(db, order.id)
     await recalculate_order(db, order)
     if payload.discount_code:
-        discount = await resolve_valid_discount(db, payload.discount_code, order.subtotal)
+        discount = await resolve_valid_discount(db, payload.discount_code, order.subtotal, cafe_id=order.cafe_id)
         order.discount_amount = compute_discount_amount(discount, order.subtotal)
         order.discount_code = discount.id
         discount.uses_count += 1
@@ -435,6 +441,7 @@ async def pay_order(
                 else:
                     order_user = (await db.execute(select(User).where(User.id == order.customer_user_id))).scalar_one_or_none()
                     customer = Customer(
+                        cafe_id=order.cafe_id,
                         user_id=order.customer_user_id,
                         name=order_user.name if order_user else "Unknown",
                         phone=order_user.phone if order_user else "",

@@ -16,13 +16,15 @@ router = APIRouter(prefix="/inventory", tags=["inventory"])
 @router.get("", response_model=list[InventoryResponse])
 async def list_inventory(db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> list[Inventory]:
     return (
-        await db.execute(select(Inventory).order_by(Inventory.name))
+        await db.execute(
+            select(Inventory).where(Inventory.cafe_id == staff.cafe_id).order_by(Inventory.name)
+        )
     ).scalars().all()
 
 
 @router.post("", response_model=InventoryResponse)
 async def create_inventory(payload: InventoryCreate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Inventory:
-    item = Inventory(**payload.model_dump())
+    item = Inventory(**payload.model_dump(), cafe_id=staff.cafe_id)
     db.add(item)
     await write_audit_log(db, request=request, action="inventory.created", status=AuditStatus.success, actor=staff, resource_type="inventory", resource_id=str(item.id))
     await db.commit()
@@ -33,7 +35,7 @@ async def create_inventory(payload: InventoryCreate, request: Request, db: Async
 @router.put("/{inventory_id}", response_model=InventoryResponse)
 async def update_inventory(inventory_id: uuid.UUID, payload: InventoryUpdate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Inventory:
     item = await db.get(Inventory, inventory_id)
-    if not item:
+    if not item or item.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = InventoryResponse.model_validate(item).model_dump(mode="json")
     for key, value in payload.model_dump(exclude_unset=True).items():
@@ -47,7 +49,7 @@ async def update_inventory(inventory_id: uuid.UUID, payload: InventoryUpdate, re
 @router.patch("/{inventory_id}/stock", response_model=InventoryResponse)
 async def update_stock(inventory_id: uuid.UUID, payload: InventoryUpdate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_cafe_manager)) -> Inventory:
     item = await db.get(Inventory, inventory_id)
-    if not item:
+    if not item or item.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     if payload.current_stock is None:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "current_stock is required."})

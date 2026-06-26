@@ -21,7 +21,11 @@ async def list_tables(
     user: User = Depends(require_staff),
 ) -> list[Table]:
     return (
-        await db.execute(select(Table).order_by(Table.floor, Table.name))
+        await db.execute(
+            select(Table)
+            .where(Table.cafe_id == user.cafe_id)
+            .order_by(Table.floor, Table.name)
+        )
     ).scalars().all()
 
 
@@ -32,7 +36,7 @@ async def create_table(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> Table:
-    table = Table(**payload.model_dump(), qr_token=secrets.token_hex(16))
+    table = Table(**payload.model_dump(), qr_token=secrets.token_hex(16), cafe_id=admin.cafe_id)
     db.add(table)
     await write_audit_log(db, request=request, action="table.created", status=AuditStatus.success, actor=admin, resource_type="table", resource_id=str(table.id))
     await db.commit()
@@ -49,7 +53,7 @@ async def update_table(
     admin: User = Depends(require_cafe_owner),
 ) -> Table:
     table = await db.get(Table, table_id)
-    if not table:
+    if not table or table.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = TableResponse.model_validate(table).model_dump(mode="json")
     for key, value in payload.model_dump(exclude_unset=True).items():
@@ -69,7 +73,7 @@ async def update_table_status(
     staff: User = Depends(require_staff),
 ) -> Table:
     table = await db.get(Table, table_id)
-    if not table:
+    if not table or table.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = {"status": table.status.value}
     table.status = payload.status
@@ -95,7 +99,7 @@ async def regenerate_table_qr(
     admin: User = Depends(require_cafe_owner),
 ) -> QrRegenerateResponse:
     table = await db.get(Table, table_id)
-    if not table:
+    if not table or table.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     table.qr_token = secrets.token_hex(16)
     await write_audit_log(

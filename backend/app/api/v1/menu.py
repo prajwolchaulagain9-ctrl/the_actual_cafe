@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import get_optional_current_user, require_cafe_owner
+from app.core.security import require_cafe_owner, require_staff
 from app.models.domain import AuditStatus, Category, MenuItem, User
 from app.schemas.menu import (
     CategoryCreate,
@@ -41,11 +41,13 @@ def configure_cloudinary(settings: Settings) -> None:
 @router.get("/categories", response_model=list[CategoryResponse])
 async def list_categories(
     db: AsyncSession = Depends(get_db),
-    user: User | None = Depends(get_optional_current_user),
+    user: User = Depends(require_staff),
 ) -> list[Category]:
     return (
         await db.execute(
-            select(Category).order_by(Category.sort_order, Category.name_en)
+            select(Category)
+            .where(Category.cafe_id == user.cafe_id)
+            .order_by(Category.sort_order, Category.name_en)
         )
     ).scalars().all()
 
@@ -57,7 +59,7 @@ async def create_category(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> Category:
-    category = Category(**payload.model_dump())
+    category = Category(**payload.model_dump(), cafe_id=admin.cafe_id)
     db.add(category)
     await write_audit_log(db, request=request, action="category.created", status=AuditStatus.success, actor=admin, resource_type="category", resource_id=str(category.id), new_value=payload.model_dump())
     await db.commit()
@@ -75,6 +77,8 @@ async def update_category(
 ) -> Category:
     category = await db.get(Category, category_id)
     if not category:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    if category.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = CategoryResponse.model_validate(category).model_dump(mode="json")
     for key, value in payload.model_dump(exclude_unset=True).items():
@@ -95,6 +99,8 @@ async def delete_category(
     category = await db.get(Category, category_id)
     if not category:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    if category.cafe_id != admin.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     await db.delete(category)
     await write_audit_log(db, request=request, action="category.deleted", status=AuditStatus.success, actor=admin, resource_type="category", resource_id=str(category_id))
     await db.commit()
@@ -107,9 +113,9 @@ async def list_menu_items(
     available_only: bool = Query(default=True),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
-    user: User | None = Depends(get_optional_current_user),
+    user: User = Depends(require_staff),
 ) -> list[MenuItem]:
-    query = select(MenuItem).order_by(MenuItem.name_en)
+    query = select(MenuItem).where(MenuItem.cafe_id == user.cafe_id).order_by(MenuItem.name_en)
     if available_only:
         query = query.where(MenuItem.is_available.is_(True))
     return (await db.execute(query)).scalars().all()
@@ -124,9 +130,9 @@ async def create_menu_item(
     admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     category = await db.get(Category, payload.category_id)
-    if not category:
+    if not category or category.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Category not found."})
-    item = MenuItem(**payload.model_dump(), created_by=admin.id)
+    item = MenuItem(**payload.model_dump(), created_by=admin.id, cafe_id=admin.cafe_id)
     db.add(item)
     await write_audit_log(db, request=request, action="menu_item.created", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), new_value=payload.model_dump(mode="json"))
     await db.commit()
@@ -143,11 +149,11 @@ async def update_menu_item(
     admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     item = await db.get(MenuItem, item_id)
-    if not item:
+    if not item or item.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     if payload.category_id:
         category = await db.get(Category, payload.category_id)
-        if not category:
+        if not category or category.cafe_id != admin.cafe_id:
             raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Category not found."})
     old_value = MenuItemResponse.model_validate(item).model_dump(mode="json")
     for key, value in payload.model_dump(exclude_unset=True).items():
@@ -167,7 +173,7 @@ async def delete_menu_item(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
     item = await db.get(MenuItem, item_id)
-    if not item:
+    if not item or item.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     public_id = item.image_public_id
     await db.delete(item)
@@ -188,7 +194,7 @@ async def toggle_menu_item(
     admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
     item = await db.get(MenuItem, item_id)
-    if not item:
+    if not item or item.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = {"is_available": item.is_available}
     item.is_available = payload.is_available

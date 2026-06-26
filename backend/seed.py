@@ -131,10 +131,11 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
         role = UserRole.waiter if index == 0 else (UserRole.kitchen_staff if index == 1 else UserRole.cashier)
         await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
 
-    settings = (await db.execute(select(CafeSettings).order_by(CafeSettings.id).limit(1))).scalar_one_or_none()
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe.id))).scalar_one_or_none()
     if not settings:
         db.add(
             CafeSettings(
+                cafe_id=cafe.id,
                 cafe_name=CAFE["name"],
                 cafe_name_ne=CAFE["name_ne"],
                 description=CAFE["description"],
@@ -148,19 +149,20 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
 
     category_map = {}
     for index, (name_en, name_ne) in enumerate(CAFE["categories"], start=1):
-        category = (await db.execute(select(Category).where(Category.name_en == name_en))).scalar_one_or_none()
+        category = (await db.execute(select(Category).where(Category.cafe_id == cafe.id, Category.name_en == name_en))).scalar_one_or_none()
         if not category:
-            category = Category(name_en=name_en, name_ne=name_ne, sort_order=index, is_active=True)
+            category = Category(name_en=name_en, name_ne=name_ne, sort_order=index, is_active=True, cafe_id=cafe.id)
             db.add(category)
             await db.flush()
         category_map[name_en] = category
 
     for category_name, name_en, name_ne, description, price, image_url in CAFE["items"]:
-        exists = (await db.execute(select(MenuItem).where(MenuItem.name_en == name_en))).scalar_one_or_none()
+        exists = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id, MenuItem.name_en == name_en))).scalar_one_or_none()
         if exists:
             continue
         db.add(
             MenuItem(
+                cafe_id=cafe.id,
                 category_id=category_map[category_name].id,
                 name_en=name_en,
                 name_ne=name_ne,
@@ -177,10 +179,11 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
 
     for table_number in range(1, 9):
         name = f"T-{table_number:02d}"
-        exists = (await db.execute(select(Table).where(Table.name == name))).scalar_one_or_none()
+        exists = (await db.execute(select(Table).where(Table.cafe_id == cafe.id, Table.name == name))).scalar_one_or_none()
         if not exists:
             db.add(
                 Table(
+                    cafe_id=cafe.id,
                     name=name,
                     capacity=random.choice([2, 4, 4, 6]),
                     floor="Main" if table_number <= 5 else "Patio",
@@ -196,10 +199,11 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
         ("Packaging Cups", "pcs", 420, 100, 8),
         ("Local Honey", "kg", 6, 2, 850),
     ]
-    if not (await db.execute(select(Inventory).limit(1))).scalar_one_or_none():
+    if not (await db.execute(select(Inventory).where(Inventory.cafe_id == cafe.id).limit(1))).scalar_one_or_none():
         for name, unit, stock, threshold, cost in inventory_names:
             db.add(
                 Inventory(
+                    cafe_id=cafe.id,
                     name=name,
                     unit=unit,
                     current_stock=Decimal(str(stock)),

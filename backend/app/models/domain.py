@@ -140,6 +140,7 @@ class Cafe(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     users: Mapped[list["User"]] = relationship(back_populates="cafe")
+    settings: Mapped["CafeSettings | None"] = relationship(back_populates="cafe", uselist=False)
 
 
 
@@ -167,6 +168,7 @@ class CafeRequest(Base):
     @validates("owner_email")
     def normalize_owner_email(self, _: str, value: str) -> str:
         return value.strip().lower()
+
 
 class User(Base):
     __tablename__ = "users"
@@ -219,21 +221,24 @@ class Category(Base):
     __tablename__ = "categories"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name_en: Mapped[str] = mapped_column(String(100), nullable=False)
     name_ne: Mapped[str] = mapped_column(String(100), nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
+    cafe: Mapped["Cafe"] = relationship()
     menu_items: Mapped[list["MenuItem"]] = relationship(back_populates="category")
 
-    __table_args__ = (UniqueConstraint("name_en", name="uq_categories_name_en"),)
+    __table_args__ = (UniqueConstraint("cafe_id", "name_en", name="uq_categories_cafe_name_en"),)
 
 
 class MenuItem(Base):
     __tablename__ = "menu_items"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id"), nullable=False, index=True)
     name_en: Mapped[str] = mapped_column(String(100), nullable=False)
     name_ne: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -263,6 +268,7 @@ class Table(Base):
     __tablename__ = "tables"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     floor: Mapped[str | None] = mapped_column(String(50))
@@ -275,7 +281,7 @@ class Table(Base):
 
     __table_args__ = (
         CheckConstraint("capacity > 0", name="ck_tables_capacity_positive"),
-        UniqueConstraint("name", name="uq_tables_name"),
+        UniqueConstraint("cafe_id", "name", name="uq_tables_cafe_name"),
     )
 
 
@@ -283,6 +289,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     table_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tables.id"), index=True)
     waiter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     customer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
@@ -372,6 +379,7 @@ class Customer(Base):
     __tablename__ = "customers"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
@@ -411,6 +419,7 @@ class Inventory(Base):
     __tablename__ = "inventory"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     unit: Mapped[str] = mapped_column(String(30), nullable=False)
     current_stock: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
@@ -437,6 +446,8 @@ class CafeSettings(Base):
     __tablename__ = "cafe_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, unique=True, index=True)
+    cafe: Mapped["Cafe"] = relationship(back_populates="settings")
     cafe_name: Mapped[str] = mapped_column(String(100), nullable=False)
     cafe_name_ne: Mapped[str | None] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(String(500))
@@ -462,7 +473,8 @@ class Discount(Base):
     __tablename__ = "discounts"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    code: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     type: Mapped[DiscountType] = mapped_column(Enum(DiscountType, name="discount_type"), nullable=False)
     value: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     min_order: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
@@ -476,6 +488,8 @@ class Discount(Base):
     @validates("code")
     def normalize_code(self, _: str, value: str) -> str:
         return value.strip().upper()
+
+    __table_args__ = (UniqueConstraint("cafe_id", "code", name="uq_discounts_cafe_code"),)
 
 
 class AuditLog(Base):
@@ -600,6 +614,7 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
     customer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"), index=True)
     menu_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("menu_items.id"), index=True)
