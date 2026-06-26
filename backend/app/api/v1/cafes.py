@@ -144,6 +144,8 @@ async def get_public_menu(
         cafe_id = table.cafe_id
 
     settings = await get_cafe_settings(db, cafe_id)
+    if cafe_id is None and settings is not None:
+        cafe_id = settings.cafe_id
 
     categories_query = (
         select(Category)

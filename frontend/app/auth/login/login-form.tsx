@@ -8,6 +8,8 @@ import { useAuthStore } from '@/store/authStore';
 import { RoleChip } from '@/components/shared';
 import { login, getMe, type UserResponse } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
+import api from '@/lib/api';
+import { getScanSession } from '@/lib/qrSession';
 
 type AuthError = {
   response?: {
@@ -92,6 +94,12 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         setCafeLoginToken(cafeLoginToken);
       }
       setShowRole(uppercaseRole);
+
+      // Re-record scan for streak if user came via QR
+      const qrSession = getScanSession();
+      if (qrSession) {
+        api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => null);
+      }
 
       setTimeout(() => {
         router.push(dashboardRouteForRole(uppercaseRole));
