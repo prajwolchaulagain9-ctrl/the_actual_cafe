@@ -21,6 +21,8 @@ ACCESS_COOKIE = "access_token"
 REFRESH_COOKIE = "refresh_token"
 CSRF_COOKIE = "csrf_token"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+_BLACKLIST_NEGATIVE_CACHE: dict[str, float] = {}
+_BLACKLIST_NEGATIVE_TTL_SECONDS = 30
 
 
 def utc_now() -> datetime:
@@ -172,7 +174,23 @@ async def blacklist_access_token(redis: Redis, payload: dict[str, Any]) -> None:
 
 
 async def is_blacklisted(redis: Redis, jti: str) -> bool:
-    return bool(await redis.exists(f"blacklist:{sanitize_redis_value(jti)}"))
+    safe_jti = sanitize_redis_value(jti)
+    now = utc_now().timestamp()
+    cached_until = _BLACKLIST_NEGATIVE_CACHE.get(safe_jti)
+    if cached_until and cached_until > now:
+        return False
+
+    blacklisted = bool(await redis.exists(f"blacklist:{safe_jti}"))
+    if blacklisted:
+        _BLACKLIST_NEGATIVE_CACHE.pop(safe_jti, None)
+        return True
+
+    _BLACKLIST_NEGATIVE_CACHE[safe_jti] = now + _BLACKLIST_NEGATIVE_TTL_SECONDS
+    if len(_BLACKLIST_NEGATIVE_CACHE) > 10_000:
+        expired = [key for key, expires_at in _BLACKLIST_NEGATIVE_CACHE.items() if expires_at <= now]
+        for key in expired:
+            _BLACKLIST_NEGATIVE_CACHE.pop(key, None)
+    return False
 
 
 async def enforce_password_policy(db: AsyncSession, user: User, new_password: str) -> None:

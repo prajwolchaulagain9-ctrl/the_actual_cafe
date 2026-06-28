@@ -13,7 +13,6 @@ engine = create_async_engine(
     max_overflow=20,
     pool_timeout=30,
     pool_recycle=1800,
-    pool_pre_ping=True,
     connect_args={"statement_cache_size": 0} if "supabase" in settings.database_url else {},
 )
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)

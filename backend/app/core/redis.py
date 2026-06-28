@@ -16,7 +16,7 @@ def sanitize_redis_value(value: str) -> str:
 async def get_redis_client() -> redis.Redis:
     global _redis
     if _redis is None:
-        _redis = redis.from_url(get_settings().redis_url, decode_responses=True)
+        _redis = redis.from_url(get_settings().redis_url, decode_responses=True, socket_connect_timeout=1, socket_timeout=1, health_check_interval=30)
     return _redis
 
 
