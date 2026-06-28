@@ -485,7 +485,7 @@ async def pay_order(
     for attempt in range(3):
         order = await load_order_or_404(db, order_id)
         ensure_order_access(order, user)
-        if OrderStatus.completed not in VALID_STATUS_TRANSITIONS.get(order.status, set()):
+        if order.status not in {OrderStatus.served, OrderStatus.billed}:
             raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
         if payload.discount_code and not order.discount_code:
             discount = await resolve_valid_discount(
