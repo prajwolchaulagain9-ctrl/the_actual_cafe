@@ -151,9 +151,7 @@ async def describe_unavailable_items(db: AsyncSession, menu_ids: list[uuid.UUID]
 
 
 async def next_bill_number(db: AsyncSession, cafe_id: uuid.UUID) -> str:
-    bind = db.get_bind()
-    if bind and bind.dialect.name == "postgresql":
-        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
     year = datetime.now(UTC).year
     count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None), Order.cafe_id == cafe_id))
     return f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"

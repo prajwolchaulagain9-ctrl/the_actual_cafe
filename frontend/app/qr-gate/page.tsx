@@ -89,10 +89,7 @@ export default function QrGatePage() {
       const { table, qr_token, customer_url } = res.data;
       storeScanSession(table.id, qr_token);
 
-      // Record scan event (fire-and-forget — non-blocking)
-      api.post('/scans/record', { qr_token: token, table_id: table.id }).catch(() => null);
-
-      // Navigate to the menu (customer_url already has ?qr= param)
+      await api.post('/scans/record', { qr_token: token, table_id: table.id }).catch(() => null);
       router.replace(customer_url);
     } catch {
       setState('error');
