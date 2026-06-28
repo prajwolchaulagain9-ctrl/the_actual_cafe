@@ -4,10 +4,10 @@ import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
-
 import { useAuthStore } from '@/store/authStore';
 
 const PUBLIC_CUSTOMER_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty'];
+const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -17,22 +17,31 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+
     async function checkAccess() {
       const session = getScanSession();
-      if (session) {
-        if (!cancelled) setAuthorized(true);
-        return;
-      }
 
-      // Allow access to non-menu customer pages if logged in
-      const isPublicRoute = PUBLIC_CUSTOMER_ROUTES.some((route) => pathname.startsWith(route));
-      if (isPublicRoute) {
-        try {
-          await getMe();
+      try {
+        const user = await getMe();
+        if (user.role !== 'customer') throw new Error('Not a customer');
+
+        if (!user.phone && pathname !== COMPLETE_PROFILE_ROUTE) {
+          if (!cancelled) {
+            setAuthorized(true);
+            router.replace(`${COMPLETE_PROFILE_ROUTE}?next=${encodeURIComponent(pathname)}`);
+          }
+          return;
+        }
+
+        const isPublicRoute = PUBLIC_CUSTOMER_ROUTES.some((route) => pathname.startsWith(route));
+        if (session || isPublicRoute || pathname === COMPLETE_PROFILE_ROUTE) {
           if (!cancelled) setAuthorized(true);
           return;
-        } catch {
-          // Not logged in — fall through to redirect
+        }
+      } catch {
+        if (session) {
+          if (!cancelled) setAuthorized(true);
+          return;
         }
       }
 
@@ -41,8 +50,11 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
         router.replace('/qr-gate');
       }
     }
+
     checkAccess();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [router, logout, pathname]);
 
   if (!authorized) return null;

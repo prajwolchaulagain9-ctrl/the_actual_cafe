@@ -34,6 +34,10 @@ class CustomerRegisterRequest(BaseModel):
         return value.strip().lower()
 
 
+
+class PhoneUpdateRequest(BaseModel):
+    phone: str = Field(pattern=r"^(97|98)\d{8}$")
+
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=128)

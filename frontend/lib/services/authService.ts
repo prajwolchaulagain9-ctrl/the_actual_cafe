@@ -42,6 +42,10 @@ export async function completeOAuthSignIn(ticket: string): Promise<{ message: st
   return res.data;
 }
 
+export async function updateMyPhone(phone: string): Promise<UserResponse> {
+  const res = await api.patch('/auth/me/phone', { phone });
+  return res.data.user;
+}
 // POST /api/v1/auth/logout
 export async function logout(): Promise<void> {
   await api.post('/auth/logout');

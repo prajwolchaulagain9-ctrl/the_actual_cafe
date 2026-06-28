@@ -1,0 +1,121 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader2, Phone, UserRound } from 'lucide-react';
+import { getMe, updateMyPhone } from '@/lib/services/authService';
+import { useAuthStore } from '@/store/authStore';
+
+export default function CompleteCustomerProfilePage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { setUser } = useAuthStore();
+  const [phone, setPhone] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const next = searchParams?.get('next') || '/customer/dashboard';
+
+  useEffect(() => {
+    let cancelled = false;
+    getMe()
+      .then((user) => {
+        if (cancelled) return;
+        if (user.role !== 'customer') {
+          router.replace('/qr-gate');
+          return;
+        }
+        if (user.phone) {
+          router.replace(next);
+          return;
+        }
+        setUser({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role.toUpperCase() as 'CUSTOMER',
+          cafe_id: user.cafe_id,
+        });
+      })
+      .catch(() => router.replace('/auth/login'))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [next, router, setUser]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!/^(97|98)\d{8}$/.test(phone)) {
+      setError('Enter a valid Nepali mobile number.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const user = await updateMyPhone(phone);
+      setUser({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role.toUpperCase() as 'CUSTOMER',
+        cafe_id: user.cafe_id,
+      });
+      router.replace(next);
+    } catch {
+      setError('Could not save your phone number. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-paper flex items-center justify-center px-4">
+        <Loader2 size={26} className="animate-spin text-saffron" />
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-paper flex items-center justify-center px-4 font-jakarta">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-paper border border-border rounded-2xl shadow-card p-6">
+        <div className="w-12 h-12 rounded-xl bg-saffron-light text-saffron flex items-center justify-center mb-4">
+          <UserRound size={22} />
+        </div>
+        <h1 className="font-fraunces text-2xl font-bold text-ink">Complete Profile</h1>
+        <p className="mt-1 text-sm text-ink-soft">Add your phone number so this cafe can recognize your visits and rewards.</p>
+
+        <label className="mt-5 block text-xs font-bold uppercase tracking-widest text-ink-soft" htmlFor="customer-phone">
+          Phone Number
+        </label>
+        <div className="mt-2 relative">
+          <Phone size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+          <input
+            id="customer-phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+            inputMode="numeric"
+            autoComplete="tel"
+            placeholder="98XXXXXXXX"
+            className="w-full h-12 rounded-xl border border-border bg-paper pl-10 pr-3 text-ink outline-none focus:border-saffron"
+            required
+          />
+        </div>
+        {error && <p className="mt-3 text-sm text-crimson">{error}</p>}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="mt-5 w-full h-12 rounded-xl bg-saffron text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-70"
+        >
+          {saving && <Loader2 size={17} className="animate-spin" />}
+          Save and Continue
+        </button>
+      </form>
+    </main>
+  );
+}

@@ -48,6 +48,7 @@ from app.schemas.auth import (
     OtpSendRequest,
     OtpVerifyRequest,
     PasswordChangeRequest,
+    PhoneUpdateRequest,
     PasswordSetRequest,
     ResetPasswordRequest,
     UserResponse,
@@ -439,6 +440,22 @@ async def logout(
 
 @router.get("/me", response_model=AuthMeResponse)
 async def me(current_user: User = Depends(get_current_user)) -> AuthMeResponse:
+    return AuthMeResponse(user=UserResponse.model_validate(current_user))
+
+
+@router.patch("/me/phone", response_model=AuthMeResponse)
+async def update_my_phone(
+    request: Request,
+    payload: PhoneUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AuthMeResponse:
+    if current_user.role != UserRole.customer:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only customers can update this profile field."})
+    current_user.phone = payload.phone
+    await write_audit_log(db, request=request, action="auth.phone_updated", status=AuditStatus.success, actor=current_user)
+    await db.commit()
+    await db.refresh(current_user)
     return AuthMeResponse(user=UserResponse.model_validate(current_user))
 
 
