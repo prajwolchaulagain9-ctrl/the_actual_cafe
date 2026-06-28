@@ -3,20 +3,9 @@ import { useEffect, useState, useMemo } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, ClipboardList } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse } from '@/lib/services/orderService';
-import { Toast, type ToastType } from '@/components/shared';
+import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
 
 type FilterTab = 'all' | 'pending' | 'preparing' | 'ready' | 'completed';
-
-const STATUS_BADGE: Record<string, string> = {
-  pending:   'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-turmeric-light text-turmeric',
-  confirmed: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
-  preparing: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
-  ready:     'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-forest/10 text-forest',
-  served:    'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-saffron/10 text-saffron',
-  billed:    'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink-soft',
-  completed: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-forest/10 text-forest',
-  cancelled: 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-crimson-light text-crimson',
-};
 
 const FILTER_TABS: { key: FilterTab; label: string }[] = [
   { key: 'all',       label: 'All' },
@@ -119,7 +108,7 @@ export default function OrdersPage() {
               onClick={() => setActiveTab(tab.key)}
               className={
                 activeTab === tab.key
-                  ? 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-ink shadow-sm transition-all inline-flex items-center gap-1.5'
+                  ? 'px-4 py-2 rounded-lg text-sm font-semibold bg-paper text-ink shadow-sm transition-all inline-flex items-center gap-1.5'
                   : 'px-4 py-2 rounded-lg text-sm font-semibold text-ink-soft hover:text-ink transition-colors inline-flex items-center gap-1.5'
               }
             >
@@ -141,7 +130,7 @@ export default function OrdersPage() {
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-card">
+      <div className="bg-paper border border-border rounded-2xl overflow-hidden shadow-card">
         <table className="w-full text-left min-w-[700px]">
           <thead className="bg-paper border-b border-border">
             <tr>
@@ -191,10 +180,7 @@ export default function OrdersPage() {
                     <span className="font-bold text-ink">₨ {Number(order.grand_total).toLocaleString()}</span>
                   </td>
                   <td className="px-4 py-3 text-sm text-ink">
-                    <span className={STATUS_BADGE[order.status] || 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink-soft'}>
-                      <CheckCircle2 size={11} className="mr-1" />
-                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                    </span>
+                    <StatusBadge status={order.status as BadgeStatus} size="sm" />
                   </td>
                   <td className="px-4 py-3 text-sm text-ink">
                     {order.status === 'ready' && (

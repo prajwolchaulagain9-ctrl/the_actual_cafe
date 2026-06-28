@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_FLOOR
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import (
@@ -120,14 +120,22 @@ async def redemption_preview(
     }
 
 
-async def apply_redemption_to_order(db: AsyncSession, *, order: Order, user_id: uuid.UUID, points_requested: int) -> None:
+async def apply_redemption_to_order(db: AsyncSession, *, order: Order, user_id: uuid.UUID, points_requested: int) -> dict | None:
+    """Apply a points redemption to the order. Returns a small result dict
+    (applied_points, discount_amount, message) so callers can tell the customer
+    what happened — or None when no redemption was requested."""
     if points_requested <= 0:
-        return
+        return None
+    # Serialize redemptions for this user so two concurrent orders cannot both
+    # pass the balance check and spend more points than the customer has.
+    bind = db.get_bind()
+    if bind and bind.dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"loyalty:redeem:{user_id}"})
     preview = await redemption_preview(db, user_id=user_id, order_total=Decimal(order.grand_total), points_requested=points_requested)
     applied_points = int(preview["applied_points"])
     discount = Decimal(preview["discount_amount"])
     if applied_points <= 0 or discount <= 0:
-        return
+        return {"applied_points": 0, "discount_amount": Decimal("0.00"), "message": str(preview["message"])}
     rule = await get_active_loyalty_rule(db)
     order.loyalty_points_redeemed = applied_points
     order.loyalty_discount_amount = discount
@@ -153,6 +161,11 @@ async def apply_redemption_to_order(db: AsyncSession, *, order: Order, user_id: 
             status=RewardRedemptionStatus.applied,
         )
     )
+    return {
+        "applied_points": applied_points,
+        "discount_amount": discount,
+        "message": f"Redeemed {applied_points} points for Rs {discount:.0f} off.",
+    }
 
 
 async def award_order_points(db: AsyncSession, *, order: Order) -> int:

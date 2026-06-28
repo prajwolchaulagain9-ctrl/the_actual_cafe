@@ -3,8 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user, require_cafe_manager, require_customer
-from app.models.domain import AuditStatus, Discount, LoyaltyLedger, LoyaltyRule, User
+from app.core.security import get_current_user, require_cafe_manager, require_customer, require_platform_admin
+from app.models.domain import AuditStatus, Cafe, Discount, LoyaltyLedger, LoyaltyRule, User
 from app.schemas.loyalty import (
     CouponRedeemRequest,
     CouponRedeemResponse,
@@ -35,7 +35,7 @@ async def update_loyalty_rule(
     request: Request,
     payload: LoyaltyRuleUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_platform_admin),  # shared platform-wide rule — only platform admins may edit
 ) -> LoyaltyRule:
     rule = await ensure_loyalty_rule(db, created_by=admin.id)
     old_value = LoyaltyRuleResponse.model_validate(rule).model_dump(mode="json")
@@ -86,9 +86,15 @@ async def redeem_points_for_coupon_route(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_customer),
 ) -> dict:
-    result = await redeem_points_for_coupon(db, user_id=user.id, points=payload.points, cafe_id=user.cafe_id)
+    from fastapi import HTTPException
+
+    cafe_id = payload.cafe_id or user.cafe_id
+    if cafe_id is None:
+        raise HTTPException(status_code=422, detail={"code": "CAFE_REQUIRED", "message": "Please choose which cafe to use your points at."})
+    if not await db.get(Cafe, cafe_id):
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "That cafe could not be found."})
+    result = await redeem_points_for_coupon(db, user_id=user.id, points=payload.points, cafe_id=cafe_id)
     if not result["success"]:
-        from fastapi import HTTPException
         raise HTTPException(status_code=400, detail={"code": "REDEMPTION_FAILED", "message": result["message"]})
     await db.commit()
     return CouponRedeemResponse(

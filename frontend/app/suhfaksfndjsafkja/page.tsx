@@ -14,7 +14,7 @@ export default function SuperAdminLogin() {
         }}
       />
       <div className="z-10 w-full max-w-[390px] flex flex-col items-center">
-        <Suspense fallback={<div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
+        <Suspense fallback={<div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
           <LoginForm forcedMode="super_admin" />
         </Suspense>
       </div>

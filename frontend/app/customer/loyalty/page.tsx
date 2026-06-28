@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   Gift, Loader2, Ticket, Copy, CheckCircle2, ArrowRight,
-  Plus, Minus, Star, TrendingUp, Tag,
+  Minus, Star, TrendingUp, Tag,
 } from 'lucide-react';
 import {
   getMyLoyalty, redeemCoupon, getMyCoupons,
@@ -80,7 +80,7 @@ export default function CustomerLoyaltyPage() {
     <main className="min-h-screen bg-paper font-jakarta pb-24">
 
       {/* ── Page Header ── */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-saffron-light flex items-center justify-center flex-shrink-0">
@@ -147,7 +147,7 @@ export default function CustomerLoyaltyPage() {
         </div>
 
         {/* ── Redeem Section ── */}
-        <div className="bg-white rounded-2xl border border-border shadow-card overflow-hidden">
+        <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
           {/* Section header */}
           <div className="p-5 border-b border-border flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-forest-light flex items-center justify-center flex-shrink-0">
@@ -170,7 +170,7 @@ export default function CustomerLoyaltyPage() {
                   max={summary?.balance || 0}
                   value={points}
                   onChange={(e) => setPoints(Math.min(Number(e.target.value) || 0, summary?.balance || 0))}
-                  className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full font-semibold"
+                  className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full font-semibold"
                 />
                 <button
                   type="button"
@@ -228,7 +228,7 @@ export default function CustomerLoyaltyPage() {
         </div>
 
         {/* ── My Coupons ── */}
-        <div className="bg-white rounded-2xl border border-border shadow-card overflow-hidden">
+        <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
           {/* Section header */}
           <div className="p-5 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2.5">

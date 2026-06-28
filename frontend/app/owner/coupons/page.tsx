@@ -83,7 +83,7 @@ export default function OwnerCouponsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
-        <form onSubmit={submit} className="bg-white border border-border rounded-2xl p-5 h-fit">
+        <form onSubmit={submit} className="bg-paper border border-border rounded-2xl p-5 h-fit">
           <h2 className="font-jakarta font-bold text-ink mb-4 flex items-center gap-2"><Plus size={18} /> New coupon</h2>
           <label className="block mb-3 text-sm font-semibold text-ink">
             Code
@@ -128,7 +128,7 @@ export default function OwnerCouponsPage() {
           </button>
         </form>
 
-        <div className="bg-white border border-border rounded-2xl overflow-hidden">
+        <div className="bg-paper border border-border rounded-2xl overflow-hidden">
           {loading ? (
             <div className="p-8 flex items-center justify-center text-ink-soft"><Loader2 size={20} className="animate-spin mr-2" /> Loading…</div>
           ) : coupons.length === 0 ? (

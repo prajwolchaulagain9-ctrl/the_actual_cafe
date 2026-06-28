@@ -21,15 +21,16 @@ async def platform_summary(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_can_view_analytics),
 ) -> dict:
-    order_filters = []
+    # Scope every aggregate to the caller's cafe — never expose other tenants' data.
+    order_filters = [Order.cafe_id == user.cafe_id]
     if date_from:
         order_filters.append(Order.created_at >= date_from)
     if date_to:
         order_filters.append(Order.created_at <= date_to)
 
     paid_revenue_expr = func.coalesce(func.sum(case((Order.payment_status == PaymentStatus.paid, Order.grand_total), else_=0)), 0)
-    customer_count = select(func.count(Customer.id)).scalar_subquery()
-    review_count = select(func.count(Review.id)).scalar_subquery()
+    customer_count = select(func.count(Customer.id)).where(Customer.cafe_id == user.cafe_id).scalar_subquery()
+    review_count = select(func.count(Review.id)).where(Review.cafe_id == user.cafe_id).scalar_subquery()
 
     row = (
         await db.execute(

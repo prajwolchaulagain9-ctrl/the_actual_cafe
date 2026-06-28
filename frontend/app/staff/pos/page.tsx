@@ -111,7 +111,7 @@ export default function POSPage() {
         </div>
       </div>
 
-      <div className="w-full md:w-80 lg:w-[400px] bg-white border-l border-border flex flex-col fixed md:static bottom-16 md:bottom-0 h-[50vh] md:h-full shadow-[0_-10px_30px_rgba(0,0,0,0.1)] md:shadow-none z-30">
+      <div className="w-full md:w-80 lg:w-[400px] bg-paper border-l border-border flex flex-col fixed md:static bottom-16 md:bottom-0 h-[50vh] md:h-full shadow-[0_-10px_30px_rgba(0,0,0,0.1)] md:shadow-none z-30">
         <div className="h-14 flex items-center px-4 border-b border-border bg-paper-dark shrink-0">
           <h2 className="font-bold text-ink">Current Order</h2>
         </div>
@@ -123,7 +123,7 @@ export default function POSPage() {
                 <span className="font-semibold text-sm">{item.name}</span>
                 <span className="text-xs text-ink-soft mt-1">₨ {item.price}</span>
               </div>
-              <div className="flex items-center gap-3 bg-white rounded-md px-2 py-1 border border-border shrink-0 ml-2">
+              <div className="flex items-center gap-3 bg-paper rounded-md px-2 py-1 border border-border shrink-0 ml-2">
                 <button onClick={() => item.qty <= 1 ? removeItem(item.id) : updateQty(item.id, item.qty - 1)} className="font-bold px-1 text-lg active:text-saffron">-</button>
                 <span className="text-sm font-bold w-4 text-center">{item.qty}</span>
                 <button onClick={() => updateQty(item.id, item.qty + 1)} className="font-bold px-1 text-lg active:text-saffron">+</button>
@@ -139,14 +139,14 @@ export default function POSPage() {
               <button
                 key={type}
                 onClick={() => setOrderType(type)}
-                className={`min-h-10 rounded-lg border text-sm font-semibold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-white text-ink border-border'}`}
+                className={`min-h-10 rounded-lg border text-sm font-semibold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink border-border'}`}
               >
                 {type.replace('_', ' ')}
               </button>
             ))}
           </div>
           {orderType === 'dine_in' && (
-            <select value={tableId} onChange={(event) => setTableId(event.target.value)} className="mb-3 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-saffron">
+            <select value={tableId} onChange={(event) => setTableId(event.target.value)} className="mb-3 h-11 w-full rounded-lg border border-border bg-paper px-3 text-sm outline-none focus:border-saffron">
               <option value="">Select table</option>
               {tables.map((table) => (
                 <option key={table.id} value={table.id}>{table.name}{table.floor ? ` - ${table.floor}` : ''}</option>
@@ -157,7 +157,7 @@ export default function POSPage() {
             value={notes}
             onChange={(event) => setNotes(event.target.value.slice(0, 300))}
             placeholder="Order notes"
-            className="mb-3 h-20 w-full resize-none rounded-lg border border-border bg-white p-3 text-sm outline-none focus:border-saffron"
+            className="mb-3 h-20 w-full resize-none rounded-lg border border-border bg-paper p-3 text-sm outline-none focus:border-saffron"
           />
           <div className="flex justify-between mb-4 items-end">
             <span className="font-bold text-ink text-lg">Total</span>

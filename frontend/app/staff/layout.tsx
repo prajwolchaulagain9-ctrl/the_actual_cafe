@@ -161,7 +161,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen w-full bg-paper flex font-jakarta">
       {/* Desktop sidebar */}
-      <aside className="w-64 bg-white border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
+      <aside className="w-64 bg-paper border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
         <div className="flex items-center px-5 py-4 border-b border-border shrink-0 bg-gradient-to-r from-saffron-light to-paper">
           <Logo />
         </div>
@@ -170,11 +170,11 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
 
       {/* Mobile overlay */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-0 bg-black/50 z-50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+        <div className="md:hidden fixed inset-0 bg-overlay z-50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
       )}
 
       {/* Mobile drawer */}
-      <div className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className={`md:hidden fixed top-0 left-0 h-full w-72 bg-paper z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border shrink-0 bg-gradient-to-r from-saffron-light to-paper">
           <Logo />
           <button onClick={() => setMobileOpen(false)} className="p-2 text-ink-soft hover:text-ink rounded-xl hover:bg-paper-dark" aria-label="Close menu">
@@ -230,7 +230,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile bottom nav */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-border flex items-center justify-around h-16 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-paper border-t border-border flex items-center justify-around h-16 z-50 shadow-bottom-bar">
         {navItems.map((item) => (
           <button
             key={item.label}

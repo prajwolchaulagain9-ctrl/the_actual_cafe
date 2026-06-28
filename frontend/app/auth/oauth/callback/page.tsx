@@ -70,7 +70,7 @@ function OAuthCallbackContent() {
 
   return (
     <main className="min-h-screen bg-paper flex items-center justify-center px-4">
-      <div className="w-full max-w-sm bg-white border border-border rounded-2xl shadow-card p-6 text-center">
+      <div className="w-full max-w-sm bg-paper border border-border rounded-2xl shadow-card p-6 text-center">
         {!error ? (
           <>
             <Loader2 size={28} className="mx-auto animate-spin text-saffron" />
@@ -96,7 +96,7 @@ export default function OAuthCallbackPage() {
     <Suspense
       fallback={
         <main className="min-h-screen bg-paper flex items-center justify-center px-4">
-          <div className="w-full max-w-sm bg-white border border-border rounded-2xl shadow-card p-6 text-center">
+          <div className="w-full max-w-sm bg-paper border border-border rounded-2xl shadow-card p-6 text-center">
             <Loader2 size={28} className="mx-auto animate-spin text-saffron" />
             <h1 className="mt-4 font-jakarta text-xl font-bold text-ink">Continuing sign-in</h1>
             <p className="mt-2 text-sm text-ink-soft">Checking your Google session...</p>

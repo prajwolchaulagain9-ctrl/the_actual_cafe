@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from redis.asyncio import Redis
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,6 +19,7 @@ from app.socket.server import sio
 from app.models.domain import (
     AuditStatus,
     Customer,
+    Discount,
     Kot,
     MenuItem,
     Order,
@@ -107,7 +108,46 @@ async def recalculate_order(db: AsyncSession, order: Order) -> None:
         subtotal += Decimal(item.subtotal)
     order.subtotal = money(subtotal)
     order.vat_amount = money(order.subtotal * VAT_RATE)
-    order.grand_total = money(order.subtotal + order.vat_amount - order.discount_amount)
+    order.grand_total = money(max(Decimal("0.00"), order.subtotal + order.vat_amount - order.discount_amount))
+
+
+async def consume_discount_use(db: AsyncSession, discount: Discount) -> None:
+    """Atomically increment uses_count, enforcing max_uses under concurrency.
+
+    A plain ``discount.uses_count += 1`` is a read-modify-write that lets two
+    concurrent orders both pass the limit check and exceed max_uses. The guarded
+    UPDATE makes the increment-and-check a single atomic operation.
+    """
+    result = await db.execute(
+        update(Discount)
+        .where(
+            Discount.id == discount.id,
+            (Discount.max_uses.is_(None)) | (Discount.uses_count < Discount.max_uses),
+        )
+        .values(uses_count=Discount.uses_count + 1)
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=400, detail={"code": "COUPON_USED_UP", "message": "This coupon has reached its usage limit."})
+
+
+async def release_discount_use(db: AsyncSession, order: Order) -> None:
+    """Return a consumed coupon use when an order is cancelled."""
+    if not order.discount_code:
+        return
+    await db.execute(
+        update(Discount)
+        .where(Discount.id == order.discount_code, Discount.uses_count > 0)
+        .values(uses_count=Discount.uses_count - 1)
+    )
+
+
+async def describe_unavailable_items(db: AsyncSession, menu_ids: list[uuid.UUID], available: dict) -> str:
+    """Build a customer-friendly message naming which cart items are unavailable."""
+    missing_ids = [mid for mid in dict.fromkeys(menu_ids) if mid not in available]
+    names = (await db.execute(select(MenuItem.name_en).where(MenuItem.id.in_(missing_ids)))).scalars().all()
+    if names:
+        return f"These items are no longer available: {', '.join(names)}. Please update your cart."
+    return "One or more items in your cart are no longer available. Please update your cart."
 
 
 async def next_bill_number(db: AsyncSession, cafe_id: uuid.UUID) -> str:
@@ -187,6 +227,7 @@ async def create_order(
     user = await optional_user_from_cookie(access_token, db, settings)
     table_id = payload.table_id
     qr_context = False
+    table = None
     if payload.qr_token:
         table = (await db.execute(select(Table).where(Table.qr_token == payload.qr_token))).scalar_one_or_none()
         if not table:
@@ -198,27 +239,36 @@ async def create_order(
         count = await redis.incr(spam_key)
         if count == 1:
             await redis.expire(spam_key, 60 * 60)
-        if count > 5:
-            raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "Too many requests. Please wait 3600 seconds."})
+        # A whole table often shares one wi-fi IP and orders several rounds, so keep
+        # this generous — it only guards against runaway spam, not normal ordering.
+        if count > 20:
+            raise HTTPException(status_code=429, detail={"code": "RATE_LIMITED", "message": "That's a lot of orders from this device. Please wait a few minutes before ordering again."})
     elif table_id:
         table = await db.get(Table, table_id)
         if not table:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
 
-    cafe_id = table.cafe_id if table else (user.cafe_id if user else None)
-    if cafe_id is None:
-        raise HTTPException(status_code=400, detail={"code": "BAD_REQUEST", "message": "Could not determine cafe."})
-
+    if not is_waiter_user(user) and not is_customer_user(user) and not qr_context:
+        raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
+    if user and is_staff_user(user) and not is_waiter_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can create POS orders."})
     if not table_id and payload.order_type.value == "dine_in":
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
     if payload.guest_session_id and not qr_context:
         raise HTTPException(status_code=403, detail={"code": "QR_REQUIRED", "message": "Guest ordering is only available from a valid table QR link."})
-    if user and is_staff_user(user) and not is_waiter_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can create POS orders."})
-    if not is_waiter_user(user) and not is_customer_user(user) and not qr_context:
-        raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
+
+    cafe_id = table.cafe_id if table else (user.cafe_id if user else None)
 
     menu_ids = [item.menu_item_id for item in payload.items]
+    if cafe_id is None:
+        cafe_ids_from_items = (await db.execute(select(MenuItem.cafe_id).where(MenuItem.id.in_(menu_ids)).distinct())).scalars().all()
+        if len(cafe_ids_from_items) == 1:
+            cafe_id = cafe_ids_from_items[0]
+        elif not cafe_ids_from_items:
+            raise HTTPException(status_code=400, detail={"code": "BAD_REQUEST", "message": "Could not determine cafe."})
+        else:
+            raise HTTPException(status_code=422, detail={"code": "MULTI_CAFE", "message": "Items from multiple cafes cannot be ordered together."})
+
     menu_items = (
         await db.execute(
             select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == cafe_id, MenuItem.is_available.is_(True))
@@ -226,7 +276,7 @@ async def create_order(
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
     if len(menu_by_id) != len(set(menu_ids)):
-        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": await describe_unavailable_items(db, menu_ids, menu_by_id)})
 
     order = Order(
         cafe_id=cafe_id,
@@ -235,6 +285,7 @@ async def create_order(
         customer_user_id=user.id if is_customer_user(user) else None,
         customer_session_id=payload.customer_session_id,
         guest_session_id=payload.guest_session_id if qr_context and not is_customer_user(user) else None,
+        customer_phone=payload.customer_phone,
         status=OrderStatus.pending,
         order_type=payload.order_type,
         notes=payload.notes,
@@ -260,19 +311,26 @@ async def create_order(
     order = await load_order_or_404(db, order.id)
     await recalculate_order(db, order)
     if payload.discount_code:
-        discount = await resolve_valid_discount(db, payload.discount_code, order.subtotal, cafe_id=order.cafe_id)
+        discount = await resolve_valid_discount(
+            db, payload.discount_code, order.subtotal, cafe_id=order.cafe_id,
+            customer_user_id=user.id if is_customer_user(user) else None,
+        )
+        await consume_discount_use(db, discount)
         order.discount_amount = compute_discount_amount(discount, order.subtotal)
         order.discount_code = discount.id
-        discount.uses_count += 1
         await recalculate_order(db, order)
+    redemption_info = None
     if is_customer_user(user) and payload.redeem_points:
-        await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
+        redemption_info = await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
     db.add(Kot(order_id=order.id))
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     notifications = await create_order_event_notifications(db, order, "order.created")
     await db.commit()
     await emit_notifications(notifications)
-    return await load_order_or_404(db, order.id)
+    final_order = await load_order_or_404(db, order.id)
+    if redemption_info and redemption_info.get("message"):
+        final_order.loyalty_message = redemption_info["message"]
+    return final_order
 
 
 @router.get("/me", response_model=list[OrderResponse])
@@ -364,6 +422,7 @@ async def update_order_status(
     order.status = payload.status
     if payload.status == OrderStatus.cancelled:
         await reverse_order_redemption(db, order=order)
+        await release_discount_use(db, order)
     await write_audit_log(db, request=request, action="order.status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
     event_by_status = {
         OrderStatus.preparing: "order.preparing",
@@ -386,15 +445,15 @@ async def add_order_item(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
-    if order.status in TERMINAL_STATUSES:
-        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items to a completed or cancelled order."})
+    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items once an order has been billed, completed, or cancelled."})
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
         await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == order.cafe_id, MenuItem.is_available.is_(True)))
     ).scalars().all()
     menu_by_id = {item.id: item for item in menu_items}
     if len(menu_by_id) != len(set(menu_ids)):
-        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "One or more menu items are unavailable."})
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": await describe_unavailable_items(db, menu_ids, menu_by_id)})
     for payload_item in payload.items:
         menu_item = menu_by_id[payload_item.menu_item_id]
         db.add(
@@ -428,6 +487,15 @@ async def pay_order(
         ensure_order_access(order, user)
         if OrderStatus.completed not in VALID_STATUS_TRANSITIONS.get(order.status, set()):
             raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
+        if payload.discount_code and not order.discount_code:
+            discount = await resolve_valid_discount(
+                db, payload.discount_code, order.subtotal, cafe_id=order.cafe_id,
+                customer_user_id=order.customer_user_id,
+            )
+            await consume_discount_use(db, discount)
+            order.discount_amount = money(Decimal(order.discount_amount) + compute_discount_amount(discount, order.subtotal))
+            order.discount_code = discount.id
+            await recalculate_order(db, order)
         if not order.bill_number:
             order.bill_number = await next_bill_number(db, order.cafe_id)
         order.payment_method = payload.payment_method
@@ -477,8 +545,11 @@ async def cancel_order(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
+    if order.status in TERMINAL_STATUSES:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "This order is already completed or cancelled."})
     order.status = OrderStatus.cancelled
     await reverse_order_redemption(db, order=order)
+    await release_discount_use(db, order)
     await write_audit_log(db, request=request, action="order.cancelled", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     await db.commit()
     return await load_order_or_404(db, order.id)

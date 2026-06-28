@@ -79,6 +79,9 @@ class RedeemPreviewResponse(BaseModel):
 
 class CouponRedeemRequest(BaseModel):
     points: int = Field(ge=1, le=1_000_000)
+    # Customers aren't tied to a single cafe, so they choose which cafe the coupon
+    # is for (it's only redeemable there). Falls back to the user's cafe for staff.
+    cafe_id: uuid.UUID | None = None
 
 
 class CouponRedeemResponse(BaseModel):

@@ -60,7 +60,7 @@ export default function OwnerDashboardPage() {
           { label: 'Avg Order Value', value: <PriceTag amount={money(summary?.avg_order_value || 0)} className="text-2xl font-bold text-ink" />, icon: Package, bg: 'bg-forest-light', color: 'text-forest' },
           { label: 'Peak Orders/hr', value: <p className="text-2xl font-bold text-ink mt-1">{Math.max(0, ...hourly.map((row) => row.orders))}</p>, icon: Users, bg: 'bg-crimson-light', color: 'text-crimson' },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white border border-border rounded-2xl p-5 shadow-card">
+          <div key={stat.label} className="bg-paper border border-border rounded-2xl p-5 shadow-card">
             <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-4`}>
               <stat.icon size={20} className={stat.color} />
             </div>
@@ -71,7 +71,7 @@ export default function OwnerDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
           <h2 className="text-base font-bold text-ink mb-4 flex items-center gap-2"><Clock size={17} /> Customer Traffic by Hour</h2>
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -86,7 +86,7 @@ export default function OwnerDashboardPage() {
           </div>
         </section>
 
-        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
           <h2 className="text-base font-bold text-ink mb-4">Payment Mix</h2>
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -102,7 +102,7 @@ export default function OwnerDashboardPage() {
         </section>
       </div>
 
-      <section className="bg-white border border-border rounded-2xl shadow-card overflow-hidden">
+      <section className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden">
         <div className="p-5 border-b border-border">
           <h2 className="text-base font-bold text-ink">Top Menu Revenue</h2>
           <p className="text-sm text-ink-soft mt-0.5">Best-selling items for your cafe.</p>

@@ -295,6 +295,7 @@ class Order(Base):
     customer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     customer_session_id: Mapped[str | None] = mapped_column(String(128), index=True)
     guest_session_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    customer_phone: Mapped[str | None] = mapped_column(String(20))
     status: Mapped[OrderStatus] = mapped_column(
         Enum(OrderStatus, name="order_status"), nullable=False, default=OrderStatus.pending
     )

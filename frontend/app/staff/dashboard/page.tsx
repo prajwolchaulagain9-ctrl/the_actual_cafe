@@ -51,7 +51,7 @@ export default function StaffDashboardPage() {
           <Link
             key={action.href}
             href={action.href}
-            className="bg-white border border-border rounded-2xl p-6 shadow-card hover:shadow-lg transition-shadow cursor-pointer flex flex-col"
+            className="bg-paper border border-border rounded-2xl p-6 shadow-card hover:shadow-lg transition-shadow cursor-pointer flex flex-col"
           >
             <div className="w-14 h-14 rounded-2xl bg-saffron-light flex items-center justify-center">
               <action.icon size={26} className="text-saffron" />

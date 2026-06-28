@@ -56,7 +56,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
   const hasName = Boolean(form.name);
 
   return (
-    <div className="bg-white rounded-2xl border border-border shadow-card overflow-hidden">
+    <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
       {/* Card header */}
       <div className="p-5 border-b border-border flex items-center gap-2">
         <Store size={16} className="text-ink-soft" />
@@ -68,7 +68,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
         {hasImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={form.image_url}
+            src={form.image_url || undefined}
             alt={form.name || 'Cafe cover'}
             className="w-full h-full object-cover"
           />
@@ -83,7 +83,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
         {/* Logo badge overlay */}
         {form.logo_url && (
-          <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl border-2 border-white shadow-card overflow-hidden bg-white">
+          <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl border-2 border-white shadow-card overflow-hidden bg-paper">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={form.logo_url}
@@ -213,7 +213,7 @@ export default function OwnerCafeProfilePage() {
   return (
     <div className="min-h-screen bg-paper pb-32 lg:pb-0">
       {/* ── Page header ── */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="flex items-center gap-3">
           <div className="bg-saffron-light rounded-xl p-2.5">
             <Building2 size={20} className="text-saffron" />
@@ -237,7 +237,7 @@ export default function OwnerCafeProfilePage() {
           <div className="space-y-5">
 
             {/* CARD 1 — Basic Info */}
-            <section className="bg-white rounded-2xl border border-border shadow-card overflow-hidden">
+            <section className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
               <div className="p-5 border-b border-border">
                 <h2 className="font-semibold text-ink text-sm">Basic Info</h2>
                 <p className="text-ink-soft text-xs mt-0.5">Name, description, and contact details</p>
@@ -252,7 +252,7 @@ export default function OwnerCafeProfilePage() {
                       value={form.name || ''}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       placeholder="e.g. Mountain Brew"
-                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                       required
                     />
                   </div>
@@ -262,7 +262,7 @@ export default function OwnerCafeProfilePage() {
                       value={form.name_ne || ''}
                       onChange={(e) => setForm({ ...form, name_ne: e.target.value })}
                       placeholder="e.g. माउन्टेन ब्रु"
-                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors font-devanagari"
                     />
                   </div>
                 </div>
@@ -275,7 +275,7 @@ export default function OwnerCafeProfilePage() {
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Tell customers what makes your cafe special…"
                     rows={4}
-                    className="px-3 py-2.5 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full resize-none transition-colors leading-relaxed"
+                    className="px-3 py-2.5 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full resize-none transition-colors leading-relaxed"
                   />
                 </div>
 
@@ -291,7 +291,7 @@ export default function OwnerCafeProfilePage() {
                       value={form.address || ''}
                       onChange={(e) => setForm({ ...form, address: e.target.value })}
                       placeholder="e.g. Thamel, Kathmandu"
-                      className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                      className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                     />
                   </div>
                 </div>
@@ -310,7 +310,7 @@ export default function OwnerCafeProfilePage() {
                         value={form.phone || ''}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
                         placeholder="+977 98XXXXXXXX"
-                        className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                        className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                       />
                     </div>
                   </div>
@@ -326,7 +326,7 @@ export default function OwnerCafeProfilePage() {
                         value={form.email || ''}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
                         placeholder="hello@yourcafe.com"
-                        className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                        className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                       />
                     </div>
                   </div>
@@ -335,7 +335,7 @@ export default function OwnerCafeProfilePage() {
             </section>
 
             {/* CARD 2 — Media */}
-            <section className="bg-white rounded-2xl border border-border shadow-card overflow-hidden">
+            <section className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
               <div className="p-5 border-b border-border">
                 <h2 className="font-semibold text-ink text-sm">Media</h2>
                 <p className="text-ink-soft text-xs mt-0.5">Cover photo and logo shown to customers</p>
@@ -365,7 +365,7 @@ export default function OwnerCafeProfilePage() {
                         setForm({ ...form, logo_url: e.target.value || undefined })
                       }
                       placeholder="https://…"
-                      className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-white text-ink text-sm w-full transition-colors"
+                      className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                     />
                   </div>
                   <p className="text-xs text-ink-soft mt-1.5">
@@ -420,7 +420,7 @@ export default function OwnerCafeProfilePage() {
         </div>
 
         {/* ── Mobile sticky save bar ── */}
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-border px-5 py-3 flex items-center justify-between gap-3">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper border-t border-border px-5 py-3 flex items-center justify-between gap-3">
           {saved ? (
             <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
               <CheckCircle2 size={16} />

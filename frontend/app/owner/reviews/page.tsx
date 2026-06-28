@@ -29,7 +29,7 @@ export default function OwnerReviewsPage() {
       </div>
       <div className="flex flex-col gap-4">
         {reviews.map((review) => (
-          <div key={review.id} className="bg-white border border-border rounded-2xl p-5 shadow-card">
+          <div key={review.id} className="bg-paper border border-border rounded-2xl p-5 shadow-card">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
               <div>
                 <p className="font-semibold text-ink">{review.customer_name || 'Customer'}</p>
@@ -77,7 +77,7 @@ export default function OwnerReviewsPage() {
           </div>
         ))}
         {reviews.length === 0 && (
-          <div className="bg-white border border-border rounded-2xl p-12 text-center shadow-card">
+          <div className="bg-paper border border-border rounded-2xl p-12 text-center shadow-card">
             <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4 mx-auto">
               <MessageSquare size={26} className="text-ink-soft" />
             </div>

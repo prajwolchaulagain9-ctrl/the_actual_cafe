@@ -117,7 +117,7 @@ function BrowseContent() {
                   placeholder="Search drinks, food..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-12 bg-white rounded-xl pl-4 pr-10 border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none"
+                  className="w-full h-12 bg-paper rounded-xl pl-4 pr-10 border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none"
                 />
                 {searchQuery && (
                   <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft">
@@ -211,16 +211,16 @@ function BrowseContent() {
                   value={sheetInstructions}
                   onChange={(e) => setSheetInstructions(e.target.value.slice(0, 200))}
                   placeholder="e.g. Extra hot, no sugar..."
-                  className="w-full h-[80px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-white"
+                  className="w-full h-[80px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper"
                 />
                 <div className="text-right text-[10px] text-ink-soft mt-1">{sheetInstructions.length}/200</div>
               </div>
 
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-6 bg-paper-dark rounded-pill p-1">
-                  <button onClick={() => setSheetQty(Math.max(1, sheetQty - 1))} className="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center shadow-sm text-xl font-fraunces active:bg-paper">-</button>
+                  <button onClick={() => setSheetQty(Math.max(1, sheetQty - 1))} className="w-12 h-12 rounded-full bg-paper text-ink flex items-center justify-center shadow-sm text-xl font-fraunces active:bg-paper">-</button>
                   <span className="font-fraunces text-xl font-bold text-ink w-4 text-center">{sheetQty}</span>
-                  <button onClick={() => setSheetQty(sheetQty + 1)} className="w-12 h-12 rounded-full bg-white text-ink flex items-center justify-center shadow-sm text-xl font-fraunces active:bg-paper">+</button>
+                  <button onClick={() => setSheetQty(sheetQty + 1)} className="w-12 h-12 rounded-full bg-paper text-ink flex items-center justify-center shadow-sm text-xl font-fraunces active:bg-paper">+</button>
                 </div>
               </div>
 

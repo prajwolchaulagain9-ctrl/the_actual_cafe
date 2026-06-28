@@ -52,7 +52,7 @@ export default function OwnerLoyaltyPage() {
         </h1>
         <p className="text-sm text-ink-soft mt-1">Configure platform-funded rewards and redemption caps.</p>
       </div>
-      <div className="bg-white border border-border rounded-2xl p-5 shadow-card grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="bg-paper border border-border rounded-2xl p-5 shadow-card grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className="text-sm font-semibold text-ink md:col-span-2">
           Rule name
           <input

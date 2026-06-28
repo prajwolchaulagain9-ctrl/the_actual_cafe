@@ -141,7 +141,10 @@ async def validate_discount_route(
     db: AsyncSession = Depends(get_db),
     _: User | None = Depends(get_optional_current_user),
 ) -> DiscountValidateResponse:
-    discount = await resolve_valid_discount(db, payload.code, payload.order_total, cafe_id=_.cafe_id if _ else None, customer_user_id=_.id if _ else None)
+    cafe_id = _.cafe_id if _ else payload.cafe_id
+    if cafe_id is None:
+        raise HTTPException(status_code=400, detail={"code": "CAFE_REQUIRED", "message": "A cafe is required to validate a coupon."})
+    discount = await resolve_valid_discount(db, payload.code, payload.order_total, cafe_id=cafe_id, customer_user_id=_.id if _ else None)
     discount_amount = compute_discount_amount(discount, payload.order_total)
     return DiscountValidateResponse(
         code=discount.code,

@@ -113,7 +113,7 @@ export default function OwnerStreaksPage() {
       </div>
 
       {(isCreating || editingId) && (
-        <div className="bg-white rounded-xl border border-border shadow-md p-6 mb-8 animate-in slide-in-from-top-4 fade-in duration-300">
+        <div className="bg-paper rounded-xl border border-border shadow-md p-6 mb-8 animate-in slide-in-from-top-4 fade-in duration-300">
           <h2 className="font-fraunces text-xl font-bold text-ink mb-4">{isCreating ? 'New Milestone' : 'Edit Milestone'}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             <div>
@@ -149,7 +149,7 @@ export default function OwnerStreaksPage() {
             <div className="flex items-center mt-6">
               <label className="flex items-center gap-3 cursor-pointer">
                 <div className={`w-12 h-6 rounded-full p-1 transition-colors ${isActive ? 'bg-forest' : 'bg-border-strong'}`}>
-                  <div className={`w-4 h-4 bg-white rounded-full transition-transform ${isActive ? 'translate-x-6' : 'translate-x-0'}`} />
+                  <div className={`w-4 h-4 bg-paper rounded-full transition-transform ${isActive ? 'translate-x-6' : 'translate-x-0'}`} />
                 </div>
                 <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="hidden" />
                 <span className="text-sm font-bold text-ink uppercase">Active</span>
@@ -172,7 +172,7 @@ export default function OwnerStreaksPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-paper rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="grid grid-cols-5 bg-paper px-6 py-3 border-b border-border text-xs font-bold text-ink-soft uppercase tracking-widest">
           <div>Day</div>
           <div>Reward</div>

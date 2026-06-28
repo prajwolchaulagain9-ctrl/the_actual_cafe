@@ -45,9 +45,11 @@ class OrderItemsAdd(BaseModel):
 
 
 class OrderUpdate(BaseModel):
+    # NOTE: status is intentionally NOT updatable here — all status changes must
+    # go through PATCH /orders/{id}/status so the state machine, role checks,
+    # billing, and loyalty side effects are enforced.
     notes: str | None = Field(default=None, max_length=500)
     kitchen_notes: str | None = Field(default=None, max_length=500)
-    status: OrderStatus | None = None
 
     @field_validator("notes", "kitchen_notes")
     @classmethod
@@ -107,6 +109,7 @@ class OrderResponse(BaseModel):
     customer_user_id: uuid.UUID | None = None
     customer_session_id: str | None = None
     guest_session_id: str | None = None
+    customer_phone: str | None = None
     status: OrderStatus
     order_type: OrderType
     notes: str | None = None
@@ -117,6 +120,7 @@ class OrderResponse(BaseModel):
     loyalty_discount_amount: Decimal = Decimal("0.00")
     loyalty_points_redeemed: int = 0
     loyalty_points_earned: int = 0
+    loyalty_message: str | None = None
     grand_total: Decimal
     payment_method: PaymentMethod | None
     payment_status: PaymentStatus

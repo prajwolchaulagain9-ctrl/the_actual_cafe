@@ -3,7 +3,7 @@ import LoginForm from './login-form';
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
+    <Suspense fallback={<div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
       <LoginForm forcedMode="customer" />
     </Suspense>
   );

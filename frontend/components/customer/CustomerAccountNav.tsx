@@ -19,7 +19,7 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
   const isDark = tone === 'dark';
   const linkClass = isDark
     ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
-    : 'border-border bg-white text-ink hover:bg-paper-dark';
+    : 'border-border bg-paper text-ink hover:bg-paper-dark';
 
   const handleLogout = async () => {
     try {

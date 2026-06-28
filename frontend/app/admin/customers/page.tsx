@@ -40,7 +40,7 @@ export default function AdminCustomerAnalyticsPage() {
           { label: 'Total Visits', value: totalVisits, icon: TrendingUp, bg: 'bg-saffron-light', color: 'text-saffron' },
           { label: 'Lifetime Value', value: `Rs ${totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, icon: DollarSign, bg: 'bg-turmeric-light', color: 'text-turmeric' },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white border border-border rounded-2xl p-5 shadow-card flex items-start gap-4">
+          <div key={stat.label} className="bg-paper border border-border rounded-2xl p-5 shadow-card flex items-start gap-4">
             <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center shrink-0`}>
               <stat.icon size={20} className={stat.color} />
             </div>
@@ -52,7 +52,7 @@ export default function AdminCustomerAnalyticsPage() {
         ))}
       </div>
 
-      <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-card">
+      <div className="bg-paper border border-border rounded-2xl overflow-hidden shadow-card">
         <div className="px-5 py-4 border-b border-border">
           <h2 className="font-bold text-ink">Customer Directory</h2>
         </div>

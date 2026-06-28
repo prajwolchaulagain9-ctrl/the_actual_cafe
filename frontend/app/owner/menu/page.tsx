@@ -226,7 +226,7 @@ export default function MenuManagementPage() {
       <div className="flex gap-1 p-1 bg-paper-dark rounded-xl w-fit mb-6">
         {(['items', 'categories'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold capitalize transition-colors ${tab === t ? 'bg-white text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold capitalize transition-colors ${tab === t ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
             {t}
           </button>
         ))}
@@ -239,12 +239,12 @@ export default function MenuManagementPage() {
           {/* Category filter */}
           <div className="flex gap-2 flex-wrap mb-5">
             <button onClick={() => setFilterCat('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === 'all' ? 'bg-saffron text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === 'all' ? 'bg-saffron text-white' : 'bg-paper text-ink-soft border border-border hover:bg-paper-dark'}`}>
               All
             </button>
             {categories.map(c => (
               <button key={c.id} onClick={() => setFilterCat(c.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === c.id ? 'bg-saffron text-white' : 'bg-white text-ink-soft border border-border hover:bg-paper-dark'}`}>
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${filterCat === c.id ? 'bg-saffron text-white' : 'bg-paper text-ink-soft border border-border hover:bg-paper-dark'}`}>
                 {c.name_en}
               </button>
             ))}
@@ -253,7 +253,7 @@ export default function MenuManagementPage() {
           {/* Items Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleItems.map(item => (
-              <div key={item.id} className="bg-white rounded-2xl border border-border shadow-sm overflow-hidden flex flex-col">
+              <div key={item.id} className="bg-paper rounded-2xl border border-border shadow-sm overflow-hidden flex flex-col">
                 <div className="relative h-40 bg-paper-dark">
                   {item.image_url ? (
                     <Image src={item.image_url} alt={item.name_en} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
@@ -302,7 +302,7 @@ export default function MenuManagementPage() {
         /* Categories list */
         <div className="flex flex-col gap-3">
           {categories.map(cat => (
-            <div key={cat.id} className="bg-white rounded-2xl border border-border shadow-sm p-4 flex items-center justify-between">
+            <div key={cat.id} className="bg-paper rounded-2xl border border-border shadow-sm p-4 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-ink">{cat.name_en}</h3>
                 <p className="text-ink-soft text-xs mt-0.5">{cat.name_ne} · Order: {cat.sort_order}</p>
@@ -330,9 +330,9 @@ export default function MenuManagementPage() {
 
       {/* ── Item Modal ────────────────────────────────────────── */}
       {itemModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setItemModal({ open: false, editing: null }); }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-white z-10">
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setItemModal({ open: false, editing: null }); }}>
+          <div className="bg-paper rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-paper z-10">
               <h2 className="font-bold text-ink text-lg">{itemModal.editing ? 'Edit Item' : 'New Item'}</h2>
               <button onClick={() => setItemModal({ open: false, editing: null })} className="p-2 rounded-lg hover:bg-paper-dark">
                 <X size={18} />
@@ -350,7 +350,7 @@ export default function MenuManagementPage() {
                   {imgPreview ? (
                     <>
                       <Image src={imgPreview} alt="Selected menu item preview" fill sizes="100vw" unoptimized className="object-cover" />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <div className="absolute inset-0 bg-overlay opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Upload size={24} className="text-white" />
                       </div>
                     </>
@@ -391,7 +391,7 @@ export default function MenuManagementPage() {
                   <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
                   <input value={itemForm.name_ne} onChange={e => setItemForm(f => ({ ...f, name_ne: e.target.value }))}
                     placeholder="e.g. एभरेस्ट क्यापुचिनो"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm font-devanagari" />
                 </div>
               </div>
 
@@ -406,7 +406,7 @@ export default function MenuManagementPage() {
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Description (Nepali)</label>
                 <textarea value={itemForm.description_ne || ''} onChange={e => setItemForm(f => ({ ...f, description_ne: e.target.value }))}
                   rows={2} placeholder="छोटो विवरण…"
-                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none" />
+                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none font-devanagari" />
               </div>
 
               {/* Price & Prep time */}
@@ -457,8 +457,8 @@ export default function MenuManagementPage() {
 
       {/* ── Category Modal ────────────────────────────────────── */}
       {catModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setCatModal({ open: false, editing: null }); }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setCatModal({ open: false, editing: null }); }}>
+          <div className="bg-paper rounded-2xl shadow-2xl w-full max-w-md">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <h2 className="font-bold text-ink text-lg">{catModal.editing ? 'Edit Category' : 'New Category'}</h2>
               <button onClick={() => setCatModal({ open: false, editing: null })} className="p-2 rounded-lg hover:bg-paper-dark">
@@ -476,7 +476,7 @@ export default function MenuManagementPage() {
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
                 <input value={catForm.name_ne} onChange={e => setCatForm(f => ({ ...f, name_ne: e.target.value }))}
                   placeholder="e.g. तातो पेय"
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm font-devanagari" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Sort Order</label>

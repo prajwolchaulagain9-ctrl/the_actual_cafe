@@ -74,7 +74,7 @@ export default function RegisterForm() {
         <p className="font-devanagari text-ink-soft text-sm mt-1 opacity-85">स्वाद-सिंक</p>
       </div>
 
-      <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
+      <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
         <form onSubmit={handleRegister} className="space-y-4">
           <input
             type="text"

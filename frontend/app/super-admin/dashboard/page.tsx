@@ -125,7 +125,7 @@ export default function SuperAdminDashboard() {
   return (
     <div className="min-h-screen bg-paper">
       {/* Page Header */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-saffron/10 flex items-center justify-center">
             <Shield size={18} className="text-saffron" />
@@ -153,7 +153,7 @@ export default function SuperAdminDashboard() {
             {kpiCards.map((card) => (
               <div
                 key={card.label}
-                className={`bg-white rounded-2xl border border-border border-l-4 ${card.borderColor} shadow-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated`}
+                className={`bg-paper rounded-2xl border border-border border-l-4 ${card.borderColor} shadow-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated`}
               >
                 <div className="flex items-start justify-between mb-4">
                   <div
@@ -176,7 +176,7 @@ export default function SuperAdminDashboard() {
 
         {/* Secondary stat: Avg Order Value */}
         {avgOrderValue > 0 && (
-          <div className="bg-white rounded-2xl border border-border shadow-card p-5 flex items-center gap-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5 flex items-center gap-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
             <div className="w-12 h-12 rounded-xl bg-forest/10 flex items-center justify-center shrink-0">
               <TrendingUp size={20} className="text-forest" />
             </div>
@@ -200,7 +200,7 @@ export default function SuperAdminDashboard() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">
             Cafe Management
           </p>
-          <div className="bg-white rounded-2xl border border-border border-l-4 border-l-forest shadow-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
+          <div className="bg-paper rounded-2xl border border-border border-l-4 border-l-forest shadow-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-9 h-9 rounded-xl bg-forest/10 flex items-center justify-center">
                 <Building2 size={17} className="text-forest" />

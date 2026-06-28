@@ -93,7 +93,7 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="flex flex-col h-full bg-paper min-h-[80vh]">
-        <div className="h-14 px-4 flex items-center border-b border-border bg-white sticky top-0 z-30">
+        <div className="h-14 px-4 flex items-center border-b border-border bg-paper sticky top-0 z-30">
           <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
             <ChevronLeft size={24} />
           </button>
@@ -113,7 +113,7 @@ export default function CartPage() {
 
   return (
     <div className="flex flex-col min-h-full pb-32 bg-paper relative">
-      <div className="h-14 px-4 flex items-center border-b border-border bg-white sticky top-0 z-30">
+      <div className="h-14 px-4 flex items-center border-b border-border bg-paper sticky top-0 z-30">
         <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
           <ChevronLeft size={24} />
         </button>
@@ -135,7 +135,7 @@ export default function CartPage() {
         )}
 
         {/* Cart items */}
-        <div className="bg-white rounded-2xl shadow-sm border border-border overflow-hidden">
+        <div className="bg-paper rounded-2xl shadow-sm border border-border overflow-hidden">
           <AnimatePresence>
             {items.map((item, idx) => (
               <motion.div
@@ -170,7 +170,7 @@ export default function CartPage() {
         </div>
 
         {/* Kitchen notes */}
-        <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
+        <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
           <label className="text-sm font-semibold text-ink">Anything else for the kitchen?</label>
           <textarea
             value={notes}
@@ -183,7 +183,7 @@ export default function CartPage() {
 
         {/* Phone (optional, for guest loyalty hint) */}
         {!user && (
-          <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
+          <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
             <div className="flex items-center gap-2 mb-1">
               <Phone size={16} className="text-ink-soft" />
               <label className="text-sm font-semibold text-ink">Your number <span className="font-normal text-ink-soft">(optional — for points)</span></label>
@@ -199,7 +199,7 @@ export default function CartPage() {
         )}
 
         {/* Promo code */}
-        <div className="bg-white rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
+        <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 flex flex-col gap-2">
           <label className="text-sm font-semibold text-ink">Promo code</label>
           <div className="flex gap-2">
             <input

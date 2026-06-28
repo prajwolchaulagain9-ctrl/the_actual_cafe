@@ -66,6 +66,7 @@ const config: Config = {
       },
       fontFamily: {
         satoshi: ['Satoshi', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        fraunces: ['var(--font-fraunces)', 'Georgia', 'serif'],
         'dm-sans': ['var(--font-dm-sans)', 'sans-serif'],
         sora: ['var(--font-sora)', 'sans-serif'],
         jakarta: ['var(--font-jakarta)', 'sans-serif'],

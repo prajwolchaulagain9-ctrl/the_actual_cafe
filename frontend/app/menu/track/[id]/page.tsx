@@ -178,7 +178,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="flex flex-col min-h-full pb-24 bg-paper">
-      <div className="h-14 px-4 flex items-center border-b border-border bg-white sticky top-0 z-30">
+      <div className="h-14 px-4 flex items-center border-b border-border bg-paper sticky top-0 z-30">
         <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
           <ChevronLeft size={24} />
         </button>
@@ -192,7 +192,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
       <div className="p-6">
         {/* Header card */}
-        <div className="mb-4 rounded-2xl border border-border bg-white p-4">
+        <div className="mb-4 rounded-2xl border border-border bg-paper p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-ink-soft">Tracking</p>
@@ -211,7 +211,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         </div>
 
         {/* Progress timeline */}
-        <div className="bg-white rounded-2xl shadow-sm border border-border p-6 mb-6">
+        <div className="bg-paper rounded-2xl shadow-sm border border-border p-6 mb-6">
           <div className="relative pl-6">
             <div className="absolute left-3 top-2 bottom-6 w-0.5 bg-border-strong" />
 
@@ -225,7 +225,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
               return (
                 <div key={stage.id} className="relative mb-8 last:mb-0">
-                  <div className={`absolute -left-[35px] w-6 h-6 rounded-full border-2 flex items-center justify-center bg-white z-10 ${colorClass}`}>
+                  <div className={`absolute -left-[35px] w-6 h-6 rounded-full border-2 flex items-center justify-center bg-paper z-10 ${colorClass}`}>
                     {isActive && stage.id === 'preparing' ? (
                       <stage.icon size={12} className="animate-spin text-saffron" />
                     ) : (
@@ -259,7 +259,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         <h2 className="font-fraunces text-lg font-semibold text-ink mb-3">Your Items</h2>
         <div className="flex flex-col gap-3 mb-8">
           {(order?.items.length ? order.items : null)?.map((item) => (
-            <div key={item.id} className="bg-white rounded-xl shadow-sm border border-border p-3 flex justify-between items-center gap-3">
+            <div key={item.id} className="bg-paper rounded-xl shadow-sm border border-border p-3 flex justify-between items-center gap-3">
               <div className="flex gap-3 items-center min-w-0">
                 <span className="font-bold text-ink">{item.quantity}x</span>
                 <span className="font-medium text-ink truncate">
@@ -270,11 +270,11 @@ export default function TrackPage({ params }: { params: { id: string } }) {
             </div>
           )) || (
             loading ? (
-              <div className="bg-white rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
+              <div className="bg-paper rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
                 Loading items…
               </div>
             ) : (
-              <div className="bg-white rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
+              <div className="bg-paper rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
                 No items found for this order.
               </div>
             )
@@ -283,7 +283,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
         {/* Totals */}
         {order && (
-          <div className="bg-white rounded-2xl shadow-sm border border-border p-4 mb-8">
+          <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 mb-8">
             <div className="flex justify-between text-sm text-ink-soft">
               <span>Subtotal</span>
               <PriceTag amount={Number(order.subtotal)} />
@@ -341,7 +341,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
 
         {/* Review section after served/billed */}
         {activeStage >= 4 && isLoggedInCustomer && order && (
-          <div className="mt-2 bg-white rounded-2xl p-5 border border-border shadow-sm flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="mt-2 bg-paper rounded-2xl p-5 border border-border shadow-sm flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
             <h3 className="font-fraunces text-xl font-semibold text-ink mb-2">How was your order?</h3>
             <p className="text-sm text-ink-soft mb-4">We&apos;d love to hear your feedback.</p>
 

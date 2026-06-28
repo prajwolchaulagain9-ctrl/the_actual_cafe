@@ -1,20 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, DollarSign, RefreshCw, Banknote, Smartphone, Building2 } from 'lucide-react';
+import { Loader2, DollarSign, RefreshCw, Banknote, Smartphone, Building2 } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { listRecentOrders, payOrder, type OrderResponse, type PaymentMethod } from '@/lib/services/orderService';
-import { Toast, type ToastType } from '@/components/shared';
-
-const STATUS_COLOR: Record<string, string> = {
-  pending: 'text-crimson bg-crimson-light',
-  confirmed: 'text-saffron bg-saffron-light',
-  preparing: 'text-saffron bg-saffron-light',
-  ready: 'text-forest bg-forest-light',
-  served: 'text-saffron bg-saffron-light',
-  billed: 'text-ink-soft bg-paper-dark',
-  completed: 'text-forest bg-forest-light',
-  cancelled: 'text-crimson/60 bg-crimson-light/50',
-};
+import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; icon: React.ElementType; }[] = [
   { value: 'cash', label: 'Cash', icon: Banknote },
@@ -111,7 +100,7 @@ export default function CashierPage() {
             <span>Loading orders...</span>
           </div>
         ) : servedOrders.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center bg-white border border-border rounded-2xl shadow-card">
+          <div className="flex flex-col items-center justify-center py-16 text-center bg-paper border border-border rounded-2xl shadow-card">
             <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4">
               <DollarSign size={26} className="text-ink-soft" />
             </div>
@@ -121,7 +110,7 @@ export default function CashierPage() {
         ) : (
           <div className="flex flex-col gap-4">
             {servedOrders.map((order) => (
-              <div key={order.id} className="bg-white border border-border rounded-2xl shadow-card p-5">
+              <div key={order.id} className="bg-paper border border-border rounded-2xl shadow-card p-5">
                 <div className="flex flex-col md:flex-row md:items-center gap-5">
                   {/* Order info */}
                   <div className="flex-1 min-w-0">
@@ -132,10 +121,7 @@ export default function CashierPage() {
                       <span className="text-sm font-semibold text-ink-soft">
                         {order.table_name || (order.table_id ? `Table #${order.table_id.slice(0, 8)}` : 'Takeaway')}
                       </span>
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLOR[order.status] || 'text-ink-soft bg-paper-dark'}`}>
-                        <CheckCircle2 size={11} />
-                        {order.status}
-                      </span>
+                      <StatusBadge status={order.status as BadgeStatus} size="sm" />
                     </div>
                     <p className="text-sm text-ink-soft leading-relaxed">
                       {order.items.map((i) => `${i.quantity}× ${i.name_en || `#${i.menu_item_id.slice(0, 8)}`}`).join(', ')}
@@ -178,7 +164,7 @@ export default function CashierPage() {
       {recentOrders.length > 0 && (
         <div className="flex flex-col gap-3">
           <p className="text-xs font-semibold text-ink-soft uppercase tracking-wider">Recently Completed</p>
-          <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-card">
+          <div className="bg-paper border border-border rounded-2xl overflow-hidden shadow-card">
             <table className="w-full">
               <thead>
                 <tr className="bg-paper border-b border-border">
@@ -201,9 +187,7 @@ export default function CashierPage() {
                       ₨ {Number(o.grand_total).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLOR[o.status] || 'text-ink-soft bg-paper-dark'}`}>
-                        {o.status}
-                      </span>
+                      <StatusBadge status={o.status as BadgeStatus} size="sm" />
                     </td>
                   </tr>
                 ))}

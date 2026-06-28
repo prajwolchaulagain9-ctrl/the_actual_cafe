@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
           ))}
         </div>
 
-        <div className="bg-white border border-border rounded-lg p-6 shadow-card">
+        <div className="bg-paper border border-border rounded-lg p-6 shadow-card">
           {/* ── Stage 1: Email ──────────────────────────────── */}
           {stage === 'email' && (
             <>

@@ -112,7 +112,7 @@ export default function QrGatePage() {
       {/* Scanning frame overlay */}
       {state === 'scanning' && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="absolute inset-0 bg-black/40" />
+          <div className="absolute inset-0 bg-overlay" />
           <div className="relative w-64 h-64 sm:w-72 sm:h-72">
             <div className="absolute inset-0 rounded-2xl border-0" />
             {/* Corner brackets */}

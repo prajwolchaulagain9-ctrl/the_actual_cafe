@@ -67,7 +67,7 @@ export default function CustomerOrdersPage() {
         <div className="max-w-5xl mx-auto min-h-16 px-4 py-2 flex items-center justify-between gap-3">
           <Link
             href="/customer/dashboard"
-            className="min-h-11 min-w-11 rounded-xl border border-border bg-white text-ink flex items-center justify-center hover:bg-paper-dark transition-colors"
+            className="min-h-11 min-w-11 rounded-xl border border-border bg-paper text-ink flex items-center justify-center hover:bg-paper-dark transition-colors"
             aria-label="Back to dashboard"
           >
             <ChevronLeft size={20} />
@@ -77,7 +77,7 @@ export default function CustomerOrdersPage() {
       </header>
 
       {/* Page header */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="max-w-5xl mx-auto flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">
@@ -102,7 +102,7 @@ export default function CustomerOrdersPage() {
               className={`min-h-9 px-4 rounded-xl text-sm font-semibold whitespace-nowrap transition-all duration-200 ${
                 filter === item.value
                   ? 'bg-saffron text-white shadow-sm'
-                  : 'bg-white text-ink-soft border border-border hover:bg-paper-dark hover:text-ink'
+                  : 'bg-paper text-ink-soft border border-border hover:bg-paper-dark hover:text-ink'
               }`}
             >
               {item.label}
@@ -143,7 +143,7 @@ export default function CustomerOrdersPage() {
               return (
                 <div
                   key={order.id}
-                  className="bg-white rounded-2xl border border-border shadow-card p-5 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200"
+                  className="bg-paper rounded-2xl border border-border shadow-card p-5 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200"
                 >
                   {/* Card header: order number + date + status badge */}
                   <div className="flex items-start justify-between gap-3 mb-4">
@@ -174,7 +174,7 @@ export default function CustomerOrdersPage() {
                             {item.quantity}
                           </span>
                           <span className="text-sm text-ink truncate font-medium">
-                            {item.menu_item_name ?? item.menu_item_id}
+                            {item.name_en ?? item.menu_item_id}
                           </span>
                         </div>
                         {item.unit_price != null && (

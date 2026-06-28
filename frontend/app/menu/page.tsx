@@ -61,7 +61,7 @@ export default function LandingPage() {
         <div className="flex justify-between items-start mb-6">
           <h2 className="font-fraunces text-[26px] text-ink italic leading-tight max-w-[220px]">What are you having today?</h2>
           <div className="flex items-center bg-paper-dark rounded-pill p-1 shrink-0">
-            <div className="bg-white text-ink text-[10px] font-bold px-3 py-1.5 rounded-pill shadow-sm">EN</div>
+            <div className="bg-paper text-ink text-[10px] font-bold px-3 py-1.5 rounded-pill shadow-sm">EN</div>
             <div className="text-ink-soft text-[10px] font-bold px-3 py-1.5 font-devanagari">नेपा</div>
           </div>
         </div>

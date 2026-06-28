@@ -154,7 +154,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
             onClick={() => { setMode('customer'); setError(null); }}
             className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
               mode === 'customer'
-                ? 'bg-white text-ink shadow-sm'
+                ? 'bg-paper text-ink shadow-sm'
                 : 'text-ink-soft hover:text-ink'
             }`}
           >
@@ -177,7 +177,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         </div>
       )}
 
-      <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
+      <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
         <motion.h2
           key={mode}
           initial={{ opacity: 0, y: -6 }}

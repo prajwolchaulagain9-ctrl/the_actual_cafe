@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, Ticket, Users, X, UserCog } from 'lucide-react';
+import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 
@@ -10,8 +10,9 @@ const navSections = [
     label: 'Operations',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
-      { label: 'Menu', icon: Package, path: '/admin/menu' },
+      { label: 'Menu', icon: FileText, path: '/admin/menu' },
       { label: 'Tables & QR', icon: QrCode, path: '/admin/tables' },
+      { label: 'Inventory', icon: Package, path: '/admin/inventory' },
     ],
   },
   {
@@ -96,13 +97,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-paper flex font-jakarta">
-      <div className="w-64 bg-white border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
+      <div className="w-64 bg-paper border-r border-border hidden md:flex flex-col shrink-0 h-screen sticky top-0 z-40">
         <div className="flex items-center px-5 py-4 border-b border-border shrink-0 bg-gradient-to-r from-forest/10 to-paper"><Logo /></div>
         <NavLinks />
       </div>
 
-      {mobileNavOpen && <div className="md:hidden fixed inset-0 bg-black/50 z-50 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />}
-      <div className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`} aria-label="Navigation menu">
+      {mobileNavOpen && <div className="md:hidden fixed inset-0 bg-overlay z-50 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />}
+      <div className={`md:hidden fixed top-0 left-0 h-full w-72 bg-paper z-[60] flex flex-col shadow-2xl transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`} aria-label="Navigation menu">
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border shrink-0 bg-gradient-to-r from-forest/10 to-paper">
           <Logo />
           <button onClick={() => setMobileNavOpen(false)} className="p-2 text-ink-soft hover:text-ink rounded-xl transition-colors" aria-label="Close navigation menu"><X size={20} /></button>

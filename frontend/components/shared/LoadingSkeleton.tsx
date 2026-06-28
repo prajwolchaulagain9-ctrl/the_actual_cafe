@@ -7,7 +7,7 @@ export default function LoadingSkeleton({ variant }: LoadingSkeletonProps) {
 
   if (variant === 'card') {
     return (
-      <div className="flex flex-col gap-3 p-3 bg-white rounded-2xl shadow-sm h-full">
+      <div className="flex flex-col gap-3 p-3 bg-paper rounded-2xl shadow-sm h-full">
         <div className={`w-full h-40 ${baseAnimation} rounded-xl`} />
         <div className={`w-3/4 h-5 ${baseAnimation}`} />
         <div className={`w-1/2 h-3 ${baseAnimation}`} />

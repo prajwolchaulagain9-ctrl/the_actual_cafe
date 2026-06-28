@@ -45,7 +45,7 @@ function CafeLoginContent() {
 
   if (loading) {
     return (
-      <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border flex items-center justify-center gap-3 text-ink-soft">
+      <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border flex items-center justify-center gap-3 text-ink-soft">
         <Loader2 size={22} className="animate-spin text-saffron" />
         <span className="text-sm font-semibold">Loading cafe login...</span>
       </div>
@@ -54,7 +54,7 @@ function CafeLoginContent() {
 
   if (error || !cafe || !token) {
     return (
-      <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border text-center">
+      <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border text-center">
         <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-crimson-light text-crimson flex items-center justify-center">
           <AlertCircle size={24} />
         </div>
@@ -87,7 +87,7 @@ export default function CafeLoginPage() {
         }}
       />
       <div className="z-10 w-full max-w-[390px] flex flex-col items-center">
-        <Suspense fallback={<div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
+        <Suspense fallback={<div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">Loading...</div>}>
           <CafeLoginContent />
         </Suspense>
       </div>

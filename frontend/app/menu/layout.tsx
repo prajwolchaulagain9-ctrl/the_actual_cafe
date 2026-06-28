@@ -59,7 +59,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
       </main>
 
       {!isHero && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-border shadow-bottom-bar z-50 pb-safe">
+        <div className="fixed bottom-0 left-0 right-0 bg-paper border-t border-border shadow-bottom-bar z-50 pb-safe">
           <div className="h-16 flex items-center justify-around px-2">
             {navItems.map((item) => (
               <button 

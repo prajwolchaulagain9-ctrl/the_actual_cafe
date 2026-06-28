@@ -7,7 +7,7 @@ export default function SuperAdminAnalyticsPage() {
         <h1 className="text-2xl font-bold text-ink font-fraunces">Platform Analytics</h1>
         <p className="mt-1 text-sm text-ink-soft">Deep dive into global platform metrics and trends.</p>
       </div>
-      <div className="bg-white border border-border rounded-2xl p-16 text-center shadow-card">
+      <div className="bg-paper border border-border rounded-2xl p-16 text-center shadow-card">
         <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-4 mx-auto">
           <BarChart3 size={26} className="text-ink-soft" />
         </div>

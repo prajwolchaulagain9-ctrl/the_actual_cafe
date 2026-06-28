@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown,
   ChevronUp,
   Copy,
   Download,
@@ -16,15 +15,15 @@ import {
 import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
-import StatusBadge from '@/components/shared/StatusBadge';
+import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 
 export default function OwnerTablesPage() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
-  const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [regeneratingId, setRegeneratingId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
@@ -81,7 +80,7 @@ export default function OwnerTablesPage() {
   return (
     <div className="min-h-screen bg-paper pb-20">
       {/* Page Header */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="max-w-6xl mx-auto flex items-start justify-between gap-4">
           <div>
             <h1 className="font-fraunces text-2xl font-bold text-ink">Tables &amp; QR Codes</h1>
@@ -110,7 +109,7 @@ export default function OwnerTablesPage() {
             showForm ? 'max-h-[600px] opacity-100 mb-6' : 'max-h-0 opacity-0 mb-0'
           }`}
         >
-          <div className="bg-white rounded-2xl border border-border shadow-card p-5">
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5">
             <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-4">
               New Table
             </p>
@@ -124,7 +123,7 @@ export default function OwnerTablesPage() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g. Table 1, Window Seat"
-                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-paper text-ink text-sm transition-colors"
                     required
                   />
                 </div>
@@ -138,7 +137,7 @@ export default function OwnerTablesPage() {
                     max={50}
                     value={form.capacity}
                     onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
-                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-paper text-ink text-sm transition-colors"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -149,7 +148,7 @@ export default function OwnerTablesPage() {
                     value={form.floor}
                     onChange={(e) => setForm({ ...form, floor: e.target.value })}
                     placeholder="e.g. Main, Rooftop, Ground"
-                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+                    className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-paper text-ink text-sm transition-colors"
                   />
                 </div>
               </div>
@@ -203,7 +202,7 @@ export default function OwnerTablesPage() {
               return (
                 <div
                   key={table.id}
-                  className="bg-white rounded-2xl border border-border shadow-card p-5 flex flex-col hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200"
+                  className="bg-paper rounded-2xl border border-border shadow-card p-5 flex flex-col hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200"
                 >
                   {/* Card Header */}
                   <div className="flex items-start justify-between mb-3">
@@ -221,7 +220,7 @@ export default function OwnerTablesPage() {
                           <Users size={11} />
                           {table.capacity} seats
                         </span>
-                        <StatusBadge status={table.status as any} size="sm" />
+                        <StatusBadge status={table.status as BadgeStatus} size="sm" />
                       </div>
                     </div>
                   </div>

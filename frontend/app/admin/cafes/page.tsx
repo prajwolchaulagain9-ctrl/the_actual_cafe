@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { getCafeProfile, updateCafeProfile, type CafeProfile, type CafeProfilePayload } from '@/lib/services/cafeService';
-import { ImageUploadField } from '@/components/shared';
+import { ImageUploadField, Input, Textarea, Button } from '@/components/shared';
 
 export default function AdminCafeProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -57,32 +57,32 @@ export default function AdminCafeProfilePage() {
         <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Profile</h1>
         <p className="text-sm text-ink-soft mt-1">Update your cafe&apos;s name, contact details, and branding.</p>
       </div>
-      <form onSubmit={submit} className="bg-white border border-border rounded-2xl p-5 md:p-6">
+      <form onSubmit={submit} className="bg-paper border border-border rounded-2xl p-5 md:p-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="block text-sm font-semibold text-ink">
             Cafe name
-            <input value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" required />
+            <Input value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1" required />
           </label>
           <label className="block text-sm font-semibold text-ink">
             Cafe name (Nepali)
-            <input value={form.name_ne || ''} onChange={(e) => setForm({ ...form, name_ne: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+            <Input value={form.name_ne || ''} onChange={(e) => setForm({ ...form, name_ne: e.target.value })} className="mt-1 font-devanagari" />
           </label>
           <label className="block text-sm font-semibold text-ink">
             Phone
-            <input value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+            <Input value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1" />
           </label>
           <label className="block text-sm font-semibold text-ink">
             Email
-            <input type="email" value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+            <Input type="email" value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1" />
           </label>
         </div>
         <label className="block mt-4 text-sm font-semibold text-ink">
           Address
-          <input value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
+          <Input value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} className="mt-1" />
         </label>
         <label className="block mt-4 text-sm font-semibold text-ink">
           Description
-          <textarea value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1 min-h-24 w-full rounded-2xl border border-border px-3 py-2 outline-none focus:border-saffron" />
+          <Textarea value={form.description || ''} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1 min-h-24" />
         </label>
         <div className="mt-4">
           <ImageUploadField
@@ -93,9 +93,9 @@ export default function AdminCafeProfilePage() {
           />
         </div>
         <div className="mt-6 flex items-center gap-3">
-          <button disabled={saving} className="min-h-11 px-5 rounded-2xl bg-forest text-white font-semibold flex items-center justify-center gap-2">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : <><Save size={18} /> Save profile</>}
-          </button>
+          <Button type="submit" variant="forest" size="lg" loading={saving} leftIcon={<Save size={18} />}>
+            Save profile
+          </Button>
           {saved && <span className="text-sm font-semibold text-forest">Saved.</span>}
         </div>
       </form>

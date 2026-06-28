@@ -200,7 +200,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             <button
               key={category}
               onClick={() => setActiveCategory(category)}
-              className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? 'bg-saffron text-white' : 'bg-white text-ink-soft border border-border'}`}
+              className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? 'bg-saffron text-white' : 'bg-paper text-ink-soft border border-border'}`}
             >
               {category}
             </button>
@@ -212,7 +212,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             const cartItem = items.find((row) => row.id === item.id);
             const qty = cartItem?.qty || 0;
             return (
-              <div key={item.id} className="bg-white border border-border rounded-lg overflow-hidden flex min-h-[132px] shadow-card">
+              <div key={item.id} className="bg-paper border border-border rounded-lg overflow-hidden flex min-h-[132px] shadow-card">
                 <div className="relative w-32 shrink-0">
                   <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
                 </div>
@@ -228,11 +228,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       </button>
                     ) : (
                       <div className="flex items-center gap-2 bg-saffron-light rounded-lg p-1">
-                        <button onClick={() => qty <= 1 ? removeItem(item.id) : updateQty(item.id, qty - 1)} className="min-h-9 min-w-9 bg-white rounded-md flex items-center justify-center" aria-label={`Remove ${item.name}`}>
+                        <button onClick={() => qty <= 1 ? removeItem(item.id) : updateQty(item.id, qty - 1)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center" aria-label={`Remove ${item.name}`}>
                           <Minus size={16} />
                         </button>
                         <span className="w-6 text-center font-bold text-saffron-dark">{qty}</span>
-                        <button onClick={() => addItem(item)} className="min-h-9 min-w-9 bg-white rounded-md flex items-center justify-center" aria-label={`Add ${item.name}`}>
+                        <button onClick={() => addItem(item)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center" aria-label={`Add ${item.name}`}>
                           <Plus size={16} />
                         </button>
                       </div>
@@ -246,12 +246,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
         <section className="mt-8">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-jakarta text-lg font-bold text-ink">Reviews</h2>
+            <h2 className="font-fraunces text-lg font-bold text-ink">Reviews</h2>
             <span className="text-sm text-ink-soft">{reviews.length}</span>
           </div>
           <div className="grid gap-3">
             {reviews.slice(0, 4).map((review) => (
-              <div key={review.id} className="bg-white border border-border rounded-lg p-4">
+              <div key={review.id} className="bg-paper border border-border rounded-lg p-4">
                 <div className="flex items-center justify-between">
                   <p className="font-semibold text-sm text-ink">{review.customer_name || 'Customer'}</p>
                   <div className="flex text-turmeric">{Array.from({ length: review.rating }).map((_, i) => <Star key={i} size={14} className="fill-turmeric" />)}</div>
@@ -264,7 +264,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         </section>
 
         {lastOrder && isLoggedIn && (
-          <section className="mt-6 bg-white border border-border rounded-lg p-4">
+          <section className="mt-6 bg-paper border border-border rounded-lg p-4">
             <h2 className="font-jakarta font-bold text-ink flex items-center gap-2"><MessageSquare size={18} /> Review your visit</h2>
             <div className="flex gap-2 my-3">
               {[1, 2, 3, 4, 5].map((rating) => (
@@ -284,7 +284,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       <AnimatePresence>
         {checkoutOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
-            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-white w-full md:max-w-lg rounded-t-lg md:rounded-lg p-5 max-h-[90vh] overflow-auto">
+            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-lg md:rounded-lg p-5 max-h-[90vh] overflow-auto">
               <h2 className="font-jakarta text-xl font-bold text-ink">Checkout</h2>
               {!isLoggedIn && qrToken && (
                 <div className="mt-4 rounded-lg border border-turmeric bg-turmeric-light p-3 text-sm text-ink-soft flex gap-3">

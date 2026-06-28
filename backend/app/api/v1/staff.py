@@ -57,6 +57,14 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
     staff = await db.get(User, staff_id)
     if not staff or (staff.cafe_id != admin.cafe_id and not user_is_platform_admin(admin)):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    # A cafe manager (admin) may not edit the owner or peer admins — only owners
+    # and platform admins can. Self-edits are always allowed.
+    if (
+        staff.id != admin.id
+        and staff.role in {UserRole.cafe_owner, UserRole.admin}
+        and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}
+    ):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     values = payload.model_dump(exclude_unset=True)
     if "role" in values:
         new_role = values["role"]

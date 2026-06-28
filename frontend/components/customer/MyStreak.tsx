@@ -20,10 +20,10 @@ export default function MyStreak() {
   if (!streak) return null;
 
   return (
-    <div className="bg-white rounded-3xl p-6 md:p-8 border border-border shadow-sm mb-12">
+    <div className="bg-paper rounded-3xl p-6 md:p-8 border border-border shadow-sm mb-12">
       <div className="flex items-center gap-3 mb-6">
-        <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
-          <Flame size={24} className="text-orange-500" />
+        <div className="w-12 h-12 bg-turmeric-light rounded-full flex items-center justify-center">
+          <Flame size={24} className="text-turmeric" />
         </div>
         <div>
           <h2 className="font-fraunces text-2xl font-bold text-ink flex items-center gap-2">
@@ -85,14 +85,14 @@ export default function MyStreak() {
               <div key={i} className="flex flex-col items-center gap-2 flex-1">
                 <div 
                   className={`w-full aspect-square rounded-full flex items-center justify-center border-2 transition-all ${
-                    day.checked_in 
-                      ? 'bg-orange-500 border-orange-500 text-white shadow-md' 
+                    day.checked_in
+                      ? 'bg-saffron border-saffron text-white shadow-md'
                       : 'bg-paper border-border text-ink-soft'
                   }`}
                 >
                   {day.checked_in ? <Flame size={18} /> : <span className="w-2 h-2 rounded-full bg-border-strong" />}
                 </div>
-                <span className={`text-[10px] font-bold uppercase ${day.checked_in ? 'text-orange-600' : 'text-ink-soft'}`}>
+                <span className={`text-[10px] font-bold uppercase ${day.checked_in ? 'text-turmeric' : 'text-ink-soft'}`}>
                   {dayName}
                 </span>
               </div>

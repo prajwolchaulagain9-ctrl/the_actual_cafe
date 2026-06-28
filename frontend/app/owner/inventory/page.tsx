@@ -84,7 +84,7 @@ export default function OwnerInventoryPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-border shadow-card p-4">
+      <div className="bg-paper rounded-2xl border border-border shadow-card p-4">
         <h2 className="font-semibold text-ink mb-3 flex items-center gap-2"><Plus size={18} /> {editingId ? 'Edit item' : 'Add item'}</h2>
         <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
           <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Item name" className="h-11 rounded-2xl border border-border px-3 outline-none focus:border-saffron md:col-span-2" />
@@ -101,7 +101,7 @@ export default function OwnerInventoryPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-border shadow-card overflow-hidden overflow-x-auto">
+      <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden overflow-x-auto">
         <table className="w-full text-left min-w-[680px]">
           <thead className="bg-paper border-b border-border text-sm text-ink-soft">
             <tr>

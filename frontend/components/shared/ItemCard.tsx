@@ -34,7 +34,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
       <motion.div 
         whileTap={{ scale: 0.97 }}
         onClick={cartQty === 0 ? onAdd : onIncrement}
-        className="flex items-center gap-3 p-2 bg-white rounded-xl shadow-card active:shadow-none cursor-pointer"
+        className="flex items-center gap-3 p-2 bg-paper rounded-xl shadow-card active:shadow-none cursor-pointer"
       >
         <div className="relative w-16 h-16 shrink-0">
           <Image src={item.image} alt={item.name} fill sizes="64px" className="object-cover rounded-lg" />
@@ -54,7 +54,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
 
   if (variant === 'customer-list' || variant === 'customer') {
     return (
-      <div className="bg-white rounded-2xl shadow-card overflow-hidden flex w-full h-[140px] relative">
+      <div className="bg-paper rounded-2xl shadow-card overflow-hidden flex w-full h-[140px] relative">
         <button 
           onClick={(e) => { e.stopPropagation(); toggleFav(item.id); }}
           aria-label={isFav ? `Remove ${item.name} from favorites` : `Add ${item.name} to favorites`}
@@ -91,7 +91,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
                     onDecrement?.();
                   }}
                   aria-label={`Remove one ${item.name}`}
-                  className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm"
+                  className="w-8 h-8 bg-paper text-saffron rounded-full flex items-center justify-center shadow-sm"
                 >
                   <Minus size={14} />
                 </button>
@@ -112,7 +112,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
                     onIncrement?.();
                   }}
                   aria-label={`Add one ${item.name}`}
-                  className="w-8 h-8 bg-white text-saffron rounded-full flex items-center justify-center shadow-sm"
+                  className="w-8 h-8 bg-paper text-saffron rounded-full flex items-center justify-center shadow-sm"
                 >
                   <Plus size={14} />
                 </button>

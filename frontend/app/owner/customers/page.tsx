@@ -10,8 +10,6 @@ import {
   Eye,
   PlusCircle,
   CreditCard,
-  ChevronRight,
-  Calendar,
   Phone,
   Mail,
 } from 'lucide-react';
@@ -44,8 +42,8 @@ function KhataModal({ customer, onClose }: KhataModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 backdrop-blur-sm">
-      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-border shadow-elevated animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-overlay backdrop-blur-sm">
+      <div className="w-full sm:max-w-md bg-paper rounded-t-3xl sm:rounded-2xl border border-border shadow-elevated animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200">
         {/* Header */}
         <div className="flex items-start justify-between p-5 border-b border-border">
           <div className="flex items-center gap-3">
@@ -91,7 +89,7 @@ function KhataModal({ customer, onClose }: KhataModalProps) {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 p-4 border-b border-border bg-white">
+        <div className="flex gap-1 p-4 border-b border-border bg-paper">
           <button
             onClick={() => setTab('charge')}
             className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold transition-colors ${
@@ -129,7 +127,7 @@ function KhataModal({ customer, onClose }: KhataModalProps) {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder={tab === 'charge' ? 'e.g. 250' : 'e.g. 500'}
-              className="w-full h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+              className="w-full h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-paper text-ink text-sm transition-colors"
               required
             />
           </div>
@@ -142,7 +140,7 @@ function KhataModal({ customer, onClose }: KhataModalProps) {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={tab === 'charge' ? 'e.g. Tuesday lunch' : 'e.g. Cash received'}
-              className="w-full h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-white text-ink text-sm transition-colors"
+              className="w-full h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron bg-paper text-ink text-sm transition-colors"
             />
           </div>
           <div className="flex gap-3 pt-1">
@@ -185,8 +183,8 @@ function DetailSheet({ customer, onClose, onOpenKhata }: DetailSheetProps) {
   const spent = Number(customer.total_spent);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 backdrop-blur-sm">
-      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-border shadow-elevated animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-overlay backdrop-blur-sm">
+      <div className="w-full sm:max-w-md bg-paper rounded-t-3xl sm:rounded-2xl border border-border shadow-elevated animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200">
         {/* Header */}
         <div className="flex items-start justify-between p-5 border-b border-border">
           <div className="flex items-center gap-3">
@@ -288,7 +286,7 @@ function CustomerRow({ customer, onViewDetail, onOpenKhata }: CustomerRowProps) 
   const initials = (customer.name || customer.phone).charAt(0).toUpperCase();
 
   return (
-    <div className="bg-white rounded-2xl border border-border shadow-card p-4 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
+    <div className="bg-paper rounded-2xl border border-border shadow-card p-4 hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
       <div className="flex items-center gap-3">
         {/* Avatar */}
         <div className="w-9 h-9 rounded-full bg-saffron/10 flex items-center justify-center flex-shrink-0">
@@ -417,7 +415,7 @@ export default function CustomerAnalyticsPage() {
     <>
       <div className="min-h-screen bg-paper pb-24">
         {/* Page header */}
-        <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white">
+        <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="font-fraunces text-2xl font-bold text-ink">Customers</h1>
             {!loading && (
@@ -435,7 +433,7 @@ export default function CustomerAnalyticsPage() {
         <div className="px-5 md:px-8 pt-6 max-w-5xl mx-auto">
           {/* KPI cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div className="bg-white rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
+            <div className="bg-paper rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-saffron/10 flex items-center justify-center flex-shrink-0">
                 <Users size={20} className="text-saffron" />
               </div>
@@ -447,7 +445,7 @@ export default function CustomerAnalyticsPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
+            <div className="bg-paper rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-forest/10 flex items-center justify-center flex-shrink-0">
                 <TrendingUp size={20} className="text-forest" />
               </div>
@@ -459,7 +457,7 @@ export default function CustomerAnalyticsPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
+            <div className="bg-paper rounded-2xl border border-border p-5 shadow-card flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-turmeric/10 flex items-center justify-center flex-shrink-0">
                 <Wallet size={20} className="text-turmeric" />
               </div>
@@ -514,7 +512,7 @@ export default function CustomerAnalyticsPage() {
               </div>
               <h3 className="font-fraunces text-lg font-bold text-ink mb-1">No customers yet</h3>
               <p className="text-ink-soft text-sm max-w-xs">
-                Customers are automatically tracked when they scan your cafe's QR code.
+                Customers are automatically tracked when they scan your cafe&apos;s QR code.
               </p>
             </div>
           )}

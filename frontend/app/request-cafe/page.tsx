@@ -215,8 +215,8 @@ export default function RequestCafePage() {
         </Link>
 
         {submitted ? (
-          <section className="bg-white border border-border rounded-lg p-6 shadow-sm">
-            <div className="h-12 w-12 rounded-full bg-green-50 text-green-700 flex items-center justify-center mb-4">
+          <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
+            <div className="h-12 w-12 rounded-full bg-forest-light text-forest flex items-center justify-center mb-4">
               <CheckCircle2 size={26} />
             </div>
             <h1 className="text-2xl font-bold text-ink">Request received</h1>
@@ -228,7 +228,7 @@ export default function RequestCafePage() {
             </Link>
           </section>
         ) : (
-          <section className="bg-white border border-border rounded-lg p-6 shadow-sm">
+          <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
             <h1 className="text-2xl font-bold text-ink">Request a Cafe Account</h1>
             <p className="mt-2 text-sm text-ink-soft">Search the map first, then fine-tune the pin before submitting.</p>
 
@@ -251,7 +251,7 @@ export default function RequestCafePage() {
                   <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
                 </div>
                 {(searching || searchResults.length > 0) && (
-                  <div className="rounded-lg border border-border bg-white shadow-sm overflow-hidden">
+                  <div className="rounded-lg border border-border bg-paper shadow-sm overflow-hidden">
                     {searching && <div className="px-3 py-2 text-sm text-ink-soft">Searching...</div>}
                     {searchResults.map((result) => (
                       <button
@@ -269,7 +269,7 @@ export default function RequestCafePage() {
               </div>
 
               <div className="rounded-lg border border-border overflow-hidden bg-paper">
-                <div className="flex items-center justify-between gap-3 border-b border-border bg-white px-3 py-2">
+                <div className="flex items-center justify-between gap-3 border-b border-border bg-paper px-3 py-2">
                   <div className="min-w-0 text-sm text-ink-soft">
                     {selectedLocation ? (
                       <div className="flex flex-col">
@@ -280,12 +280,12 @@ export default function RequestCafePage() {
                       'Select cafe location'
                     )}
                   </div>
-                  <button type="button" onClick={useCurrentLocation} disabled={locating} className="min-h-9 shrink-0 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink inline-flex items-center gap-2 disabled:opacity-60">
+                  <button type="button" onClick={useCurrentLocation} disabled={locating} className="min-h-9 shrink-0 rounded-lg border border-border bg-paper px-3 text-xs font-semibold text-ink inline-flex items-center gap-2 disabled:opacity-60">
                     {locating ? <Loader2 size={15} className="animate-spin" /> : <Navigation size={15} />} Current
                   </button>
                 </div>
 
-                <div className="relative mx-auto h-72 max-w-full select-none overflow-hidden bg-stone-100" style={{ width: MAP_WIDTH }}>
+                <div className="relative mx-auto h-72 max-w-full select-none overflow-hidden bg-paper-dark" style={{ width: MAP_WIDTH }}>
                   <button type="button" aria-label="Select cafe location on map" onClick={handleMapClick} className="absolute inset-0 z-10 cursor-crosshair">
                     <span className="sr-only">Select cafe location</span>
                   </button>
@@ -298,13 +298,13 @@ export default function RequestCafePage() {
                     </div>
                   )}
                   <div className="absolute right-3 top-3 z-30 grid gap-2">
-                    <button type="button" onClick={() => setZoom((value) => clamp(value + 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom in">
+                    <button type="button" onClick={() => setZoom((value) => clamp(value + 1, 5, 18))} className="h-9 w-9 rounded-lg bg-paper shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom in">
                       <Plus size={17} />
                     </button>
-                    <button type="button" onClick={() => setZoom((value) => clamp(value - 1, 5, 18))} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom out">
+                    <button type="button" onClick={() => setZoom((value) => clamp(value - 1, 5, 18))} className="h-9 w-9 rounded-lg bg-paper shadow border border-border flex items-center justify-center text-ink" aria-label="Zoom out">
                       <Minus size={17} />
                     </button>
-                    <button type="button" onClick={() => selectedLocation && setMapCenter(selectedLocation)} disabled={!selectedLocation} className="h-9 w-9 rounded-lg bg-white shadow border border-border flex items-center justify-center text-ink disabled:opacity-50" aria-label="Center selected location">
+                    <button type="button" onClick={() => selectedLocation && setMapCenter(selectedLocation)} disabled={!selectedLocation} className="h-9 w-9 rounded-lg bg-paper shadow border border-border flex items-center justify-center text-ink disabled:opacity-50" aria-label="Center selected location">
                       <Crosshair size={17} />
                     </button>
                   </div>

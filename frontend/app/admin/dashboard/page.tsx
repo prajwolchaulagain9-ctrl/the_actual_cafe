@@ -75,7 +75,7 @@ export default function DashboardPage() {
           { label: 'Paid Revenue', value: <PriceTag amount={money(summary?.paid_revenue || 0)} className="text-2xl font-bold text-ink" />, icon: DollarSign, bg: 'bg-forest-light', color: 'text-forest' },
           { label: 'Reviews', value: <p className="text-2xl font-bold text-ink mt-1">{summary?.reviews || 0}</p>, icon: Star, bg: 'bg-crimson-light', color: 'text-crimson' },
         ].map((stat) => (
-          <div key={stat.label} className="bg-white p-5 rounded-2xl border border-border shadow-card">
+          <div key={stat.label} className="bg-paper p-5 rounded-2xl border border-border shadow-card">
             <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-4`}>
               <stat.icon size={20} className={stat.color} />
             </div>
@@ -86,7 +86,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_1fr] gap-6">
-        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
           <h2 className="text-base font-bold text-ink mb-4">Orders by Hour</h2>
           <div className="h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -101,7 +101,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="bg-white border border-border rounded-2xl p-5 shadow-card">
+        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
           <h2 className="text-base font-bold text-ink mb-4 flex items-center gap-2"><Users size={17} /> Traffic</h2>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-paper-dark p-4">

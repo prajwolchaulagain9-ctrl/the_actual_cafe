@@ -4,7 +4,6 @@ import random
 import string
 import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from secrets import token_urlsafe
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -38,7 +37,7 @@ from app.core.security import (
     store_refresh_token,
     verify_password,
 )
-from app.models.domain import AuditStatus, Customer, OtpCode, PasswordHistory, User, UserRole
+from app.models.domain import AuditStatus, OtpCode, PasswordHistory, User, UserRole
 from app.schemas.auth import (
     AuthMeResponse,
     AuthMessageResponse,
@@ -134,28 +133,28 @@ async def login(
     if user.locked_until and user.locked_until > now_utc():
         await write_audit_log(db, request=request, action="auth.login_failure", status=AuditStatus.failure, actor_id=user.id)
         await db.commit()
+        recovery = "Reset your password to unlock it." if user.role == UserRole.customer else "Contact your admin."
         if user.locked_until.year == 9999:
-            raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": "Account locked. Contact your admin."})
+            raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked. {recovery}"})
         locked_until = user.locked_until.astimezone(UTC).isoformat()
-        raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_until}. Contact your admin."})
+        raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_until}. {recovery}"})
 
     if not password_matches:
         await _record_failed_login(db, redis, request, user)
         await db.commit()
         raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
 
-    # Cafe-scoped login: if cafe_id was provided, verify the user belongs to that cafe
+    # Cafe-scoped login: if cafe_id was provided, verify the user belongs to that cafe.
+    # The password is already correct here, so a routing/role mismatch must NOT count
+    # as a failed credential attempt (that would let a misconfigured client lock out a
+    # user with the right password).
     if payload.cafe_id:
         if user.cafe_id != payload.cafe_id:
-            await _record_failed_login(db, redis, request, user)
-            await db.commit()
             raise HTTPException(
                 status_code=403,
                 detail={"code": "WRONG_CAFE", "message": "You do not belong to this cafe."},
             )
         if user.role == UserRole.customer:
-            await _record_failed_login(db, redis, request, user)
-            await db.commit()
             raise HTTPException(
                 status_code=403,
                 detail={"code": "WRONG_CAFE", "message": "Customers must use the regular login page."},
@@ -213,17 +212,9 @@ async def register_customer(
     db.add(user)
     await db.flush()
 
-    customer = Customer(
-        user_id=user.id,
-        name=user.name,
-        phone=user.phone or "",
-        email=user.email,
-        total_visits=0,
-        total_spent=Decimal("0.00"),
-        khata_balance=Decimal("0.00"),
-        created_at=now_utc(),
-    )
-    db.add(customer)
+    # Note: the per-cafe Customer CRM row is created lazily on the customer's
+    # first paid order (see pay_order), since a global customer account is not
+    # tied to any single cafe at registration time.
     await remember_password(db, user, user.password_hash)
     await write_audit_log(db, request=request, action="auth.customer_registered", status=AuditStatus.success, actor=user)
 
@@ -316,17 +307,7 @@ async def google_oauth_callback(
         db.add(user)
         await db.flush()
 
-        customer = Customer(
-            user_id=user.id,
-            name=user.name,
-            phone=user.phone or "",
-            email=user.email,
-            total_visits=0,
-            total_spent=Decimal("0.00"),
-            khata_balance=Decimal("0.00"),
-            created_at=now_utc(),
-        )
-        db.add(customer)
+        # Per-cafe Customer CRM row is created lazily on first paid order.
         await remember_password(db, user, user.password_hash)
         await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
     else:
@@ -613,6 +594,7 @@ async def reset_password_otp(
     request: Request,
     payload: ResetPasswordRequest,
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> AuthMessageResponse:
     """Verify the password-reset OTP and set a new password atomically."""
     email = payload.email.lower().strip()
@@ -628,7 +610,7 @@ async def reset_password_otp(
             ).order_by(OtpCode.created_at.desc()).limit(1)
         )
     ).scalar_one_or_none()
-    if not otp or otp.code != payload.code:
+    if not otp or not hmac.compare_digest(str(otp.code), str(payload.code)):
         raise HTTPException(status_code=400, detail={"code": "INVALID_OTP", "message": "Invalid or expired reset code."})
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if not user:
@@ -637,6 +619,12 @@ async def reset_password_otp(
     new_hash = hash_password(payload.new_password)
     user.password_hash = new_hash
     user.password_changed_at = now_utc()
+    # A successful reset must also clear any lockout, otherwise a locked-out user
+    # (especially a customer, who has no admin to call) stays locked forever.
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    await redis.delete(f"account-lock:{sanitize_redis_value(str(user.id))}")
+    await redis.delete(f"login-failures-24h:{sanitize_redis_value(str(user.id))}")
     await remember_password(db, user, new_hash)
     otp.used = True
     await write_audit_log(db, request=request, action="auth.password_reset_otp", status=AuditStatus.success, actor=user)

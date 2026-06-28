@@ -94,7 +94,7 @@ export default function CustomerDashboardPage() {
             </div>
           </Link>
 
-          <Link href="/customer/orders" className="group relative overflow-hidden rounded-3xl bg-white border border-border shadow-md hover:shadow-xl transition-all hover:-translate-y-1 p-8 flex flex-col justify-end min-h-[200px]">
+          <Link href="/customer/orders" className="group relative overflow-hidden rounded-3xl bg-paper border border-border shadow-md hover:shadow-xl transition-all hover:-translate-y-1 p-8 flex flex-col justify-end min-h-[200px]">
             <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity">
               <ReceiptText size={120} className="text-saffron" />
             </div>
@@ -118,7 +118,7 @@ export default function CustomerDashboardPage() {
             { href: '/customer/loyalty', icon: Gift, label: 'My Rewards', color: 'text-crimson', bg: 'bg-crimson-light' },
             { href: '/customer/menu', icon: Star, label: 'Favorites', color: 'text-turmeric', bg: 'bg-turmeric-light' },
           ].map((item, i) => (
-            <Link key={i} href={item.href} className="bg-white rounded-2xl p-5 border border-border shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center group">
+            <Link key={i} href={item.href} className="bg-paper rounded-2xl p-5 border border-border shadow-sm hover:shadow-md transition-all flex flex-col items-center text-center group">
               <div className={`w-12 h-12 rounded-full ${item.bg} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300`}>
                 <item.icon size={20} className={item.color} />
               </div>
@@ -134,7 +134,7 @@ export default function CustomerDashboardPage() {
         {loading ? (
           <LoadingSkeleton variant="card" />
         ) : (
-          <div className="bg-white rounded-3xl p-6 md:p-8 border border-border shadow-sm flex flex-col md:flex-row gap-8 items-center relative overflow-hidden">
+          <div className="bg-paper rounded-3xl p-6 md:p-8 border border-border shadow-sm flex flex-col md:flex-row gap-8 items-center relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-saffron-light rounded-full blur-3xl opacity-30 -mr-20 -mt-20 pointer-events-none" />
             <div className="relative w-full md:w-1/3 h-48 md:h-full min-h-[200px] rounded-2xl overflow-hidden shadow-inner">
               <Image

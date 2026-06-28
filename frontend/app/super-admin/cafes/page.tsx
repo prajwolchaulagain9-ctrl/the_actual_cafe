@@ -82,19 +82,19 @@ export default function SuperAdminCafesPage() {
           <h1 className="text-3xl font-bold text-ink font-fraunces">Cafe Requests</h1>
           <p className="mt-2 text-ink-soft">Review cafe onboarding requests before activating paid workspaces.</p>
         </div>
-        <button onClick={load} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink flex items-center justify-center gap-2 bg-white">
+        <button onClick={load} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink flex items-center justify-center gap-2 bg-paper">
           <RefreshCw size={16} /> Refresh
         </button>
       </div>
 
-      <div className="mb-5 inline-flex rounded-lg border border-border bg-white p-1">
+      <div className="mb-5 inline-flex rounded-lg border border-border bg-paper p-1">
         <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'pending' ? 'bg-saffron text-white' : 'text-ink-soft'}`}>Pending</button>
         <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'history' ? 'bg-saffron text-white' : 'text-ink-soft'}`}>Approved / Rejected</button>
       </div>
 
       {error && <div className="mb-5 rounded-lg border border-crimson/20 bg-crimson-light px-4 py-3 text-sm text-crimson">{error}</div>}
 
-      <div className="bg-white border border-border rounded-lg overflow-hidden shadow-sm">
+      <div className="bg-paper border border-border rounded-lg overflow-hidden shadow-sm">
         {loading ? (
           <div className="p-10 flex justify-center text-saffron"><Loader2 className="animate-spin" /></div>
         ) : visibleRequests.length === 0 ? (
@@ -155,8 +155,8 @@ export default function SuperAdminCafesPage() {
       </div>
 
       {approveTarget && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-lg border border-border p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-paper rounded-lg border border-border p-5 shadow-xl">
             <h2 className="text-lg font-bold text-ink">Approve {approveTarget.cafe_name}</h2>
             <p className="mt-2 text-sm text-ink-soft">Set a temporary password for {approveTarget.owner_email}. Share it through your normal sales handoff if email delivery is not configured.</p>
             <input type="password" value={tempPassword} onChange={(e) => setTempPassword(e.target.value)} placeholder="Temporary password" className="mt-4 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-saffron" />

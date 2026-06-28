@@ -59,7 +59,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
             <span className="text-[11px] text-white/60 font-semibold uppercase tracking-widest leading-none mt-0.5">platform admin</span>
           </div>
         </div>
-        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-300 hover:bg-white/10 w-full text-sm font-semibold transition-all duration-200">
+        <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-crimson hover:bg-white/10 w-full text-sm font-semibold transition-all duration-200">
           <LogOut size={16} className="shrink-0" /> Sign Out
         </button>
       </div>
@@ -74,7 +74,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-0 bg-overlay backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <aside className="absolute left-0 top-0 h-full w-72 bg-ink flex flex-col shadow-2xl">
             <div className="absolute top-4 right-4">
               <button onClick={() => setMobileOpen(false)} className="p-2 rounded-full hover:bg-white/10 text-white/60"><X size={20} /></button>
@@ -93,7 +93,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               <span className="font-fraunces font-bold text-white text-sm">SwadSync</span>
             </div>
           </div>
-          <button onClick={handleLogout} className="p-2 rounded-xl text-red-300 hover:bg-white/10" aria-label="Logout"><LogOut size={20} /></button>
+          <button onClick={handleLogout} className="p-2 rounded-xl text-crimson hover:bg-white/10" aria-label="Logout"><LogOut size={20} /></button>
         </div>
         {children}
       </main>

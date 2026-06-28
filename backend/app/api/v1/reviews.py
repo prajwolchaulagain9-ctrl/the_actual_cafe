@@ -54,6 +54,10 @@ async def create_review(
         if not order or order.customer_user_id != user.id:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You can only review your own orders."})
         cafe_id = order.cafe_id
+    if cafe_id is None:
+        # A customer account is not tied to a single cafe, so a review must be
+        # linked to one of their orders to know which cafe it belongs to.
+        raise HTTPException(status_code=422, detail={"code": "ORDER_REQUIRED", "message": "Please choose the order you'd like to review."})
     review = Review(cafe_id=cafe_id, customer_user_id=user.id, **payload.model_dump())
     db.add(review)
     await write_audit_log(

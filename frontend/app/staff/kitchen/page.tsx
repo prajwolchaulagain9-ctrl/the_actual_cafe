@@ -76,7 +76,7 @@ export default function KitchenPage() {
           action: {
             label: 'Start Cooking',
             nextStatus: 'preparing' as OrderStatus,
-            cls: 'bg-[#B45309] hover:bg-[#92400E] text-white',
+            cls: 'bg-turmeric hover:bg-saffron text-white',
             icon: <Flame size={15} />,
           },
           isPulsing: false,
@@ -87,14 +87,14 @@ export default function KitchenPage() {
           icon: <Flame size={16} />,
           colorLabel: 'text-saffron',
           borderAccent: 'border-l-saffron',
-          headerBg: 'bg-[#FBEAD7]/50',
+          headerBg: 'bg-saffron-light/50',
           headerText: 'text-saffron',
-          countBg: 'bg-[#92400E] text-white',
+          countBg: 'bg-saffron text-white',
           orders: orders.filter((o) => o.status === 'preparing'),
           action: {
             label: 'Mark Ready',
             nextStatus: 'ready' as OrderStatus,
-            cls: 'bg-[#15803D] hover:bg-[#166534] text-white',
+            cls: 'bg-forest hover:bg-forest-dark text-white',
             icon: <CheckCircle2 size={15} />,
           },
           isPulsing: true,
@@ -115,7 +115,7 @@ export default function KitchenPage() {
   return (
     <div className="absolute inset-0 md:static flex flex-col bg-paper pb-20 md:pb-0">
       {/* Page header */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-white shrink-0">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-paper-dark rounded-xl p-2.5">
@@ -176,7 +176,7 @@ export default function KitchenPage() {
           {queue.map((column) => (
             <div
               key={column.key}
-              className="snap-start min-w-[300px] flex-1 flex flex-col bg-white rounded-2xl border border-border shadow-card overflow-hidden"
+              className="snap-start min-w-[300px] flex-1 flex flex-col bg-paper rounded-2xl border border-border shadow-card overflow-hidden"
             >
               {/* Column header */}
               <div className={`p-4 border-b border-border ${column.headerBg} flex items-center justify-between shrink-0`}>
@@ -206,7 +206,7 @@ export default function KitchenPage() {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.9 }}
-                      className={`bg-white rounded-2xl border border-border shadow-card overflow-hidden border-l-4 ${column.borderAccent}`}
+                      className={`bg-paper rounded-2xl border border-border shadow-card overflow-hidden border-l-4 ${column.borderAccent}`}
                     >
                       {/* Card header */}
                       <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-2">
@@ -229,7 +229,7 @@ export default function KitchenPage() {
                         {order.items.map((i) => (
                           <div key={i.id} className="flex flex-col gap-1">
                             <div className="flex items-center gap-2.5">
-                              <span className="bg-[#92400E] text-white rounded-full w-7 h-7 flex items-center justify-center text-xs font-bold shrink-0">
+                              <span className="bg-saffron text-white rounded-full w-7 h-7 flex items-center justify-center text-xs font-bold shrink-0">
                                 {i.quantity}
                               </span>
                               <span className="text-sm font-semibold text-ink">
@@ -238,7 +238,7 @@ export default function KitchenPage() {
                             </div>
                             {i.special_instructions && (
                               <div className="ml-9">
-                                <span className="inline-block bg-[#FEF3C7] rounded-xl px-3 py-1.5 text-xs text-[#92400E] font-medium">
+                                <span className="inline-block bg-turmeric-light rounded-xl px-3 py-1.5 text-xs text-saffron font-medium">
                                   {i.special_instructions}
                                 </span>
                               </div>
@@ -247,7 +247,7 @@ export default function KitchenPage() {
                         ))}
 
                         {order.kitchen_notes && (
-                          <div className="mt-1 bg-[#FEF3C7] rounded-xl px-3 py-1.5 text-xs text-[#92400E]">
+                          <div className="mt-1 bg-turmeric-light rounded-xl px-3 py-1.5 text-xs text-saffron">
                             <span className="font-semibold">Note: </span>
                             {order.kitchen_notes}
                           </div>

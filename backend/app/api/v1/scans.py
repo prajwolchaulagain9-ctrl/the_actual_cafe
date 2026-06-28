@@ -12,17 +12,32 @@ Flow on every QR scan (POST /scans/record):
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import and_, func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_optional_current_user, require_cafe_manager
+from app.core.rate_limit import limiter
+from app.core.security import get_optional_current_user, require_cafe_manager, require_platform_admin
 from app.models.domain import CustomerStreak, LoyaltyLedger, LoyaltyLedgerType, QrScanEvent, StreakMilestone, Table, User
 from app.utils.validation import money
 from decimal import Decimal
 
 router = APIRouter(prefix="/scans", tags=["scans"])
+
+
+class ScanRecordRequest(BaseModel):
+    qr_token: str | None = Field(default=None, max_length=64, pattern=r"^[A-Fa-f0-9]{0,64}$")
+    table_id: str | None = Field(default=None, max_length=64)
+    session_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9:-]*$")
+
+
+class MilestoneRequest(BaseModel):
+    day_number: int = Field(ge=1, le=365)
+    points_reward: int = Field(ge=0, le=100000)
+    is_active: bool = True
+    reset_after: int = Field(default=7, ge=1, le=365)
 
 
 def _today_utc() -> datetime:
@@ -35,6 +50,11 @@ def _same_day(a: datetime, b: datetime) -> bool:
 
 async def _upsert_streak(db: AsyncSession, user_id: uuid.UUID) -> tuple[CustomerStreak, int]:
     """Update streak and return (streak_row, milestone_day_just_reached_or_0)."""
+    # Serialize concurrent scans for this user so N parallel requests on the same
+    # day cannot each increment the streak / re-award the milestone (point farming).
+    bind = db.get_bind()
+    if bind and bind.dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"streak:{user_id}"})
     streak = (await db.execute(select(CustomerStreak).where(CustomerStreak.customer_user_id == user_id))).scalar_one_or_none()
     if not streak:
         streak = CustomerStreak(customer_user_id=user_id, current_streak=0, longest_streak=0, total_check_ins=0)
@@ -85,28 +105,26 @@ async def _upsert_streak(db: AsyncSession, user_id: uuid.UUID) -> tuple[Customer
 
 
 @router.post("/record")
+@limiter.limit("20/minute")
 async def record_scan(
-    request_body: dict,
+    request: Request,
+    request_body: ScanRecordRequest,
     db: AsyncSession = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> dict:
     """Record a QR scan event and update streak for logged-in customers."""
-    qr_token: str | None = request_body.get("qr_token")
-    table_id_raw: str | None = request_body.get("table_id")
-    session_id: str | None = request_body.get("session_id")
-
     table_id: uuid.UUID | None = None
-    if table_id_raw:
+    if request_body.table_id:
         try:
-            table_id = uuid.UUID(table_id_raw)
+            table_id = uuid.UUID(request_body.table_id)
         except ValueError:
             pass
 
     event = QrScanEvent(
         customer_user_id=user.id if user else None,
         table_id=table_id,
-        session_id=session_id,
-        qr_token=qr_token,
+        session_id=request_body.session_id,
+        qr_token=request_body.qr_token,
         scanned_at=datetime.now(UTC),
     )
     db.add(event)
@@ -226,14 +244,14 @@ async def scan_analytics(
 # ── Streak milestone admin CRUD ──────────────────────────────────────────────
 
 @router.get("/milestones")
-async def list_milestones(db: AsyncSession = Depends(get_db)) -> list[dict]:
+async def list_milestones(db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> list[dict]:
     rows = (await db.execute(select(StreakMilestone).order_by(StreakMilestone.day_number))).scalars().all()
     return [{"id": str(r.id), "day_number": r.day_number, "points_reward": r.points_reward, "is_active": r.is_active, "reset_after": r.reset_after} for r in rows]
 
 
 @router.post("/milestones")
-async def create_milestone(body: dict, db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> dict:
-    m = StreakMilestone(day_number=int(body["day_number"]), points_reward=int(body["points_reward"]), reset_after=int(body.get("reset_after", 7)))
+async def create_milestone(body: MilestoneRequest, db: AsyncSession = Depends(get_db), _: User = Depends(require_platform_admin)) -> dict:
+    m = StreakMilestone(day_number=body.day_number, points_reward=body.points_reward, is_active=body.is_active, reset_after=body.reset_after)
     db.add(m)
     await db.commit()
     await db.refresh(m)
@@ -241,7 +259,7 @@ async def create_milestone(body: dict, db: AsyncSession = Depends(get_db), _: Us
 
 
 @router.patch("/milestones/{milestone_id}")
-async def update_milestone(milestone_id: uuid.UUID, body: dict, db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> dict:
+async def update_milestone(milestone_id: uuid.UUID, body: dict, db: AsyncSession = Depends(get_db), _: User = Depends(require_platform_admin)) -> dict:
     m = await db.get(StreakMilestone, milestone_id)
     if not m:
         from fastapi import HTTPException
@@ -255,7 +273,7 @@ async def update_milestone(milestone_id: uuid.UUID, body: dict, db: AsyncSession
 
 
 @router.delete("/milestones/{milestone_id}")
-async def delete_milestone(milestone_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> dict:
+async def delete_milestone(milestone_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: User = Depends(require_platform_admin)) -> dict:
     m = await db.get(StreakMilestone, milestone_id)
     if not m:
         from fastapi import HTTPException

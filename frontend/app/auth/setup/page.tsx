@@ -49,7 +49,7 @@ function SetupForm() {
   };
 
   return (
-    <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
+    <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
       <h2 className="font-jakarta text-[22px] font-bold text-ink mb-1 text-center">Set Your Password</h2>
       <p className="text-center text-ink-soft text-sm mb-6">
         Choose a strong password for your account.
@@ -112,7 +112,7 @@ function SetupForm() {
 
 function SetupFallback() {
   return (
-    <div className="w-full bg-white rounded-2xl shadow-card p-6 border border-border">
+    <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
       <h2 className="font-jakarta text-[22px] font-bold text-ink mb-1 text-center">Set Your Password</h2>
       <p className="text-center text-ink-soft text-sm">Loading setup link...</p>
     </div>
