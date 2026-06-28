@@ -11,6 +11,8 @@ import { LoadingSkeleton } from '@/components/shared';
 import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
 import MyStreak from '@/components/customer/MyStreak';
 import { useCartStore } from '@/store/cartStore';
+import api from '@/lib/api';
+import { clearScanSession, getScanSession } from '@/lib/qrSession';
 
 export default function CustomerDashboardPage() {
   const [cafe, setCafe] = useState<CafeProfile | null>(null);
@@ -22,7 +24,15 @@ export default function CustomerDashboardPage() {
     Promise.all([
       getCafeProfile().catch(() => null),
       getMe()
-        .then((user) => (user.role === 'customer' ? user.name : null))
+        .then(async (user) => {
+          if (user.role !== 'customer') return null;
+          const qrSession = getScanSession();
+          if (qrSession) {
+            await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
+            clearScanSession();
+          }
+          return user.name;
+        })
         .catch(() => null),
     ])
       .then(([profile, name]) => {

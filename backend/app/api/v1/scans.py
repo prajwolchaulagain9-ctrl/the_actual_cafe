@@ -52,7 +52,9 @@ async def _upsert_streak(db: AsyncSession, user_id: uuid.UUID) -> tuple[Customer
     """Update streak and return (streak_row, milestone_day_just_reached_or_0)."""
     # Serialize concurrent scans for this user so N parallel requests on the same
     # day cannot each increment the streak / re-award the milestone (point farming).
-    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"streak:{user_id}"})
+    bind = db.get_bind()
+    if bind and bind.dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"streak:{user_id}"})
     streak = (await db.execute(select(CustomerStreak).where(CustomerStreak.customer_user_id == user_id))).scalar_one_or_none()
     if not streak:
         streak = CustomerStreak(customer_user_id=user_id, current_streak=0, longest_streak=0, total_check_ins=0)

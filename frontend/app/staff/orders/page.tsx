@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useMemo } from 'react';
-import { CheckCircle2, Loader2, RefreshCw, ClipboardList, Receipt, ThumbsUp } from 'lucide-react';
+import { CheckCircle2, Loader2, RefreshCw, ClipboardList, Receipt, SendHorizontal, ThumbsUp } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
@@ -188,13 +188,33 @@ export default function OrdersPage() {
                   </td>
                   <td className="px-4 py-3 text-sm text-ink">
                     {order.status === 'pending' && (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleStatusChange(order.id, 'confirmed', 'Confirmed')}
+                          disabled={movingId === order.id}
+                          className="h-10 px-4 bg-forest text-white rounded-xl font-semibold text-sm hover:bg-forest/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                        >
+                          {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <ThumbsUp size={13} />}
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => handleStatusChange(order.id, 'preparing', 'Sent to Kitchen')}
+                          disabled={movingId === order.id}
+                          className="h-10 px-4 bg-turmeric text-white rounded-xl font-semibold text-sm hover:bg-turmeric/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                        >
+                          {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <SendHorizontal size={13} />}
+                          Send to Kitchen
+                        </button>
+                      </div>
+                    )}
+                    {order.status === 'confirmed' && (
                       <button
-                        onClick={() => handleStatusChange(order.id, 'confirmed', 'Confirmed')}
+                        onClick={() => handleStatusChange(order.id, 'preparing', 'Sent to Kitchen')}
                         disabled={movingId === order.id}
-                        className="h-10 px-4 bg-forest text-white rounded-xl font-semibold text-sm hover:bg-forest/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                        className="h-10 px-4 bg-turmeric text-white rounded-xl font-semibold text-sm hover:bg-turmeric/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
                       >
-                        {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <ThumbsUp size={13} />}
-                        Confirm
+                        {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <SendHorizontal size={13} />}
+                        Send to Kitchen
                       </button>
                     )}
                     {order.status === 'ready' && (

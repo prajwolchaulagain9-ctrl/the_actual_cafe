@@ -412,8 +412,10 @@ async def update_order_status(
     allowed = VALID_STATUS_TRANSITIONS.get(order.status, set())
     if payload.status not in allowed:
         raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot transition from '{order.status.value}' to '{payload.status.value}'."})
-    if payload.status in {OrderStatus.preparing, OrderStatus.ready} and not is_kitchen_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only kitchen staff can update kitchen preparation status."})
+    if payload.status == OrderStatus.preparing and not (is_waiter_user(user) or is_kitchen_user(user)):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service or kitchen staff can send orders to the kitchen."})
+    if payload.status == OrderStatus.ready and not is_kitchen_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only kitchen staff can mark orders ready."})
     if payload.status in {OrderStatus.served, OrderStatus.billed} and not is_waiter_user(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can update service status."})
     old_value = {"status": order.status.value}

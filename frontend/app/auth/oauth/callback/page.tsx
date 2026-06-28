@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { completeOAuthSignIn, getMe } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { useAuthStore } from '@/store/authStore';
+import api from '@/lib/api';
+import { clearScanSession, getScanSession } from '@/lib/qrSession';
 
 type AuthCheckError = {
   response?: {
@@ -48,6 +50,13 @@ function OAuthCallbackContent() {
           if (!active) return;
           const role = user.role.toUpperCase() as AppRole;
           setUser({ id: user.id, name: user.name, email: user.email, role });
+          if (role === 'CUSTOMER') {
+            const qrSession = getScanSession();
+            if (qrSession) {
+              await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
+              clearScanSession();
+            }
+          }
           router.replace(dashboardRouteForRole(role));
           return;
         } catch (err) {
