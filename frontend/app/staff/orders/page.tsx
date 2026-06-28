@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState, useMemo } from 'react';
-import { CheckCircle2, Loader2, RefreshCw, ClipboardList } from 'lucide-react';
+import { CheckCircle2, Loader2, RefreshCw, ClipboardList, Receipt, ThumbsUp } from 'lucide-react';
 import { io } from 'socket.io-client';
-import { listRecentOrders, updateOrderStatus, type OrderResponse } from '@/lib/services/orderService';
+import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
 
 type FilterTab = 'all' | 'pending' | 'preparing' | 'ready' | 'completed';
@@ -40,6 +40,10 @@ export default function OrdersPage() {
       withCredentials: true,
       reconnectionAttempts: 5,
     });
+    socket.on('order:created', () => {
+      loadOrders();
+      setToast({ msg: 'New order received.', type: 'success' });
+    });
     socket.on('order:ready', () => {
       loadOrders();
       setToast({ msg: 'Order ready to serve.', type: 'success' });
@@ -49,12 +53,12 @@ export default function OrdersPage() {
     };
   }, []);
 
-  const handleMarkServed = async (orderId: string) => {
+  const handleStatusChange = async (orderId: string, status: OrderStatus, label: string) => {
     setMovingId(orderId);
     try {
-      const updated = await updateOrderStatus(orderId, 'served');
+      const updated = await updateOrderStatus(orderId, status);
       setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-      setToast({ msg: `Order #${orderId.slice(0, 8)} marked as Served`, type: 'success' });
+      setToast({ msg: `Order #${orderId.slice(0, 8)} — ${label}`, type: 'success' });
     } catch {
       setToast({ msg: 'Could not update order status.', type: 'error' });
     } finally {
@@ -183,18 +187,34 @@ export default function OrdersPage() {
                     <StatusBadge status={order.status as BadgeStatus} size="sm" />
                   </td>
                   <td className="px-4 py-3 text-sm text-ink">
+                    {order.status === 'pending' && (
+                      <button
+                        onClick={() => handleStatusChange(order.id, 'confirmed', 'Confirmed')}
+                        disabled={movingId === order.id}
+                        className="h-10 px-4 bg-forest text-white rounded-xl font-semibold text-sm hover:bg-forest/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <ThumbsUp size={13} />}
+                        Confirm
+                      </button>
+                    )}
                     {order.status === 'ready' && (
                       <button
-                        onClick={() => handleMarkServed(order.id)}
+                        onClick={() => handleStatusChange(order.id, 'served', 'Marked Served')}
                         disabled={movingId === order.id}
                         className="h-10 px-4 bg-saffron text-white rounded-xl font-semibold text-sm hover:bg-saffron/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
                       >
-                        {movingId === order.id ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <CheckCircle2 size={13} />
-                        )}
+                        {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
                         Mark Served
+                      </button>
+                    )}
+                    {order.status === 'served' && (
+                      <button
+                        onClick={() => handleStatusChange(order.id, 'billed', 'Marked Billed')}
+                        disabled={movingId === order.id}
+                        className="h-10 px-4 bg-turmeric text-white rounded-xl font-semibold text-sm hover:bg-turmeric/90 transition-colors inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {movingId === order.id ? <Loader2 size={13} className="animate-spin" /> : <Receipt size={13} />}
+                        Mark Billed
                       </button>
                     )}
                   </td>

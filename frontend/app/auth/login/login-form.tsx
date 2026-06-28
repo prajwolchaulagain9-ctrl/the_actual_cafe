@@ -95,10 +95,10 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
       }
       setShowRole(uppercaseRole);
 
-      // Re-record scan for streak if user came via QR
+      // Re-record scan for streak if user came via QR (await so streak commits before dashboard loads)
       const qrSession = getScanSession();
       if (qrSession) {
-        api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => null);
+        await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => null);
       }
 
       setTimeout(() => {
