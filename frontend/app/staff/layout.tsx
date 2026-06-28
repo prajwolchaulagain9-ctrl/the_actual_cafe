@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
+import api from '@/lib/api';
 import { io, Socket } from 'socket.io-client';
 import { listNotifications, markNotificationRead, type NotificationResponse } from '@/lib/services/notificationService';
 
@@ -46,13 +47,12 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
-    const socket = io(socketUrl, {
-      path: '/socket.io',
-      transports: ['websocket'],
-      withCredentials: true,
-      reconnectionAttempts: 5,
-    });
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL ||
+      (typeof window !== 'undefined' && window.location.protocol === 'https:'
+        ? window.location.origin
+        : 'http://localhost:8000');
+
+    let cancelled = false;
 
     const pushAlert = (data: NotificationResponse) => {
       setAlerts((prev) => [{ ...data, ts: Date.now() }, ...prev.filter((a) => a.id !== data.id).slice(0, 4)]);
@@ -70,25 +70,54 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       } catch { /* audio not available */ }
     };
 
-    socket.on('notification:new', pushAlert);
-    socket.on('waiter:call', (data: { order_id: string; message: string }) => {
-      setAlerts((prev) => [{
-        id: `${data.order_id}-${Date.now()}`,
-        order_id: data.order_id,
-        recipient_role: 'waiter',
-        recipient_user_id: null,
-        guest_session_id: null,
-        event_type: 'waiter.called',
-        title: 'Waiter requested',
-        message: data.message,
-        read_at: null,
-        created_at: new Date().toISOString(),
-        ts: Date.now(),
-      }, ...prev.slice(0, 4)]);
-    });
+    // Fetch JWT via the proxied API endpoint so the cookie is sent through the
+    // same-origin channel. This token is then passed in the socket auth option,
+    // which works even when the WebSocket connects to a different backend domain.
+    api.get('/auth/me/socket-token')
+      .then(({ data }) => {
+        if (cancelled) return;
+        const socket = io(socketUrl, {
+          path: '/socket.io',
+          transports: ['websocket'],
+          withCredentials: true,
+          reconnectionAttempts: 5,
+          auth: { token: data.token as string },
+        });
+        socket.on('notification:new', pushAlert);
+        socket.on('waiter:call', (payload: { order_id: string; message: string }) => {
+          setAlerts((prev) => [{
+            id: `${payload.order_id}-${Date.now()}`,
+            order_id: payload.order_id,
+            recipient_role: 'waiter',
+            recipient_user_id: null,
+            guest_session_id: null,
+            event_type: 'waiter.called',
+            title: 'Waiter requested',
+            message: payload.message,
+            read_at: null,
+            created_at: new Date().toISOString(),
+            ts: Date.now(),
+          }, ...prev.slice(0, 4)]);
+        });
+        socketRef.current = socket;
+      })
+      .catch(() => {
+        // Token fetch failed — fall back to cookie-based auth
+        if (cancelled) return;
+        const socket = io(socketUrl, {
+          path: '/socket.io',
+          transports: ['websocket'],
+          withCredentials: true,
+          reconnectionAttempts: 5,
+        });
+        socket.on('notification:new', pushAlert);
+        socketRef.current = socket;
+      });
 
-    socketRef.current = socket;
-    return () => { socket.disconnect(); };
+    return () => {
+      cancelled = true;
+      socketRef.current?.disconnect();
+    };
   }, []);
 
   useEffect(() => {

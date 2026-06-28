@@ -91,7 +91,7 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                 if payload.get("typ") != "access":
                     return False
                 user = await db.get(User, uuid.UUID(str(payload["sub"])))
-                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.customer}:
+                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier, UserRole.customer}:
                     return False
                 if user.role == UserRole.customer:
                     await sio.save_session(sid, {"kind": "customer_user", "user_id": str(user.id), "role": user.role.value})
@@ -102,7 +102,7 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                     await sio.enter_room(sid, "admin")
                 if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.kitchen_staff}:
                     await sio.enter_room(sid, "kitchen")
-                if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter}:
+                if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.cashier}:
                     await sio.enter_room(sid, "waiters")
                 return True
             except Exception:

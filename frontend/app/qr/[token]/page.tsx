@@ -15,7 +15,7 @@ export default function QrPage() {
   useEffect(() => {
     if (!params?.token) return;
     resolveQr(params.token)
-      .then((result) => {
+      .then(async (result) => {
         storeScanSession(result.table.id, result.qr_token);
         await api.post('/scans/record', { qr_token: result.qr_token, table_id: result.table.id }).catch(() => null);
         router.replace(result.customer_url);

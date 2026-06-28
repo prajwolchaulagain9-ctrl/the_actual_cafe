@@ -442,6 +442,20 @@ async def me(current_user: User = Depends(get_current_user)) -> AuthMeResponse:
     return AuthMeResponse(user=UserResponse.model_validate(current_user))
 
 
+@router.get("/me/socket-token")
+async def socket_token(
+    access_token: str | None = Cookie(default=None, alias=ACCESS_COOKIE),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Return the current access token for Socket.IO authentication.
+
+    The token is httpOnly and can't be read by JavaScript directly.
+    This endpoint lets the frontend fetch it through the same-origin proxy
+    so it can be passed in the socket auth option, which works across domains.
+    """
+    return {"token": access_token}
+
+
 @router.post("/change-password", response_model=AuthMessageResponse)
 async def change_password(
     request: Request,
