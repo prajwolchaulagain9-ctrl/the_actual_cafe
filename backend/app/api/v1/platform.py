@@ -13,6 +13,7 @@ from app.models.domain import AuditStatus, CafeRequest, CafeRequestStatus, User
 from app.schemas.cafes import CafeApproveRequest, CafeRegisterResponse, CafeRequestResponse
 from app.services.email import send_cafe_approval_email
 from app.utils.audit import write_audit_log
+from app.utils.background import fire_and_forget
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -69,7 +70,7 @@ async def approve_cafe_request(
     await db.commit()
 
     login_url = f"{settings.frontend_url.rstrip('/')}/cafe/{admin_login_token}"
-    await send_cafe_approval_email(
+    fire_and_forget(send_cafe_approval_email(
         to_email=cafe_request.owner_email,
         owner_name=cafe_request.owner_name,
         cafe_name=cafe_request.cafe_name,
@@ -77,7 +78,7 @@ async def approve_cafe_request(
         admin_login_token=admin_login_token,
         login_email=cafe_request.owner_email,
         temporary_password=payload.temp_password,
-    )
+    ))
 
     return CafeRegisterResponse(
         cafe_id=cafe.id,
