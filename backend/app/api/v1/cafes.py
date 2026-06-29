@@ -345,7 +345,7 @@ async def submit_cafe_request(
 
     review_url = f"{settings.frontend_url.rstrip('/')}/super-admin/cafes"
     if settings.platform_admin_email:
-        fire_and_forget(send_cafe_request_admin_notification(
+        await send_cafe_request_admin_notification(
             to_email=settings.platform_admin_email,
             cafe_name=cafe_request.cafe_name,
             owner_name=cafe_request.owner_name,
@@ -356,12 +356,12 @@ async def submit_cafe_request(
             notes=cafe_request.notes,
             submitted_at=cafe_request.created_at.isoformat(),
             review_url=review_url,
-        ))
-    fire_and_forget(send_cafe_request_acknowledgment(
+        )
+    await send_cafe_request_acknowledgment(
         to_email=cafe_request.owner_email,
         owner_name=cafe_request.owner_name,
         cafe_name=cafe_request.cafe_name,
-    ))
+    )
 
     return {"message": "Request submitted. You'll hear from us soon.", "request_id": str(cafe_request.id)}
 
