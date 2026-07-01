@@ -15,7 +15,7 @@ export default function CompleteCustomerProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const next = searchParams?.get('next') || '/customer/dashboard';
+  const next = searchParams?.get('next') || '/customer/menu';
 
   useEffect(() => {
     let cancelled = false;

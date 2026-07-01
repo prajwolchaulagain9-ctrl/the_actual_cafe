@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -117,7 +117,7 @@ async def approve_cafe_request(
 async def reject_cafe_request(
     request: Request,
     request_id: uuid.UUID,
-    payload: CafeRejectRequest,
+    payload: CafeRejectRequest | None = Body(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_platform_admin),
 ) -> dict[str, str]:
@@ -130,7 +130,8 @@ async def reject_cafe_request(
     cafe_request.status = CafeRequestStatus.rejected
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = datetime.now(timezone.utc)
-    cafe_request.admin_message = payload.message
+    message = payload.message if payload else None
+    cafe_request.admin_message = message
     await write_audit_log(
         db,
         request=request,
@@ -139,7 +140,7 @@ async def reject_cafe_request(
         actor=current_user,
         resource_type="cafe_request",
         resource_id=str(cafe_request.id),
-        new_value={"message": payload.message} if payload.message else None,
+        new_value={"message": message} if message else None,
     )
     await db.commit()
     return {"message": "Request rejected."}

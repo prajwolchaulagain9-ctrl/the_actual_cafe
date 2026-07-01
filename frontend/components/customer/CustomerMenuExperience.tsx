@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, ShieldAlert, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
-import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
@@ -172,16 +171,25 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
   return (
     <main className="min-h-screen bg-paper pb-28">
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-border">
-        <div className="max-w-5xl mx-auto h-16 px-4 flex items-center justify-between">
-          <button onClick={() => router.back()} className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-ink hover:bg-paper-dark" aria-label="Go back">
-            <ChevronLeft size={22} />
-          </button>
-          <div className="text-center min-w-0">
-            <h1 className="font-fraunces text-lg font-semibold text-ink truncate">{data.cafe?.name || 'Menu'}</h1>
-            <p className="text-xs text-ink-soft truncate">{data.table ? `Table ${data.table.name}` : data.cafe?.address || 'Takeaway menu'}</p>
+      <header className="sticky top-0 z-30 bg-white border-b border-border">
+        <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
+          {tableId && (
+            <button
+              onClick={() => router.back()}
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl border border-border text-ink hover:bg-paper-dark shrink-0"
+              aria-label="Go back"
+            >
+              <ChevronLeft size={20} />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="font-fraunces text-base font-bold text-ink truncate">
+              {data.cafe?.name || 'Menu'}
+            </h1>
+            <p className="text-xs text-ink-soft truncate">
+              {data.table ? `Table ${data.table.name}` : 'Browse & order'}
+            </p>
           </div>
-          <CustomerAccountNav customerName={isLoggedIn ? customerName || 'Customer' : null} lastOrderId={lastOrder?.id || lastOrderId} />
         </div>
       </header>
 

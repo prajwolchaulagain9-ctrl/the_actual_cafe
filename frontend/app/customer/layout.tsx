@@ -5,8 +5,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
+import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 
-const PUBLIC_CUSTOMER_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty'];
+const PUBLIC_CUSTOMER_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/menu'];
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
@@ -58,5 +59,15 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   }, [router, logout, pathname]);
 
   if (!authorized) return null;
-  return <>{children}</>;
+
+  const isCompleteProfile = pathname === COMPLETE_PROFILE_ROUTE;
+
+  return (
+    <>
+      <div style={{ paddingBottom: isCompleteProfile ? 0 : 'calc(64px + env(safe-area-inset-bottom))' }}>
+        {children}
+      </div>
+      {!isCompleteProfile && <CustomerBottomNav />}
+    </>
+  );
 }
