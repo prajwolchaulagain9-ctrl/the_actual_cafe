@@ -7,7 +7,6 @@ import { getMe } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 
-const PUBLIC_CUSTOMER_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/menu'];
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
@@ -34,8 +33,8 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           return;
         }
 
-        const isPublicRoute = PUBLIC_CUSTOMER_ROUTES.some((route) => pathname.startsWith(route));
-        if (session || isPublicRoute || pathname === COMPLETE_PROFILE_ROUTE) {
+        // Every customer panel page requires an active QR session.
+        if (session || pathname === COMPLETE_PROFILE_ROUTE) {
           if (!cancelled) setAuthorized(true);
           return;
         }

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, ShieldAlert, Star } from 'lucide-react';
+import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -294,48 +294,70 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         {checkoutOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
             <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-lg md:rounded-lg p-5 max-h-[90vh] overflow-auto">
-              <h2 className="font-jakarta text-xl font-bold text-ink">Checkout</h2>
-              {!isLoggedIn && qrToken && (
-                <div className="mt-4 rounded-lg border border-turmeric bg-turmeric-light p-3 text-sm text-ink-soft flex gap-3">
-                  <ShieldAlert size={20} className="text-turmeric shrink-0" />
+              {!isLoggedIn && !skipLogin ? (
+                /* ── Phase 1: Auth gate ── */
+                <div className="py-4 flex flex-col gap-4">
                   <div>
-                    <p className="font-semibold text-ink">Guest orders do not earn loyalty points.</p>
-                    <label className="mt-2 flex items-center gap-2">
-                      <input type="checkbox" checked={skipLogin} onChange={(event) => setSkipLogin(event.target.checked)} />
-                      Continue as guest for this QR order
-                    </label>
+                    <h2 className="font-fraunces text-xl font-bold text-ink">Sign in to order</h2>
+                    <p className="text-ink-soft text-sm mt-1">
+                      Log in to earn loyalty points and track your order.
+                    </p>
                   </div>
+                  <button
+                    onClick={() => router.push('/auth/login')}
+                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold text-sm hover:bg-saffron-dark transition-colors"
+                  >
+                    Log In
+                  </button>
+                  {qrToken && (
+                    <button
+                      onClick={() => setSkipLogin(true)}
+                      className="w-full h-12 rounded-xl border border-border text-ink font-semibold text-sm hover:bg-paper-dark transition-colors"
+                    >
+                      Continue as Guest
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setCheckoutOpen(false)}
+                    className="text-sm text-ink-soft hover:text-ink transition-colors text-center py-1"
+                  >
+                    Cancel
+                  </button>
                 </div>
+              ) : (
+                /* ── Phase 2: Order form ── */
+                <>
+                  <h2 className="font-jakarta text-xl font-bold text-ink">Checkout</h2>
+                  <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
+                  <div className="mt-4 rounded-lg bg-paper-dark p-4">
+                    <p className="text-sm font-semibold text-ink">Promo code</p>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        value={promoCode}
+                        onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); }}
+                        placeholder="e.g. WELCOME10"
+                        className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
+                      />
+                      <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Apply</button>
+                    </div>
+                    {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
+                    {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
+                  </div>
+                  <div className="mt-4 space-y-2 text-sm">
+                    <div className="flex justify-between"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
+                    <div className="flex justify-between"><span>VAT 13%</span><PriceTag amount={vat} /></div>
+                    {promoDiscount > 0 && <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><PriceTag amount={promoDiscount} /></div>}
+                    <div className="border-t border-border pt-2 flex justify-between font-bold text-lg"><span>Total</span><PriceTag amount={finalTotal} size="lg" /></div>
+                  </div>
+                  {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}
+                  <div className="mt-3 flex gap-3">
+                    <button onClick={() => setCheckoutOpen(false)} className="min-h-12 flex-1 rounded-lg border border-border font-semibold">Cancel</button>
+                    <button onClick={placeOrder} disabled={placing} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60">
+                      {placing ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Place order'}
+                    </button>
+                  </div>
+                </>
               )}
-              {!isLoggedIn && !qrToken && <p className="mt-3 text-sm text-crimson">Please log in before placing this order.</p>}
-              <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
-              <div className="mt-4 rounded-lg bg-paper-dark p-4">
-                <p className="text-sm font-semibold text-ink">Promo code</p>
-                <div className="mt-2 flex gap-2">
-                  <input
-                    value={promoCode}
-                    onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); }}
-                    placeholder="e.g. WELCOME10"
-                    className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
-                  />
-                  <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Apply</button>
-                </div>
-                {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
-                {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
-              </div>
-              <div className="mt-4 space-y-2 text-sm">
-                <div className="flex justify-between"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
-                <div className="flex justify-between"><span>VAT 13%</span><PriceTag amount={vat} /></div>
-                {promoDiscount > 0 && <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><PriceTag amount={promoDiscount} /></div>}
-                <div className="border-t border-border pt-2 flex justify-between font-bold text-lg"><span>Total</span><PriceTag amount={finalTotal} size="lg" /></div>
-              </div>
-              {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}
-              <div className="mt-3 flex gap-3">
-                <button onClick={() => setCheckoutOpen(false)} className="min-h-12 flex-1 rounded-lg border border-border font-semibold">Cancel</button>
-                <button onClick={placeOrder} disabled={placing || (!isLoggedIn && !!qrToken && !skipLogin)} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60">
-                  {placing ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Place order'}
-                </button>
-              </div>
             </motion.div>
           </motion.div>
         )}
