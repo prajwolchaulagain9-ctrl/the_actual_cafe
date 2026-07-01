@@ -21,6 +21,7 @@ export interface CafeRequest {
   whatsapp_number: string | null;
   location: string | null;
   notes: string | null;
+  admin_message: string | null;
   status: CafeRequestStatus;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -37,10 +38,10 @@ export async function listCafeRequests(status?: CafeRequestStatus): Promise<Cafe
   return res.data;
 }
 
-export async function approveCafeRequest(requestId: string, tempPassword: string): Promise<void> {
-  await api.post(`/platform/cafe-requests/${requestId}/approve`, { temp_password: tempPassword });
+export async function approveCafeRequest(requestId: string, tempPassword: string, message?: string): Promise<void> {
+  await api.post(`/platform/cafe-requests/${requestId}/approve`, { temp_password: tempPassword, message: message || undefined });
 }
 
-export async function rejectCafeRequest(requestId: string): Promise<void> {
-  await api.patch(`/platform/cafe-requests/${requestId}/reject`);
+export async function rejectCafeRequest(requestId: string, message?: string): Promise<void> {
+  await api.patch(`/platform/cafe-requests/${requestId}/reject`, { message: message || undefined });
 }

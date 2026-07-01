@@ -1,8 +1,8 @@
 """
-Async email service using SendGrid HTTP API.
-Requires SENDGRID_API_KEY in .env — sign up at sendgrid.com (free: 100 emails/day).
+Async email service using Resend HTTP API.
+Sign up at resend.com (free: 3000 emails/month, 100/day for new accounts).
+Single Sender Verification is enough — no domain needed.
 """
-import json
 import logging
 
 import httpx
@@ -11,7 +11,7 @@ from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-SENDGRID_URL = "https://api.sendgrid.com/v3/mail/send"
+RESEND_URL = "https://api.resend.com/emails"
 
 
 async def send_email(
@@ -21,36 +21,36 @@ async def send_email(
     body_text: str | None = None,
 ) -> bool:
     settings = get_settings()
-    api_key = settings.sendgrid_api_key
+    api_key = settings.sendgrid_api_key  # reuse env var name, or rename later
     if not api_key:
-        logger.warning("SENDGRID_API_KEY not configured — email not sent to %s", to_email)
+        logger.warning("RESEND_API_KEY not configured — email not sent to %s", to_email)
         return False
 
-    content = [{"type": "text/html", "value": body_html}]
-    if body_text:
-        content.insert(0, {"type": "text/plain", "value": body_text})
+    from_email = settings.smtp_from_email or settings.smtp_username or "noreply@resend.dev"
 
-    payload = {
-        "personalizations": [{"to": [{"email": to_email}]}],
-        "from": {"email": settings.smtp_from_email or settings.smtp_username or "noreply@swadsync.com", "name": settings.smtp_from_name},
+    payload: dict = {
+        "from": f"{settings.smtp_from_name} <{from_email}>",
+        "to": [to_email],
         "subject": subject,
-        "content": content,
+        "html": body_html,
     }
+    if body_text:
+        payload["text"] = body_text
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
-                SENDGRID_URL,
+                RESEND_URL,
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
                 },
-                content=json.dumps(payload),
+                json=payload,
             )
-        if resp.status_code in (200, 201, 202):
+        if resp.status_code in (200, 201):
             logger.info("Email sent to %s — %s", to_email, subject)
             return True
-        logger.error("SendGrid error %s for %s: %s", resp.status_code, to_email, resp.text)
+        logger.error("Resend error %s for %s: %s", resp.status_code, to_email, resp.text)
         return False
     except Exception as exc:
         logger.error("Email send failed to %s: %s", to_email, exc)

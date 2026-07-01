@@ -59,3 +59,23 @@ export async function getPublicMenu(tableId?: string): Promise<CafePublicMenu> {
   const res = await api.get('/cafe/public-menu', { params: tableId ? { table_id: tableId } : {} });
   return res.data;
 }
+
+export interface CafeListItem {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  owner_email: string | null;
+  owner_name: string | null;
+  user_count: number;
+  created_at: string;
+}
+
+export async function listCafes(): Promise<CafeListItem[]> {
+  const res = await api.get('/platform/cafes');
+  return res.data;
+}
+
+export async function deleteCafe(cafeId: string): Promise<void> {
+  await api.delete(`/platform/cafes/${cafeId}`);
+}
