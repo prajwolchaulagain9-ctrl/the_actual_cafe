@@ -1,24 +1,17 @@
 """
-Async email service using Google SMTP (TLS on port 587).
-Uses aiosmtplib — add to requirements.txt: aiosmtplib>=2.0.0
-
-Google setup:
-  1. Enable 2FA on the Gmail account.
-  2. Generate an App Password: myaccount.google.com → Security → App Passwords.
-  3. Set SMTP_USERNAME=your@gmail.com and SMTP_PASSWORD=<app-password> in .env.
+Async email service using SendGrid HTTP API.
+Requires SENDGRID_API_KEY in .env — sign up at sendgrid.com (free: 100 emails/day).
 """
+import json
 import logging
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 
-try:
-    import aiosmtplib as _aiosmtplib
-except ImportError:
-    _aiosmtplib = None  # type: ignore[assignment]
+import httpx
 
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+SENDGRID_URL = "https://api.sendgrid.com/v3/mail/send"
 
 
 async def send_email(
@@ -28,35 +21,37 @@ async def send_email(
     body_text: str | None = None,
 ) -> bool:
     settings = get_settings()
-    if not settings.smtp_username or not settings.smtp_password:
-        logger.warning("SMTP not configured — email not sent to %s", to_email)
+    api_key = settings.sendgrid_api_key
+    if not api_key:
+        logger.warning("SENDGRID_API_KEY not configured — email not sent to %s", to_email)
         return False
 
-    from_addr = settings.smtp_from_email or settings.smtp_username
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"] = f"{settings.smtp_from_name} <{from_addr}>"
-    msg["To"] = to_email
-
+    content = [{"type": "text/html", "value": body_html}]
     if body_text:
-        msg.attach(MIMEText(body_text, "plain"))
-    msg.attach(MIMEText(body_html, "html"))
+        content.insert(0, {"type": "text/plain", "value": body_text})
+
+    payload = {
+        "personalizations": [{"to": [{"email": to_email}]}],
+        "from": {"email": settings.smtp_from_email or settings.smtp_username or "noreply@swadsync.com", "name": settings.smtp_from_name},
+        "subject": subject,
+        "content": content,
+    }
 
     try:
-        if _aiosmtplib is None:
-            logger.error("aiosmtplib not installed — cannot send email")
-            return False
-        await _aiosmtplib.send(
-            msg,
-            hostname=settings.smtp_host,
-            port=settings.smtp_port,
-            username=settings.smtp_username,
-            password=settings.smtp_password,
-            start_tls=True,
-            timeout=10.0,
-        )
-        logger.info("Email sent to %s — %s", to_email, subject)
-        return True
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                SENDGRID_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                content=json.dumps(payload),
+            )
+        if resp.status_code in (200, 201, 202):
+            logger.info("Email sent to %s — %s", to_email, subject)
+            return True
+        logger.error("SendGrid error %s for %s: %s", resp.status_code, to_email, resp.text)
+        return False
     except Exception as exc:
         logger.error("Email send failed to %s: %s", to_email, exc)
         return False
