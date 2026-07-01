@@ -26,7 +26,8 @@ async def send_email(
         logger.warning("RESEND_API_KEY not configured — email not sent to %s", to_email)
         return False
 
-    from_email = settings.smtp_from_email or settings.smtp_username or "noreply@resend.dev"
+    raw_from = (settings.smtp_from_email or settings.smtp_username or "").strip().lower()
+    from_email = raw_from if raw_from and not raw_from.endswith(("gmail.com", "yahoo.com", "hotmail.com", "outlook.com")) else "noreply@resend.dev"
 
     payload: dict = {
         "from": f"{settings.smtp_from_name} <{from_email}>",
