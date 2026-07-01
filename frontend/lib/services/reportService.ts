@@ -22,6 +22,7 @@ export interface ItemReportRow {
 
 export interface StaffReportRow {
   waiter_id: string | null;
+  name: string | null;
   orders: number;
   total: number | string;
 }
@@ -31,6 +32,18 @@ export interface HourlyReportRow {
   orders: number;
 }
 
+export interface DailyTrendRow {
+  day: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface ReviewStats {
+  distribution: Record<number, number>;
+  total: number;
+  avg_rating: number;
+}
+
 export interface PlatformSummary {
   total_revenue: number | string;
   total_orders: number;
@@ -38,6 +51,28 @@ export interface PlatformSummary {
   paid_revenue: number | string;
   customers: number;
   reviews: number;
+}
+
+export interface PlatformAnalytics {
+  daily_trend: DailyTrendRow[];
+  total_cafes: number;
+  active_cafes: number;
+  total_users: number;
+  users_by_role: Record<string, number>;
+  total_revenue: number;
+  total_orders: number;
+  avg_order_value: number;
+}
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  cafe_name: string | null;
+  last_login_at: string | null;
+  created_at: string;
 }
 
 export async function getReportSummary(): Promise<ReportSummary> {
@@ -65,7 +100,27 @@ export async function getHourlyHeatmap(): Promise<HourlyReportRow[]> {
   return res.data;
 }
 
+export async function getDailyTrend(days = 30): Promise<DailyTrendRow[]> {
+  const res = await api.get('/reports/daily-trend', { params: { days } });
+  return res.data;
+}
+
+export async function getReviewStats(): Promise<ReviewStats> {
+  const res = await api.get('/reports/review-stats');
+  return res.data;
+}
+
 export async function getPlatformSummary(): Promise<PlatformSummary> {
   const res = await api.get('/reports/platform-summary');
+  return res.data;
+}
+
+export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
+  const res = await api.get('/platform/analytics');
+  return res.data;
+}
+
+export async function getPlatformUsers(params?: { role?: string; search?: string }): Promise<PlatformUser[]> {
+  const res = await api.get('/platform/users', { params });
   return res.data;
 }

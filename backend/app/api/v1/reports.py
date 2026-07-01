@@ -1,13 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import case, func, select
+from sqlalchemy import Date, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import require_can_view_analytics, require_staff
-from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User
+from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User, UserRole
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -21,29 +21,35 @@ async def platform_summary(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_can_view_analytics),
 ) -> dict:
-    # Scope every aggregate to the caller's cafe — never expose other tenants' data.
-    order_filters = [Order.cafe_id == user.cafe_id]
+    # Platform admins see all-platform data; cafe roles are scoped to their cafe.
+    is_platform_admin = user.role == UserRole.platform_admin
+    order_filters: list = []
+    if not is_platform_admin:
+        order_filters.append(Order.cafe_id == user.cafe_id)
     if date_from:
         order_filters.append(Order.created_at >= date_from)
     if date_to:
         order_filters.append(Order.created_at <= date_to)
 
     paid_revenue_expr = func.coalesce(func.sum(case((Order.payment_status == PaymentStatus.paid, Order.grand_total), else_=0)), 0)
-    customer_count = select(func.count(Customer.id)).where(Customer.cafe_id == user.cafe_id).scalar_subquery()
-    review_count = select(func.count(Review.id)).where(Review.cafe_id == user.cafe_id).scalar_subquery()
+    if is_platform_admin:
+        customer_count = select(func.count(Customer.id)).scalar_subquery()
+        review_count = select(func.count(Review.id)).scalar_subquery()
+    else:
+        customer_count = select(func.count(Customer.id)).where(Customer.cafe_id == user.cafe_id).scalar_subquery()
+        review_count = select(func.count(Review.id)).where(Review.cafe_id == user.cafe_id).scalar_subquery()
 
-    row = (
-        await db.execute(
-            select(
-                func.coalesce(func.sum(Order.grand_total), 0),
-                func.count(Order.id),
-                func.coalesce(func.avg(Order.grand_total), 0),
-                paid_revenue_expr,
-                customer_count.label("customers"),
-                review_count.label("reviews"),
-            ).where(*order_filters)
-        )
-    ).one()
+    q = select(
+        func.coalesce(func.sum(Order.grand_total), 0),
+        func.count(Order.id),
+        func.coalesce(func.avg(Order.grand_total), 0),
+        paid_revenue_expr,
+        customer_count.label("customers"),
+        review_count.label("reviews"),
+    )
+    if order_filters:
+        q = q.where(*order_filters)
+    row = (await db.execute(q)).one()
 
     return {
         "total_revenue": row[0],
@@ -100,8 +106,21 @@ async def items(request: Request, db: AsyncSession = Depends(get_db), user: User
 @router.get("/staff")
 @limiter.limit("30/minute")
 async def staff(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(Order.waiter_id, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).where(Order.cafe_id == user.cafe_id).group_by(Order.waiter_id))).all()
-    return [{"waiter_id": waiter_id, "orders": count, "total": total} for waiter_id, count, total in rows]
+    rows = (
+        await db.execute(
+            select(
+                Order.waiter_id,
+                User.name,
+                func.count(Order.id),
+                func.coalesce(func.sum(Order.grand_total), 0),
+            )
+            .outerjoin(User, Order.waiter_id == User.id)
+            .where(Order.cafe_id == user.cafe_id)
+            .group_by(Order.waiter_id, User.name)
+            .order_by(func.count(Order.id).desc())
+        )
+    ).all()
+    return [{"waiter_id": str(waiter_id) if waiter_id else None, "name": name, "orders": count, "total": float(total)} for waiter_id, name, count, total in rows]
 
 
 @router.get("/hourly-heatmap")
@@ -109,3 +128,56 @@ async def staff(request: Request, db: AsyncSession = Depends(get_db), user: User
 async def hourly_heatmap(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
     rows = (await db.execute(select(func.extract("hour", Order.created_at), func.count(Order.id)).where(Order.cafe_id == user.cafe_id).group_by(func.extract("hour", Order.created_at)))).all()
     return [{"hour": int(hour), "orders": count} for hour, count in rows]
+
+
+@router.get("/daily-trend")
+@limiter.limit("30/minute")
+async def daily_trend(
+    request: Request,
+    days: int = 30,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> list[dict]:
+    cutoff = datetime.utcnow() - timedelta(days=max(1, min(days, 365)))
+    rows = (
+        await db.execute(
+            select(
+                cast(Order.created_at, Date).label("day"),
+                func.count(Order.id).label("orders"),
+                func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
+            )
+            .where(Order.cafe_id == user.cafe_id, Order.created_at >= cutoff)
+            .group_by(cast(Order.created_at, Date))
+            .order_by(cast(Order.created_at, Date))
+        )
+    ).all()
+    return [{"day": str(row.day), "orders": row.orders, "revenue": float(row.revenue)} for row in rows]
+
+
+@router.get("/review-stats")
+@limiter.limit("30/minute")
+async def review_stats(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> dict:
+    rows = (
+        await db.execute(
+            select(Review.rating, func.count(Review.id))
+            .where(Review.cafe_id == user.cafe_id)
+            .group_by(Review.rating)
+        )
+    ).all()
+    distribution = {i: 0 for i in range(1, 6)}
+    for rating, count in rows:
+        if rating in distribution:
+            distribution[rating] = count
+    total = sum(distribution.values())
+    avg_rating = (
+        sum(r * c for r, c in distribution.items()) / total if total > 0 else 0.0
+    )
+    return {
+        "distribution": distribution,
+        "total": total,
+        "avg_rating": round(avg_rating, 2),
+    }
