@@ -34,15 +34,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const qrToken = searchParams.get('qr');
-  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, lastOrderId, getTotalItems, getTotalPrice } = useCartStore();
+  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
 
   const [data, setData] = useState<CafePublicMenu | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [activeCategory, setActiveCategory] = useState('All');
+  const [, setCustomerName] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [skipLogin, setSkipLogin] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [customerName, setCustomerName] = useState<string | null>(null);
+
   const [notes, setNotes] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [promo, setPromo] = useState<DiscountValidateResult | null>(null);

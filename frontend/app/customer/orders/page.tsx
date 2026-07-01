@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { Clock, Navigation, ReceiptText, ShoppingBag } from 'lucide-react';
 import { LoadingSkeleton, PriceTag, StatusBadge } from '@/components/shared';
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
-import { useCartStore } from '@/store/cartStore';
 
 const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> = [
   { label: 'All', value: 'all' },
@@ -28,7 +27,7 @@ function formatDate(value: string): string {
 
 export default function CustomerOrdersPage() {
   const router = useRouter();
-  const { lastOrderId } = useCartStore();
+
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [filter, setFilter] = useState<OrderStatus | 'all' | 'active'>('all');
   const [loading, setLoading] = useState(true);

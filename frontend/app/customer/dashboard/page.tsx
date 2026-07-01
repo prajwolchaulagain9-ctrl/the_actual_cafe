@@ -12,7 +12,6 @@ import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { useRouter } from 'next/navigation';
 import { getMyStreak, type StreakData } from '@/lib/services/streakService';
-import { useCartStore } from '@/store/cartStore';
 import { clearScanSession, getScanSession } from '@/lib/qrSession';
 import api from '@/lib/api';
 import { listMyOrders, type OrderResponse } from '@/lib/services/orderService';
@@ -38,7 +37,7 @@ function StreakBadge({ streak }: { streak: number }) {
 export default function CustomerDashboardPage() {
   const router = useRouter();
   const { logout } = useAuthStore();
-  const { lastOrderId } = useCartStore();
+
   const [cafe, setCafe] = useState<CafeProfile | null>(null);
   const [customerName, setCustomerName] = useState<string | null>(null);
   const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
