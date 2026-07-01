@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -92,10 +92,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
   const filteredItems = menuItems.filter((item) => activeCategory === 'All' || item.category === activeCategory);
   const subtotal = getTotalPrice();
-  const vat = subtotal * 0.13;
-  const total = subtotal + vat;
   const promoDiscount = Number(promo?.discount_amount || 0);
-  const finalTotal = Math.max(0, total - promoDiscount);
+  const finalTotal = Math.max(0, subtotal - promoDiscount);
 
   const applyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
@@ -136,7 +134,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       setLastOrder(order);
       setLastOrderId(order.id);
       clearCart();
-      setCheckoutOpen(false);
+      // keep modal open to show confirmation screen
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { detail?: string | { message?: string }; error?: string } }; message?: string };
       const detail = errorObj.response?.data?.detail || errorObj.response?.data?.error;
@@ -294,7 +292,49 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         {checkoutOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
             <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-lg md:rounded-lg p-5 max-h-[90vh] overflow-auto">
-              {!isLoggedIn && !skipLogin ? (
+              {lastOrder ? (
+                /* ── Order confirmed ── */
+                <div className="py-4 flex flex-col items-center text-center gap-4">
+                  <div className="w-16 h-16 rounded-full bg-forest-light flex items-center justify-center">
+                    <CheckCircle2 size={32} className="text-forest" />
+                  </div>
+                  <div>
+                    <h2 className="font-fraunces text-2xl font-bold text-ink">Order Placed!</h2>
+                    <p className="text-ink-soft text-sm mt-1">Your order is being prepared.</p>
+                  </div>
+                  <div className="w-full bg-paper-dark rounded-xl p-4 text-left space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">Order ID</p>
+                    <p className="font-mono font-bold text-ink">#{lastOrder.id.slice(0, 8).toUpperCase()}</p>
+                    {lastOrder.table_name && (
+                      <p className="text-sm text-ink-soft">Table: <span className="font-semibold text-ink">{lastOrder.table_name}</span></p>
+                    )}
+                    <div className="border-t border-border pt-2 mt-2 space-y-1">
+                      {lastOrder.items.map((item, i) => (
+                        <div key={i} className="flex justify-between text-sm">
+                          <span className="text-ink-soft">{item.quantity}× {item.name_en}</span>
+                          <PriceTag amount={Number(item.subtotal)} className="text-ink-soft" />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex justify-between font-bold pt-1">
+                      <span>Total</span>
+                      <PriceTag amount={Number(lastOrder.grand_total)} />
+                    </div>
+                  </div>
+                  <a
+                    href={`/menu/track/${lastOrder.id}`}
+                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm"
+                  >
+                    Track Order
+                  </a>
+                  <button
+                    onClick={() => { setCheckoutOpen(false); setLastOrder(null); }}
+                    className="text-sm text-ink-soft hover:text-ink transition-colors"
+                  >
+                    Back to Menu
+                  </button>
+                </div>
+              ) : !isLoggedIn && !skipLogin ? (
                 /* ── Phase 1: Auth gate ── */
                 <div className="py-4 flex flex-col gap-4">
                   <div>
@@ -344,9 +384,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
                   </div>
                   <div className="mt-4 space-y-2 text-sm">
-                    <div className="flex justify-between"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
-                    <div className="flex justify-between"><span>VAT 13%</span><PriceTag amount={vat} /></div>
-                    {promoDiscount > 0 && <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><PriceTag amount={promoDiscount} /></div>}
+                    {promoDiscount > 0 && (
+                      <>
+                        <div className="flex justify-between text-ink-soft"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
+                        <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><span>- <PriceTag amount={promoDiscount} /></span></div>
+                      </>
+                    )}
                     <div className="border-t border-border pt-2 flex justify-between font-bold text-lg"><span>Total</span><PriceTag amount={finalTotal} size="lg" /></div>
                   </div>
                   {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}

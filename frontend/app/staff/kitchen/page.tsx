@@ -16,7 +16,7 @@ export default function KitchenPage() {
   const loadOrders = useCallback(() => {
     listRecentOrders({ limit: 100 })
       .then((rows) => {
-        const activeRows = rows.filter((order) => ['pending', 'confirmed', 'preparing'].includes(order.status));
+        const activeRows = rows.filter((order) => ['confirmed', 'preparing'].includes(order.status));
         setOrders(activeRows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));
       })
       .finally(() => setLoading(false));
@@ -64,15 +64,15 @@ export default function KitchenPage() {
     () =>
       [
         {
-          key: 'pending',
-          title: 'Pending',
+          key: 'confirmed',
+          title: 'Incoming',
           icon: <UtensilsCrossed size={16} />,
           colorLabel: 'text-crimson',
           borderAccent: 'border-l-crimson',
           headerBg: 'bg-crimson-light/30',
           headerText: 'text-crimson',
           countBg: 'bg-crimson text-white',
-          orders: orders.filter((o) => o.status === 'pending' || o.status === 'confirmed'),
+          orders: orders.filter((o) => o.status === 'confirmed'),
           action: {
             label: 'Start Cooking',
             nextStatus: 'preparing' as OrderStatus,

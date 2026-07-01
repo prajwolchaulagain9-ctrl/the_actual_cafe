@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
+import { Bell, ChefHat, ClipboardList, LayoutDashboard, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import api from '@/lib/api';
@@ -21,13 +21,11 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
 
   const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'CASHIER'].includes(role);
   const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'KITCHEN_STAFF'].includes(role);
-  const canUseCashier = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'CASHIER'].includes(role);
 
   const navItems = [
     ...(canUseService ? [{ label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' }] : []),
     ...(canUseService ? [{ label: 'POS', icon: LayoutGrid, path: '/staff/pos' }] : []),
     ...(canUseKitchen ? [{ label: 'Kitchen', icon: ChefHat, path: '/staff/kitchen' }] : []),
-    ...(canUseCashier ? [{ label: 'Cashier', icon: DollarSign, path: '/staff/cashier' }] : []),
     ...(canUseService ? [{ label: 'Orders', icon: ClipboardList, path: '/staff/orders' }] : []),
   ];
 

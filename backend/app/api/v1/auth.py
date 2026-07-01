@@ -115,34 +115,38 @@ async def login(
     redis: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
 ) -> AuthMessageResponse:
-    result = await db.execute(select(User).where(User.email == payload.email))
-    user = result.scalar_one_or_none()
+    results = (await db.execute(select(User).where(User.email == payload.email))).scalars().all()
 
-    # Constant-time: always verify password (or dummy) to prevent timing-based user enumeration
-    dummy_hash = "$2b$12$abcdefghijklmnopqrstuu5TkHbNRq6FzXmPJGt0kOg4Q2SG0KjK"  # bcrypt of "dummy"
-    password_matches = False
-    if user and user.is_active:
-        password_matches = verify_password(payload.password, user.password_hash)
-    else:
-        verify_password(payload.password, dummy_hash)  # waste time to match timing
+    # Find an active user with matching password. With the unique constraint removed,
+    # the same email can own multiple cafes — try each account until one matches.
+    dummy_hash = "$2b$12$abcdefghijklmnopqrstuu5TkHbNRq6FzXmPJGt0kOg4Q2SG0KjK"
+    user: User | None = None
+    matched = False
+    locked_known: User | None = None
+    for candidate in results:
+        if not candidate.is_active:
+            continue
+        if candidate.locked_until and candidate.locked_until > now_utc():
+            locked_known = candidate
+            continue
+        if verify_password(payload.password, candidate.password_hash):
+            user = candidate
+            matched = True
+            break
 
-    if not user or not user.is_active:
-        await _record_failed_login(db, redis, request, user)
+    if matched:
+        pass  # user is set above
+    elif user is None:
+        # No match — waste time for timing safety, record failure on the best candidate
+        verify_password(payload.password, dummy_hash)
+        target = locked_known or (results[0] if results else None)
+        await _record_failed_login(db, redis, request, target)
         await db.commit()
-        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
-
-    if user.locked_until and user.locked_until > now_utc():
-        await write_audit_log(db, request=request, action="auth.login_failure", status=AuditStatus.failure, actor_id=user.id)
-        await db.commit()
-        recovery = "Reset your password to unlock it." if user.role == UserRole.customer else "Contact your admin."
-        if user.locked_until.year == 9999:
-            raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked. {recovery}"})
-        locked_until = user.locked_until.astimezone(UTC).isoformat()
-        raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_until}. {recovery}"})
-
-    if not password_matches:
-        await _record_failed_login(db, redis, request, user)
-        await db.commit()
+        if locked_known:
+            recovery = "Reset your password to unlock it." if locked_known.role == UserRole.customer else "Contact your admin."
+            if locked_known.locked_until and locked_known.locked_until.year == 9999:
+                raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked. {recovery}"})
+            raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_known.locked_until.astimezone(UTC).isoformat()}. {recovery}"})
         raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
 
     # Cafe-scoped login: if cafe_id was provided, verify the user belongs to that cafe.

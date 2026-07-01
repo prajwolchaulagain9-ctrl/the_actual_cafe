@@ -219,13 +219,6 @@ async def create_cafe_owner_account(
     owner_password: str,
     owner_phone: str | None,
 ) -> tuple[Cafe, User, str]:
-    existing_user = await db.scalar(select(User).where(User.email == owner_email))
-    if existing_user:
-        raise HTTPException(
-            status_code=409,
-            detail={"code": "CONFLICT", "message": "A user with this email already exists."},
-        )
-
     errors = validate_password_policy(owner_password, owner_name, owner_email)
     if errors:
         raise HTTPException(
