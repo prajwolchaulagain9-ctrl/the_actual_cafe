@@ -194,8 +194,14 @@ async def send_cafe_approval_email(
     admin_login_token: str,
     login_email: str,
     temporary_password: str,
+    admin_message: str | None = None,
 ) -> bool:
     subject = f"Your cafe account is ready - {cafe_name}"
+    message_block = (
+        f'<div style="background:#FEF3C7;border:1px solid #F0E3CC;border-radius:8px;padding:14px 18px;margin:16px 0;color:#92400E">'
+        f'<p style="margin:0 0 4px;font-weight:700;font-size:13px">Message from the team:</p>'
+        f'<p style="margin:0;font-size:14px">{_escape(admin_message)}</p></div>'
+    ) if admin_message else ""
     html = f"""
 <!DOCTYPE html>
 <html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
@@ -203,6 +209,7 @@ async def send_cafe_approval_email(
     <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">Your cafe account is ready</h1><p style="margin:6px 0 0;color:#fff8">{_escape(cafe_name)}</p></div>
     <div style="padding:28px;color:#44260F;line-height:1.6">
       <p>Hi {_escape(owner_name)}, your SwadSync account for <strong>{_escape(cafe_name)}</strong> has been approved.</p>
+      {message_block}
       <h3>Your Login Details</h3>
       <p>Use these credentials to log in as the cafe owner:</p>
       <table style="border-collapse:collapse;margin:12px 0">
@@ -226,4 +233,6 @@ async def send_cafe_approval_email(
 </body></html>
 """
     text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}\nTemporary password: {temporary_password}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
+    if admin_message:
+        text += f"\n\nMessage from the team: {admin_message}"
     return await send_email(to_email, subject, html, text)

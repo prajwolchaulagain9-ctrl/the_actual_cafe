@@ -161,6 +161,7 @@ class CafeRequest(Base):
         default=CafeRequestStatus.pending,
         index=True,
     )
+    admin_message: Mapped[str | None] = mapped_column(String(500))
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)

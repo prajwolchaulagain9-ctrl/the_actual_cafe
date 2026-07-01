@@ -66,6 +66,7 @@ class CafeRequestResponse(BaseModel):
     whatsapp_number: str | None
     location: str | None
     notes: str | None
+    admin_message: str | None = None
     status: str
     reviewed_by: uuid.UUID | None = None
     reviewed_at: datetime | None = None
@@ -75,6 +76,21 @@ class CafeRequestResponse(BaseModel):
 
 class CafeApproveRequest(BaseModel):
     temp_password: str = Field(min_length=8, max_length=128)
+    message: str | None = Field(default=None, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def sanitize_message(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 500)
+
+
+class CafeRejectRequest(BaseModel):
+    message: str | None = Field(default=None, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def sanitize_message(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 500)
 
 class CafeProfileUpdate(BaseModel):
     name: SafeName | None = Field(default=None, max_length=100)

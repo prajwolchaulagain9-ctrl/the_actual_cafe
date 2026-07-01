@@ -2,15 +2,33 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import Date, cast, func, or_, select
+from pydantic import BaseModel
+from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.cafes import create_cafe_owner_account
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import require_platform_admin
-from app.models.domain import AuditStatus, Cafe, CafeRequest, CafeRequestStatus, Order, User, UserRole
-from app.schemas.cafes import CafeApproveRequest, CafeRegisterResponse, CafeRequestResponse
+from app.models.domain import (
+    AuditStatus,
+    Cafe,
+    CafeRequest,
+    CafeRequestStatus,
+    CafeSettings,
+    Category,
+    Customer,
+    Discount,
+    Inventory,
+    MenuItem,
+    Order,
+    OrderItem,
+    Review,
+    Table,
+    User,
+    UserRole,
+)
+from app.schemas.cafes import CafeApproveRequest, CafeRejectRequest, CafeRegisterResponse, CafeRequestResponse
 from app.services.email import send_cafe_approval_email
 from app.utils.audit import write_audit_log
 from app.utils.background import fire_and_forget
@@ -57,6 +75,7 @@ async def approve_cafe_request(
     cafe_request.status = CafeRequestStatus.approved
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = datetime.now(timezone.utc)
+    cafe_request.admin_message = payload.message
     await write_audit_log(
         db,
         request=request,
@@ -65,7 +84,7 @@ async def approve_cafe_request(
         actor=current_user,
         resource_type="cafe_request",
         resource_id=str(cafe_request.id),
-        new_value={"cafe_id": str(cafe.id), "owner_user_id": str(owner.id)},
+        new_value={"cafe_id": str(cafe.id), "owner_user_id": str(owner.id), "message": payload.message},
     )
     await db.commit()
 
@@ -79,6 +98,7 @@ async def approve_cafe_request(
             admin_login_token=admin_login_token,
             login_email=cafe_request.owner_email,
             temporary_password=payload.temp_password,
+            admin_message=payload.message,
         )
     )
 
@@ -97,6 +117,7 @@ async def approve_cafe_request(
 async def reject_cafe_request(
     request: Request,
     request_id: uuid.UUID,
+    payload: CafeRejectRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_platform_admin),
 ) -> dict[str, str]:
@@ -109,6 +130,7 @@ async def reject_cafe_request(
     cafe_request.status = CafeRequestStatus.rejected
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = datetime.now(timezone.utc)
+    cafe_request.admin_message = payload.message
     await write_audit_log(
         db,
         request=request,
@@ -117,6 +139,7 @@ async def reject_cafe_request(
         actor=current_user,
         resource_type="cafe_request",
         resource_id=str(cafe_request.id),
+        new_value={"message": payload.message} if payload.message else None,
     )
     await db.commit()
     return {"message": "Request rejected."}
@@ -214,3 +237,86 @@ async def platform_analytics(
         "total_orders": agg_row[1],
         "avg_order_value": float(agg_row[2]),
     }
+
+
+class CafeListItem(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    is_active: bool
+    owner_email: str | None = None
+    owner_name: str | None = None
+    user_count: int = 0
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("/cafes", response_model=list[CafeListItem])
+async def list_cafes(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_platform_admin),
+) -> list[dict]:
+    user_count_subq = select(func.count(User.id)).where(User.cafe_id == Cafe.id).correlate(Cafe).scalar_subquery()
+    rows = (await db.execute(
+        select(Cafe, User.email, User.name, user_count_subq)
+        .outerjoin(User, (User.cafe_id == Cafe.id) & (User.role == UserRole.cafe_owner))
+        .order_by(Cafe.created_at.desc())
+    )).all()
+    return [
+        CafeListItem(
+            id=cafe.id,
+            name=cafe.name,
+            slug=cafe.slug,
+            is_active=cafe.is_active,
+            owner_email=owner_email,
+            owner_name=owner_name,
+            user_count=user_count,
+            created_at=cafe.created_at,
+        )
+        for cafe, owner_email, owner_name, user_count in rows
+    ]
+
+
+@router.delete("/cafes/{cafe_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_cafe(
+    request: Request,
+    cafe_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+) -> None:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "Cafe not found."},
+        )
+
+    cafe_name = cafe.name
+
+    order_ids = (await db.execute(select(Order.id).where(Order.cafe_id == cafe_id))).scalars().all()
+    if order_ids:
+        await db.execute(delete(OrderItem).where(OrderItem.order_id.in_(order_ids)))
+    await db.execute(delete(Review).where(Review.cafe_id == cafe_id))
+    await db.execute(delete(Inventory).where(Inventory.cafe_id == cafe_id))
+    await db.execute(delete(MenuItem).where(MenuItem.cafe_id == cafe_id))
+    await db.execute(delete(Category).where(Category.cafe_id == cafe_id))
+    await db.execute(delete(Table).where(Table.cafe_id == cafe_id))
+    customer_ids = (await db.execute(select(Customer.id).where(Customer.cafe_id == cafe_id))).scalars().all()
+    if customer_ids:
+        from app.models.domain import KhataTransaction
+        await db.execute(delete(KhataTransaction).where(KhataTransaction.customer_id.in_(customer_ids)))
+    await db.execute(delete(Customer).where(Customer.cafe_id == cafe_id))
+    await db.execute(delete(Discount).where(Discount.cafe_id == cafe_id))
+    if order_ids:
+        await db.execute(delete(Order).where(Order.cafe_id == cafe_id))
+    await db.execute(delete(User).where(User.cafe_id == cafe_id))
+    await db.execute(delete(CafeSettings).where(CafeSettings.cafe_id == cafe_id))
+    await db.delete(cafe)
+
+    await write_audit_log(
+        db, request=request, action="cafe.deleted", status=AuditStatus.success,
+        actor=current_user, resource_type="cafe", resource_id=str(cafe_id),
+        old_value={"name": cafe_name},
+    )
+    await db.commit()

@@ -309,18 +309,6 @@ async def submit_cafe_request(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
-    existing = await db.scalar(
-        select(CafeRequest).where(
-            CafeRequest.owner_email == str(payload.owner_email).lower(),
-            CafeRequest.status == CafeRequestStatus.pending,
-        )
-    )
-    if existing:
-        raise HTTPException(
-            status_code=409,
-            detail={"code": "DUPLICATE_REQUEST", "message": "A pending request already exists for this email."},
-        )
-
     cafe_request = CafeRequest(
         cafe_name=payload.cafe_name,
         owner_name=payload.owner_name.strip(),
