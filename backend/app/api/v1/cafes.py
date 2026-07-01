@@ -302,7 +302,7 @@ async def resolve_cafe_by_login_token(
 
 
 @router.post("/request", status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/hour")
+@limiter.limit("20/hour")
 async def submit_cafe_request(
     request: Request,
     payload: CafeRequestCreate,

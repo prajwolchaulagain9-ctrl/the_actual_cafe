@@ -22,9 +22,7 @@ limiter = Limiter(key_func=rate_limit_key, storage_uri=settings.redis_url)
 
 
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
-    retry_after = "60"
-    if hasattr(exc, "detail") and exc.detail:
-        retry_after = str(getattr(exc, "retry_after", 60))
+    retry_after = getattr(exc, "retry_after", 60)
     async with AsyncSessionLocal() as db:
         try:
             await write_audit_log(
@@ -42,6 +40,6 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) 
             await db.rollback()
     return JSONResponse(
         status_code=429,
-        content={"error": {"code": "RATE_LIMITED", "message": f"Too many requests. Please wait {retry_after} seconds."}},
+        content={"error": {"code": "RATE_LIMITED", "message": "Too many requests. Please try again later."}},
         headers={"Retry-After": retry_after},
     )
