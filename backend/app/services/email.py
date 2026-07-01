@@ -53,6 +53,7 @@ async def send_email(
             username=settings.smtp_username,
             password=settings.smtp_password,
             start_tls=True,
+            timeout=10.0,
         )
         logger.info("Email sent to %s — %s", to_email, subject)
         return True
