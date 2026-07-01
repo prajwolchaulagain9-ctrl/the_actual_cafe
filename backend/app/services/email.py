@@ -1,7 +1,7 @@
 """
-Async email service using Resend HTTP API.
-Sign up at resend.com (free: 3000 emails/month, 100/day for new accounts).
-Single Sender Verification is enough — no domain needed.
+Async email service using Brevo (Sendinblue) HTTP API.
+Sign up at brevo.com (free: 300 emails/day, no domain needed).
+Single Sender Verification is enough — verify any email in Senders → Add a Sender.
 """
 import logging
 
@@ -11,7 +11,7 @@ from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 async def send_email(
@@ -21,37 +21,36 @@ async def send_email(
     body_text: str | None = None,
 ) -> bool:
     settings = get_settings()
-    api_key = settings.sendgrid_api_key  # reuse env var name, or rename later
+    api_key = settings.sendgrid_api_key
     if not api_key:
-        logger.warning("RESEND_API_KEY not configured — email not sent to %s", to_email)
+        logger.warning("BREVO_API_KEY not configured — email not sent to %s", to_email)
         return False
 
-    raw_from = (settings.smtp_from_email or settings.smtp_username or "").strip().lower()
-    from_email = raw_from if raw_from and not raw_from.endswith(("gmail.com", "yahoo.com", "hotmail.com", "outlook.com")) else "noreply@resend.dev"
-
+    from_email = settings.smtp_from_email or settings.smtp_username or "noreply@brevo.com"
+    sender = {"name": settings.smtp_from_name, "email": from_email}
     payload: dict = {
-        "from": f"{settings.smtp_from_name} <{from_email}>",
-        "to": [to_email],
+        "sender": sender,
+        "to": [{"email": to_email}],
         "subject": subject,
-        "html": body_html,
+        "htmlContent": body_html,
     }
     if body_text:
-        payload["text"] = body_text
+        payload["textContent"] = body_text
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
-                RESEND_URL,
+                BREVO_URL,
                 headers={
-                    "Authorization": f"Bearer {api_key}",
+                    "api-key": api_key,
                     "Content-Type": "application/json",
                 },
                 json=payload,
             )
-        if resp.status_code in (200, 201):
+        if resp.status_code in (200, 201, 202):
             logger.info("Email sent to %s — %s", to_email, subject)
             return True
-        logger.error("Resend error %s for %s: %s", resp.status_code, to_email, resp.text)
+        logger.error("Brevo error %s for %s: %s", resp.status_code, to_email, resp.text)
         return False
     except Exception as exc:
         logger.error("Email send failed to %s: %s", to_email, exc)
