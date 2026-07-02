@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models.domain import NotificationRecipientRole
+from app.models.domain import NotificationRecipientRole, NotificationStatus
 
 
 class NotificationResponse(BaseModel):
@@ -15,7 +15,14 @@ class NotificationResponse(BaseModel):
     event_type: str
     title: str
     message: str
+    status: NotificationStatus
     read_at: datetime | None
+    delivered_at: datetime | None
+    acknowledged_at: datetime | None
+    escalated: bool
+    delivery_attempts: int
+    last_delivery_attempt_at: datetime | None
     created_at: datetime
 
     model_config = {"from_attributes": True}
+

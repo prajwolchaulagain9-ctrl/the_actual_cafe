@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.domain import Notification, NotificationRecipientRole, Order, User, UserRole
+from app.models.domain import Notification, NotificationRecipientRole, NotificationStatus, Order, User, UserRole
 
 
 def room_for_role(role: NotificationRecipientRole) -> str:
@@ -27,7 +27,7 @@ def table_room(qr_token: str) -> str:
     return f"table_{qr_token}"
 
 
-def notification_payload(notification: Notification) -> dict[str, str | None]:
+def notification_payload(notification: Notification) -> dict:
     return {
         "id": str(notification.id),
         "order_id": str(notification.order_id) if notification.order_id else None,
@@ -37,6 +37,13 @@ def notification_payload(notification: Notification) -> dict[str, str | None]:
         "event_type": notification.event_type,
         "title": notification.title,
         "message": notification.message,
+        "status": notification.status.value if notification.status else NotificationStatus.pending.value,
+        "read_at": notification.read_at.isoformat() if notification.read_at else None,
+        "delivered_at": notification.delivered_at.isoformat() if notification.delivered_at else None,
+        "acknowledged_at": notification.acknowledged_at.isoformat() if notification.acknowledged_at else None,
+        "escalated": notification.escalated,
+        "delivery_attempts": notification.delivery_attempts,
+        "last_delivery_attempt_at": notification.last_delivery_attempt_at.isoformat() if notification.last_delivery_attempt_at else None,
         "created_at": notification.created_at.isoformat() if notification.created_at else None,
     }
 
@@ -130,6 +137,17 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
                 message=f"{place} needs assistance.",
             )
         )
+    elif event_type == "order.completed":
+        notifications.append(
+            await create_notification(
+                db,
+                order_id=order.id,
+                recipient_role=NotificationRecipientRole.waiter,
+                event_type=event_type,
+                title="Payment received",
+                message=f"Payment for order {order_label} from {place} was completed.",
+            )
+        )
 
     if event_type in {"order.preparing", "order.ready", "order.served", "order.completed"}:
         title_by_event = {
@@ -173,3 +191,31 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
 
 def mark_read(notification: Notification) -> None:
     notification.read_at = datetime.now(UTC)
+
+
+def mark_delivered(notification: Notification) -> None:
+    if notification.acknowledged_at:
+        return
+    now = datetime.now(UTC)
+    notification.status = NotificationStatus.delivered
+    notification.delivered_at = notification.delivered_at or now
+    notification.last_delivery_attempt_at = now
+    notification.delivery_attempts = (notification.delivery_attempts or 0) + 1
+
+
+def mark_acknowledged(notification: Notification) -> None:
+    now = datetime.now(UTC)
+    notification.status = NotificationStatus.acknowledged
+    notification.acknowledged_at = now
+    notification.delivered_at = notification.delivered_at or now
+    if not notification.read_at:
+        notification.read_at = now
+
+
+def mark_escalated(notification: Notification) -> None:
+    notification.escalated = True
+    notification.last_delivery_attempt_at = datetime.now(UTC)
+    notification.delivery_attempts = (notification.delivery_attempts or 0) + 1
+
+
+

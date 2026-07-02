@@ -110,6 +110,12 @@ class NotificationRecipientRole(str, enum.Enum):
     customer = "customer"
 
 
+class NotificationStatus(str, enum.Enum):
+    pending = "pending"
+    delivered = "delivered"
+    acknowledged = "acknowledged"
+
+
 class LoyaltyLedgerType(str, enum.Enum):
     earn = "earn"
     redeem = "redeem"
@@ -524,7 +530,18 @@ class Notification(Base):
     event_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     message: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[NotificationStatus] = mapped_column(
+        Enum(NotificationStatus, name="notification_status"),
+        nullable=False,
+        default=NotificationStatus.pending,
+        index=True,
+    )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    escalated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    delivery_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_delivery_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
 
     order: Mapped[Order | None] = relationship(back_populates="notifications")
@@ -534,6 +551,7 @@ class Notification(Base):
         Index("ix_notifications_role_created", "recipient_role", "created_at"),
         Index("ix_notifications_user_created", "recipient_user_id", "created_at"),
         Index("ix_notifications_guest_created", "guest_session_id", "created_at"),
+        Index("ix_notifications_status_role", "status", "recipient_role"),
     )
 
 
@@ -700,4 +718,6 @@ class StreakMilestone(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     __table_args__ = (UniqueConstraint("day_number", name="uq_streak_milestones_day"),)
+
+
 
