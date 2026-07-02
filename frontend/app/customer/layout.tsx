@@ -4,7 +4,6 @@ import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
-import { useAuthStore } from '@/store/authStore';
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
@@ -14,7 +13,6 @@ const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/custom
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { logout } = useAuthStore();
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
@@ -49,7 +47,8 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
       }
 
       if (!cancelled) {
-        logout();
+        // Don't logout — user may be authenticated but just lacks a QR session.
+        // Redirect to qr-gate so they can scan; their login is preserved.
         router.replace('/qr-gate');
       }
     }
@@ -58,7 +57,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [router, logout, pathname]);
+  }, [router, pathname]);
 
   if (!authorized) return null;
 

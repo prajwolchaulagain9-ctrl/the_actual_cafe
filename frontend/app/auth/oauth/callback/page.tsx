@@ -8,7 +8,7 @@ import { completeOAuthSignIn, getMe } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { useAuthStore } from '@/store/authStore';
 import api from '@/lib/api';
-import { clearScanSession, getScanSession } from '@/lib/qrSession';
+import { getScanSession } from '@/lib/qrSession';
 
 type AuthCheckError = {
   response?: {
@@ -54,12 +54,11 @@ function OAuthCallbackContent() {
           if (role === 'CUSTOMER') {
             const qrSession = getScanSession();
             if (qrSession) {
-              // Capture tableId before clearing so we can redirect back to the table menu
-              const { tableId, qrToken } = qrSession;
-              await api.post('/scans/record', { qr_token: qrToken, table_id: tableId });
-              clearScanSession();
-              // Redirect back to the table the user scanned — not the generic dashboard
-              postLoginRoute = `/customer/tables/${tableId}/menu`;
+              // Record the scan but DO NOT clear the QR session here.
+              // The session must remain so the customer layout can grant access to
+              // /customer/tables/[tableId]/menu. It will expire naturally after 2 hours.
+              await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => {});
+              postLoginRoute = `/customer/tables/${qrSession.tableId}/menu`;
             }
           }
           router.replace(postLoginRoute);
