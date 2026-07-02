@@ -9,7 +9,7 @@ import { RoleChip } from '@/components/shared';
 import { login, getMe, type UserResponse } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import api from '@/lib/api';
-import { clearScanSession, getScanSession } from '@/lib/qrSession';
+import { getScanSession } from '@/lib/qrSession';
 
 type AuthError = {
   response?: {
