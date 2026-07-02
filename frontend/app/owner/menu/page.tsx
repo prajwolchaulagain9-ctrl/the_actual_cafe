@@ -117,18 +117,7 @@ export default function MenuManagementPage() {
         setItems(prev => prev.map(i => i.id === updated.id ? updated : i));
         notify('Item updated!');
       } else {
-        const payload = {
-          category_id: finalForm.category_id,
-          name_en: finalForm.name_en,
-          description_en: finalForm.description_en,
-          price: finalForm.price,
-          image_url: finalForm.image_url,
-          image_public_id: finalForm.image_public_id,
-          is_available: finalForm.is_available,
-          is_featured: finalForm.is_featured,
-          preparation_time_mins: finalForm.preparation_time_mins,
-        };
-        const created = await createMenuItem(payload);
+        const created = await createMenuItem(finalForm);
         setItems(prev => [...prev, created]);
         notify('Item created!');
       }
