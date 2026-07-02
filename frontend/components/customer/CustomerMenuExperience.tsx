@@ -418,7 +418,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       <AnimatePresence>
         {checkoutOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
-            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-lg md:rounded-lg p-5 max-h-[90vh] overflow-auto">
+            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-2xl md:rounded-2xl p-5 max-h-[92vh] overflow-auto" style={{ paddingBottom: 'calc(64px + env(safe-area-inset-bottom) + 1.25rem)' }}>
               {lastOrder ? (
                 /* ── Order confirmed ── */
                 <div className="py-4 flex flex-col items-center text-center gap-4">

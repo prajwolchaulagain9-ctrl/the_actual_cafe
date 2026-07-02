@@ -112,7 +112,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-full pb-32 bg-paper relative">
+    <div className="flex flex-col min-h-full bg-paper relative" style={{ paddingBottom: 'calc(64px + env(safe-area-inset-bottom) + 80px)' }}>
       <div className="h-14 px-4 flex items-center border-b border-border bg-paper sticky top-0 z-30">
         <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
           <ChevronLeft size={24} />
@@ -239,7 +239,7 @@ export default function CartPage() {
       </div>
 
       {/* Sticky place order button */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-border z-[60]">
+      <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-border z-[60]" style={{ paddingBottom: 'calc(64px + env(safe-area-inset-bottom))', paddingLeft: '1rem', paddingRight: '1rem', paddingTop: '0.75rem' }}>
         <button
           id="place-order-btn"
           onClick={handlePlaceOrder}
