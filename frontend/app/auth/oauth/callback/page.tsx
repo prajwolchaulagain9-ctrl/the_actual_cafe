@@ -50,14 +50,19 @@ function OAuthCallbackContent() {
           if (!active) return;
           const role = user.role.toUpperCase() as AppRole;
           setUser({ id: user.id, name: user.name, email: user.email, role });
+          let postLoginRoute = dashboardRouteForRole(role);
           if (role === 'CUSTOMER') {
             const qrSession = getScanSession();
             if (qrSession) {
-              await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
+              // Capture tableId before clearing so we can redirect back to the table menu
+              const { tableId, qrToken } = qrSession;
+              await api.post('/scans/record', { qr_token: qrToken, table_id: tableId });
               clearScanSession();
+              // Redirect back to the table the user scanned — not the generic dashboard
+              postLoginRoute = `/customer/tables/${tableId}/menu`;
             }
           }
-          router.replace(dashboardRouteForRole(role));
+          router.replace(postLoginRoute);
           return;
         } catch (err) {
           lastError = err as AuthCheckError;
