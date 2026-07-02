@@ -188,7 +188,7 @@ async def send_cafe_approval_email(
     login_url: str,
     admin_login_token: str,
     login_email: str,
-    temporary_password: str,
+    temporary_password: str | None,
     admin_message: str | None = None,
 ) -> bool:
     subject = f"Your cafe account is ready - {cafe_name}"
@@ -210,9 +210,9 @@ async def send_cafe_approval_email(
       <table style="border-collapse:collapse;margin:12px 0">
         <tr><th style="text-align:left;padding:6px 12px 6px 0">Login URL</th><td style="padding:6px 0"><a href="{_escape(login_url)}" style="color:#92400E;font-weight:bold">{_escape(login_url)}</a></td></tr>
         <tr><th style="text-align:left;padding:6px 12px 6px 0">Email</th><td style="padding:6px 0">{_escape(login_email)}</td></tr>
-        <tr><th style="text-align:left;padding:6px 12px 6px 0">Temporary password</th><td style="padding:6px 0"><strong>{_escape(temporary_password)}</strong></td></tr>
+        {f'<tr><th style="text-align:left;padding:6px 12px 6px 0">Temporary password</th><td style="padding:6px 0"><strong>{_escape(temporary_password)}</strong></td></tr>' if temporary_password else ''}
       </table>
-      <p>Share this URL with your staff. It is the cafe-specific login link for your team. Change the temporary password after first login.</p>
+      <p>Share this URL with your staff. It is the cafe-specific login link for your team.{' Change the temporary password after first login.' if temporary_password else ' Use your existing password to log in.'}</p>
       <h3>Quick Start</h3>
       <ol>
         <li>Log in at your link, then go to Settings and add your cafe details.</li>
@@ -227,7 +227,8 @@ async def send_cafe_approval_email(
   </div>
 </body></html>
 """
-    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}\nTemporary password: {temporary_password}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
+    password_line = f"\nTemporary password: {temporary_password}" if temporary_password else ""
+    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}{password_line}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
     if admin_message:
         text += f"\n\nMessage from the team: {admin_message}"
     return await send_email(to_email, subject, html, text)

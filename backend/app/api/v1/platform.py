@@ -1,3 +1,5 @@
+import re
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -6,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.cafes import create_cafe_owner_account
+from app.api.v1.cafes import _generate_slug, create_cafe_owner_account
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import require_platform_admin
@@ -67,23 +69,47 @@ async def approve_cafe_request(
     existing_user = await db.scalar(
         select(User).where(User.email == cafe_request.owner_email)
     )
-    if existing_user:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "EMAIL_ALREADY_REGISTERED",
-                "message": "A user with this email address already exists. Cannot create duplicate account.",
-            },
-        )
 
-    cafe, owner, admin_login_token = await create_cafe_owner_account(
-        db,
-        cafe_name=cafe_request.cafe_name,
-        owner_name=cafe_request.owner_name,
-        owner_email=cafe_request.owner_email,
-        owner_password=payload.temp_password,
-        owner_phone=cafe_request.owner_phone,
-    )
+    if existing_user:
+        slug = _generate_slug(cafe_request.cafe_name)
+        random_suffix = secrets.token_hex(4)
+        admin_login_token = f"{slug}-{random_suffix}"
+        base_slug = slug
+        counter = 1
+        while await db.scalar(select(Cafe).where(Cafe.slug == slug)):
+            slug = f"{base_slug}-{counter}"
+            admin_login_token = f"{slug}-{random_suffix}"
+            counter += 1
+        cafe = Cafe(
+            name=cafe_request.cafe_name.strip(),
+            slug=slug,
+            admin_login_token=admin_login_token,
+            is_active=True,
+        )
+        db.add(cafe)
+        await db.flush()
+        existing_user.cafe_id = cafe.id
+        existing_user.role = UserRole.cafe_owner
+        existing_user.name = cafe_request.owner_name.strip()
+        existing_user.phone = cafe_request.owner_phone
+        existing_user.is_active = True
+        owner = existing_user
+        settings_row = CafeSettings(
+            cafe_id=cafe.id,
+            cafe_name=cafe_request.cafe_name.strip(),
+            email=cafe_request.owner_email,
+            phone=cafe_request.owner_phone,
+        )
+        db.add(settings_row)
+    else:
+        cafe, owner, admin_login_token = await create_cafe_owner_account(
+            db,
+            cafe_name=cafe_request.cafe_name,
+            owner_name=cafe_request.owner_name,
+            owner_email=cafe_request.owner_email,
+            owner_password=payload.temp_password,
+            owner_phone=cafe_request.owner_phone,
+        )
     cafe_request.status = CafeRequestStatus.approved
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = datetime.now(timezone.utc)
@@ -109,7 +135,7 @@ async def approve_cafe_request(
             login_url=login_url,
             admin_login_token=admin_login_token,
             login_email=cafe_request.owner_email,
-            temporary_password=payload.temp_password,
+            temporary_password=payload.temp_password if not existing_user else None,
             admin_message=payload.message,
         )
     )
