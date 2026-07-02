@@ -54,7 +54,7 @@ export default function CTA() {
               transition={{ duration: 0.8, ease: EASE, delay: 0.25 }}
               className="text-[#6B4220] font-satoshi max-w-lg mb-10 leading-relaxed"
             >
-              Join the next generation of cafés modernising with SwadSync. Setup takes less than a day and we&apos;ll help you every step of the way.
+              Request an account today. We&apos;ll review and activate your cafe within 24 hours — and your 14-day free trial with full Growth features starts immediately.
             </motion.p>
 
             <motion.div
@@ -64,13 +64,13 @@ export default function CTA() {
               className="flex flex-col sm:flex-row items-center gap-3"
             >
               <motion.a
-                href="mailto:hello@swadsync.com?subject=SwadSync Demo Request"
+                href="/request-cafe"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 className="flex items-center gap-2 px-8 py-3.5 rounded-full bg-[#92400E] text-white font-satoshi font-semibold shadow-xl shadow-[#92400E]/20 hover:shadow-[#92400E]/40 transition-shadow"
               >
                 <Coffee size={16} />
-                Book a free demo
+                Request a cafe — it&apos;s free
               </motion.a>
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
                 <Link

@@ -6,6 +6,7 @@ from sqlalchemy import select, update
 
 from app.core.database import AsyncSessionLocal
 from app.models.domain import Cafe, CafeSettings, User, UserRole
+from app.utils.plans import trial_expires_at
 
 
 def generate_slug(name: str) -> str:
@@ -29,7 +30,7 @@ async def main() -> None:
         slug = generate_slug(cafe_name)
         token = f"{slug}-{secrets.token_hex(4)}"
 
-        cafe = Cafe(name=cafe_name, slug=slug, admin_login_token=token, is_active=True)
+        cafe = Cafe(name=cafe_name, slug=slug, admin_login_token=token, is_active=True, plan_tier="trial", plan_expires_at=trial_expires_at())
         db.add(cafe)
         await db.flush()
 

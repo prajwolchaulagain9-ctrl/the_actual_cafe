@@ -6,10 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import require_can_view_analytics, require_staff
+from app.core.security import require_can_view_analytics, require_plan_feature, require_staff
 from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User, UserRole
 
-router = APIRouter(prefix="/reports", tags=["reports"])
+_plan = require_plan_feature("reports", require_staff)
+router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(_plan)])
 
 
 @router.get("/platform-summary")

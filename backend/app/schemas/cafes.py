@@ -119,6 +119,9 @@ class CafeProfileResponse(BaseModel):
     image_url: str | None = None
     image_public_id: str | None = None
     logo_url: str | None = None
+    plan_tier: str = "trial"
+    plan_expires_at: datetime | None = None
+    days_remaining: int | None = None
 
     model_config = {"from_attributes": True}
 

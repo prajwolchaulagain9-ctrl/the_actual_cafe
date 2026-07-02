@@ -82,26 +82,29 @@ export default function POSPage() {
     }
   };
 
+  const cartItemCount = items.reduce((sum, i) => sum + i.qty, 0);
+
   return (
     <div className="flex flex-col md:flex-row h-full absolute inset-0 md:static bg-paper">
-      <div className="flex-1 flex flex-col p-4 overflow-auto pb-[62vh] md:pb-4">
-        <div className="relative flex-1 max-w-md mb-4 shrink-0">
-          <input 
-            type="text" 
-            placeholder="Search POS..." 
+      {/* Menu area */}
+      <div className="flex-1 flex flex-col p-3 md:p-4 overflow-auto" style={{ paddingBottom: 'calc(56vh + 56px + env(safe-area-inset-bottom) + 12px)' }}>
+        <div className="relative mb-3 shrink-0">
+          <input
+            type="text"
+            placeholder="Search menu…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full h-12 pl-12 pr-4 rounded-xl border border-border focus:border-saffron outline-none font-jakarta"
+            className="w-full h-11 pl-11 pr-4 rounded-xl border border-border focus:border-saffron outline-none font-jakarta text-sm"
           />
-          <Search className="absolute left-4 top-3.5 text-ink-soft" size={20} />
+          <Search className="absolute left-3 top-3 text-ink-soft" size={18} />
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {loading && (
-            <div className="col-span-full text-ink-soft text-sm py-8">Loading menu...</div>
+            <div className="col-span-full text-ink-soft text-sm py-8 text-center">Loading menu…</div>
           )}
           {!loading && posItems.filter((m) => m.name.toLowerCase().includes(search.toLowerCase())).map(item => (
-            <div key={item.id} onClick={() => addItem(item, 1)} className="cursor-pointer">
+            <div key={item.id} onClick={() => addItem(item, 1)} className="cursor-pointer active:scale-95 transition-transform">
               <ItemCard variant="staff" item={item} cartQty={items.find(i => i.id === item.id)?.qty || 0} />
             </div>
           ))}
@@ -111,37 +114,60 @@ export default function POSPage() {
         </div>
       </div>
 
-      <div className="w-full md:w-80 lg:w-[400px] bg-paper border-l border-border flex flex-col fixed md:static md:bottom-0 h-[60vh] md:h-full shadow-[0_-10px_30px_rgba(0,0,0,0.1)] md:shadow-none z-30" style={{ bottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
-        <div className="h-14 flex items-center px-4 border-b border-border bg-paper-dark shrink-0">
-          <h2 className="font-bold text-ink">Current Order</h2>
+      {/* Cart panel */}
+      <div
+        className="w-full md:w-80 lg:w-[400px] bg-paper border-t md:border-t-0 md:border-l border-border flex flex-col fixed md:static z-30 md:h-full"
+        style={{
+          bottom: 'calc(56px + env(safe-area-inset-bottom))',
+          height: '56vh',
+        }}
+      >
+        {/* Panel header with item count */}
+        <div className="h-12 flex items-center justify-between px-4 border-b border-border bg-paper-dark shrink-0">
+          <h2 className="font-bold text-ink text-sm">Current Order</h2>
+          {cartItemCount > 0 && (
+            <span className="bg-saffron text-white text-xs font-bold rounded-full min-w-[22px] h-[22px] flex items-center justify-center px-1.5">
+              {cartItemCount}
+            </span>
+          )}
         </div>
 
-        {/* Cart items — scrollable */}
-        <div className="flex-1 overflow-auto p-4 flex flex-col gap-3 min-h-0">
+        {/* Cart items */}
+        <div className="flex-1 overflow-auto p-3 flex flex-col gap-2 min-h-0">
           {items.map(item => (
-            <div key={item.id} className="flex justify-between items-start bg-paper rounded-lg p-3 border border-border">
-              <div className="flex flex-col">
-                <span className="font-semibold text-sm">{item.name}</span>
-                <span className="text-xs text-ink-soft mt-1">₨ {item.price}</span>
+            <div key={item.id} className="flex items-center gap-3 bg-paper rounded-xl p-3 border border-border">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-ink truncate">{item.name}</p>
+                <p className="text-xs text-ink-soft mt-0.5">Rs {item.price}</p>
               </div>
-              <div className="flex items-center gap-3 bg-paper rounded-md px-2 py-1 border border-border shrink-0 ml-2">
-                <button onClick={() => item.qty <= 1 ? removeItem(item.id) : updateQty(item.id, item.qty - 1)} className="font-bold px-1 text-lg active:text-saffron">-</button>
-                <span className="text-sm font-bold w-4 text-center">{item.qty}</span>
-                <button onClick={() => updateQty(item.id, item.qty + 1)} className="font-bold px-1 text-lg active:text-saffron">+</button>
+              <div className="flex items-center gap-1.5 bg-paper-dark rounded-xl px-2 py-1 border border-border shrink-0">
+                <button
+                  onClick={() => item.qty <= 1 ? removeItem(item.id) : updateQty(item.id, item.qty - 1)}
+                  className="w-7 h-7 flex items-center justify-center font-bold text-ink-soft active:text-saffron rounded-lg hover:bg-paper"
+                >−</button>
+                <span className="text-sm font-bold w-5 text-center text-ink">{item.qty}</span>
+                <button
+                  onClick={() => updateQty(item.id, item.qty + 1)}
+                  className="w-7 h-7 flex items-center justify-center font-bold text-ink-soft active:text-saffron rounded-lg hover:bg-paper"
+                >+</button>
               </div>
             </div>
           ))}
-          {items.length === 0 && <div className="m-auto text-ink-soft text-sm">No items in order.</div>}
+          {items.length === 0 && (
+            <div className="m-auto text-center">
+              <p className="text-ink-soft text-sm">Tap items to add</p>
+            </div>
+          )}
         </div>
 
-        {/* Footer — scrollable on mobile so table select is never hidden */}
-        <div className="overflow-auto shrink-0 max-h-[55%] md:max-h-none p-4 border-t border-border bg-paper-dark" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-          <div className="mb-3 grid grid-cols-2 gap-2">
+        {/* Checkout footer */}
+        <div className="shrink-0 p-3 border-t border-border bg-paper-dark" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+          <div className="grid grid-cols-2 gap-2 mb-2">
             {(['takeaway', 'dine_in'] as OrderType[]).map((type) => (
               <button
                 key={type}
                 onClick={() => setOrderType(type)}
-                className={`min-h-10 rounded-lg border text-sm font-semibold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink border-border'}`}
+                className={`h-9 rounded-xl border text-xs font-bold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink border-border'}`}
               >
                 {type.replace('_', ' ')}
               </button>
@@ -151,7 +177,7 @@ export default function POSPage() {
             <select
               value={tableId}
               onChange={(event) => setTableId(event.target.value)}
-              className="mb-3 h-11 w-full rounded-lg border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
+              className="mb-2 h-10 w-full rounded-xl border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
             >
               <option value="">Select table…</option>
               {tables.map((table) => (
@@ -162,22 +188,23 @@ export default function POSPage() {
           <textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value.slice(0, 300))}
-            placeholder="Order notes"
-            className="mb-3 h-16 w-full resize-none rounded-lg border border-border bg-paper p-3 text-sm outline-none focus:border-saffron"
+            placeholder="Order notes (optional)"
+            className="mb-2 h-12 w-full resize-none rounded-xl border border-border bg-paper p-2.5 text-xs outline-none focus:border-saffron"
           />
-          <div className="flex justify-between mb-3 items-end">
-            <span className="font-bold text-ink text-lg">Total</span>
-            <PriceTag amount={getTotalPrice()} className="text-2xl font-bold" />
+          <div className="flex justify-between items-center mb-2">
+            <span className="font-bold text-ink">Total</span>
+            <PriceTag amount={getTotalPrice()} className="text-xl font-bold" />
           </div>
           <button
             disabled={items.length === 0 || submitting}
             onClick={handleCheckout}
-            className="w-full h-[52px] bg-forest text-white rounded-xl font-bold text-lg disabled:opacity-50 transition-colors active:bg-forest-dark"
+            className="w-full h-12 bg-forest text-white rounded-xl font-bold text-base disabled:opacity-50 transition-colors active:bg-forest-dark"
           >
-            {submitting ? <Loader2 size={22} className="animate-spin mx-auto" /> : 'Send to Kitchen'}
+            {submitting ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Send to Kitchen'}
           </button>
         </div>
       </div>
+
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </div>
   );

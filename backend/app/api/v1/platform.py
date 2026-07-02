@@ -34,6 +34,7 @@ from app.schemas.cafes import CafeApproveRequest, CafeRejectRequest, CafeRegiste
 from app.services.email import send_cafe_approval_email, send_cafe_rejection_email
 from app.utils.audit import write_audit_log
 from app.utils.background import fire_and_forget
+from app.utils.plans import days_remaining, extend_plan, sync_plan_status, trial_expires_at, PLAN_TIERS
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -85,6 +86,8 @@ async def approve_cafe_request(
             slug=slug,
             admin_login_token=admin_login_token,
             is_active=True,
+            plan_tier="trial",
+            plan_expires_at=trial_expires_at(),
         )
         db.add(cafe)
         await db.flush()
@@ -298,6 +301,9 @@ class CafeListItem(BaseModel):
     owner_email: str | None = None
     owner_name: str | None = None
     user_count: int = 0
+    plan_tier: str = "trial"
+    plan_expires_at: datetime | None = None
+    days_remaining: int | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -314,6 +320,14 @@ async def list_cafes(
         .outerjoin(User, (User.cafe_id == Cafe.id) & (User.role == UserRole.cafe_owner))
         .order_by(Cafe.created_at.desc())
     )).all()
+    changed = False
+    for cafe, _, _, _ in rows:
+        was_active = cafe.is_active
+        sync_plan_status(cafe)
+        changed = changed or was_active != cafe.is_active
+    if changed:
+        await db.commit()
+
     return [
         CafeListItem(
             id=cafe.id,
@@ -324,11 +338,79 @@ async def list_cafes(
             owner_email=owner_email,
             owner_name=owner_name,
             user_count=user_count,
+            plan_tier=cafe.plan_tier,
+            plan_expires_at=cafe.plan_expires_at,
+            days_remaining=days_remaining(cafe.plan_expires_at),
             created_at=cafe.created_at,
         )
         for cafe, owner_email, owner_name, user_count in rows
     ]
 
+
+
+class CafeRechargeRequest(BaseModel):
+    days: int
+    tier: str | None = None
+
+
+@router.post("/cafes/{cafe_id}/recharge", response_model=CafeListItem)
+async def recharge_cafe(
+    request: Request,
+    cafe_id: uuid.UUID,
+    payload: CafeRechargeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+) -> CafeListItem:
+    if payload.days <= 0 or payload.days > 3650:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Days must be between 1 and 3650."})
+    tier = payload.tier.lower().strip() if payload.tier else None
+    if tier and tier not in PLAN_TIERS:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Tier must be trial, starter, growth, or business."})
+
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+
+    old_value = {
+        "plan_tier": cafe.plan_tier,
+        "plan_expires_at": cafe.plan_expires_at.isoformat() if cafe.plan_expires_at else None,
+        "is_active": cafe.is_active,
+    }
+    extend_plan(cafe, payload.days, tier)
+    await write_audit_log(
+        db,
+        request=request,
+        action="cafe.recharged",
+        status=AuditStatus.success,
+        actor=current_user,
+        resource_type="cafe",
+        resource_id=str(cafe_id),
+        old_value=old_value,
+        new_value={
+            "days": payload.days,
+            "plan_tier": cafe.plan_tier,
+            "plan_expires_at": cafe.plan_expires_at.isoformat() if cafe.plan_expires_at else None,
+            "is_active": cafe.is_active,
+        },
+    )
+    await db.commit()
+    await db.refresh(cafe)
+    owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
+    user_count = await db.scalar(select(func.count(User.id)).where(User.cafe_id == cafe_id)) or 0
+    return CafeListItem(
+        id=cafe.id,
+        name=cafe.name,
+        slug=cafe.slug,
+        is_active=cafe.is_active,
+        admin_login_token=cafe.admin_login_token,
+        owner_email=owner.email if owner else None,
+        owner_name=owner.name if owner else None,
+        user_count=user_count,
+        plan_tier=cafe.plan_tier,
+        plan_expires_at=cafe.plan_expires_at,
+        days_remaining=days_remaining(cafe.plan_expires_at),
+        created_at=cafe.created_at,
+    )
 
 @router.patch("/cafes/{cafe_id}/toggle", status_code=status.HTTP_200_OK)
 async def toggle_cafe_active(

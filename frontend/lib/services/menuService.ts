@@ -17,6 +17,8 @@ export interface MenuItem {
   image_public_id?: string | null;
   is_available: boolean;
   is_featured: boolean;
+  is_todays_special: boolean;
+  special_note: string | null;
   preparation_time_mins: number;
 }
 
@@ -72,6 +74,11 @@ export async function deleteMenuItem(id: string): Promise<void> {
 
 export async function toggleMenuItem(id: string, is_available: boolean): Promise<MenuItem> {
   const res = await api.patch(`/menu/items/${id}/toggle`, { is_available });
+  return res.data;
+}
+
+export async function toggleTodaysSpecial(id: string, is_todays_special: boolean, special_note?: string | null): Promise<MenuItem> {
+  const res = await api.patch(`/menu/items/${id}/special`, { is_todays_special, special_note: special_note ?? null });
   return res.data;
 }
 

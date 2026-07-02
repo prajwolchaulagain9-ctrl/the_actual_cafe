@@ -143,6 +143,8 @@ class Cafe(Base):
     slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     admin_login_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="trial")
+    plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     users: Mapped[list["User"]] = relationship(back_populates="cafe")
@@ -256,6 +258,8 @@ class MenuItem(Base):
     image_public_id: Mapped[str | None] = mapped_column(String(255))
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_todays_special: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    special_note: Mapped[str | None] = mapped_column(String(200))
     preparation_time_mins: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(

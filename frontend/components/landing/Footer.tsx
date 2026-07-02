@@ -13,10 +13,11 @@ export default function Footer() {
         </div>
 
         {/* Nav links */}
-        <div className="flex items-center gap-6 text-sm font-satoshi text-[#6B4220]">
-          <a href="#features"       className="hover:text-[#92400E] transition-colors">Features</a>
-          <a href="#how-it-works"   className="hover:text-[#92400E] transition-colors">How it works</a>
-          <a href="#contact"        className="hover:text-[#92400E] transition-colors">Contact</a>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-satoshi text-[#6B4220]">
+          <a href="#features"     className="hover:text-[#92400E] transition-colors">Features</a>
+          <a href="#how-it-works" className="hover:text-[#92400E] transition-colors">How it works</a>
+          <a href="#pricing"      className="hover:text-[#92400E] transition-colors">Pricing</a>
+          <a href="/request-cafe" className="hover:text-[#92400E] transition-colors">Get started</a>
           <a href="mailto:hello@swadsync.com" className="hover:text-[#92400E] transition-colors">
             hello@swadsync.com
           </a>

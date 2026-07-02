@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user, require_cafe_manager, require_customer, require_platform_admin
+from app.core.security import get_current_user, require_cafe_manager, require_customer, require_plan_feature, require_platform_admin
 from app.models.domain import AuditStatus, Cafe, Discount, LoyaltyLedger, LoyaltyRule, User
 from app.schemas.loyalty import (
     CouponRedeemRequest,
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/loyalty", tags=["loyalty"])
 
 
 @router.get("/rules", response_model=LoyaltyRuleResponse)
-async def get_loyalty_rule(db: AsyncSession = Depends(get_db), _: User = Depends(require_cafe_manager)) -> LoyaltyRule:
+async def get_loyalty_rule(db: AsyncSession = Depends(get_db), _: User = Depends(require_plan_feature("loyalty", require_cafe_manager))) -> LoyaltyRule:
     rule = await ensure_loyalty_rule(db)
     await db.commit()
     await db.refresh(rule)

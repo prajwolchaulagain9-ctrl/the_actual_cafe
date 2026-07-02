@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -265,6 +265,55 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           </div>
         </div>
 
+        {/* Today's Special strip */}
+        {data.items.some((item) => item.is_todays_special) && (
+          <div className="mb-5">
+            <div className="flex items-center gap-2 mb-2">
+              <Flame size={16} className="text-orange-500 shrink-0" />
+              <h2 className="font-fraunces text-base font-bold text-ink">Today&apos;s Special</h2>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
+              {data.items.filter((item) => item.is_todays_special).map((item) => {
+                const cartItem = items.find((row) => row.id === item.id);
+                const qty = cartItem?.qty || 0;
+                const mapped = toItem(item, categoryById[item.category_id] || 'Menu');
+                return (
+                  <div key={item.id} className="shrink-0 w-48 bg-paper border border-orange-200 rounded-xl overflow-hidden shadow-sm">
+                    <div className="relative h-28">
+                      <Image src={mapped.image} alt={mapped.name} fill sizes="192px" className="object-cover" />
+                      <div className="absolute top-2 left-2 flex items-center gap-1 bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        <Flame size={10} /> Special
+                      </div>
+                    </div>
+                    <div className="p-2.5">
+                      <p className="font-fraunces text-sm font-semibold text-ink truncate">{mapped.name}</p>
+                      {item.special_note && <p className="text-[11px] text-ink-soft line-clamp-1 mt-0.5">{item.special_note}</p>}
+                      <div className="mt-2 flex items-center justify-between">
+                        <span className="text-xs font-bold text-saffron-dark">Rs. {mapped.price}</span>
+                        {qty === 0 ? (
+                          <button onClick={() => addItem(mapped)} className="h-8 w-8 rounded-lg bg-saffron text-white flex items-center justify-center" aria-label={`Add ${mapped.name}`}>
+                            <Plus size={14} />
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1 bg-saffron-light rounded-lg p-0.5">
+                            <button onClick={() => qty <= 1 ? removeItem(mapped.id) : updateQty(mapped.id, qty - 1)} className="h-7 w-7 bg-paper rounded-md flex items-center justify-center" aria-label={`Remove ${mapped.name}`}>
+                              <Minus size={12} />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold text-saffron-dark">{qty}</span>
+                            <button onClick={() => addItem(mapped)} className="h-7 w-7 bg-paper rounded-md flex items-center justify-center" aria-label={`Add ${mapped.name}`}>
+                              <Plus size={12} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
           {['All', ...data.categories.map((category) => category.name_en)].map((category) => (
             <button
@@ -281,10 +330,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           {filteredItems.map((item) => {
             const cartItem = items.find((row) => row.id === item.id);
             const qty = cartItem?.qty || 0;
+            const rawItem = data.items.find((d) => d.id === item.id);
             return (
-              <div key={item.id} className="bg-paper border border-border rounded-lg overflow-hidden flex min-h-[132px] shadow-card">
+              <div key={item.id} className={`bg-paper border rounded-lg overflow-hidden flex min-h-[132px] shadow-card ${rawItem?.is_todays_special ? 'border-orange-200' : 'border-border'}`}>
                 <div className="relative w-32 shrink-0">
                   <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
+                  {rawItem?.is_todays_special && (
+                    <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                      <Flame size={8} /> Special
+                    </div>
+                  )}
                 </div>
                 <div className="p-3 flex-1 min-w-0 flex flex-col">
                   <p className="text-[11px] font-semibold text-forest">{item.category}</p>

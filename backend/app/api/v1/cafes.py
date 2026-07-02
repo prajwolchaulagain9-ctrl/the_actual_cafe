@@ -1,6 +1,7 @@
 import re
 import secrets
 import uuid
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -50,6 +51,7 @@ from app.services.email import (
 )
 from app.utils.audit import write_audit_log
 from app.utils.background import fire_and_forget
+from app.utils.plans import days_remaining, sync_plan_status, trial_expires_at
 
 router = APIRouter(prefix="/cafe", tags=["cafe"])
 
@@ -63,7 +65,7 @@ async def get_cafe_settings(db: AsyncSession, cafe_id: uuid.UUID | None = None) 
     return (await db.execute(query)).scalar_one_or_none()
 
 
-def _profile_from_settings(settings: CafeSettings) -> CafeProfileResponse:
+def _profile_from_settings(settings: CafeSettings, cafe: Cafe | None = None) -> CafeProfileResponse:
     return CafeProfileResponse(
         name=settings.cafe_name,
         name_ne=settings.cafe_name_ne,
@@ -74,6 +76,9 @@ def _profile_from_settings(settings: CafeSettings) -> CafeProfileResponse:
         image_url=settings.image_url,
         image_public_id=settings.image_public_id,
         logo_url=settings.logo_url,
+        plan_tier=cafe.plan_tier if cafe else "trial",
+        plan_expires_at=cafe.plan_expires_at if cafe else None,
+        days_remaining=days_remaining(cafe.plan_expires_at) if cafe else None,
     )
 
 
@@ -82,10 +87,14 @@ async def get_cafe_profile(
     db: AsyncSession = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> CafeProfileResponse:
+    cafe = await db.get(Cafe, user.cafe_id) if user and user.cafe_id else None
+    if cafe:
+        sync_plan_status(cafe)
+        await db.commit()
     settings = await get_cafe_settings(db, user.cafe_id if user and user.cafe_id else None)
     if not settings:
         raise HTTPException(status_code=404, detail={"code": "NO_CAFE", "message": "No cafe profile is configured."})
-    return _profile_from_settings(settings)
+    return _profile_from_settings(settings, cafe)
 
 
 @router.put("/profile", response_model=CafeProfileResponse)
@@ -100,7 +109,8 @@ async def update_cafe_profile(
         settings = CafeSettings(cafe_id=admin.cafe_id, cafe_name=payload.name or "My Cafe")
         db.add(settings)
         await db.flush()
-    old_value = _profile_from_settings(settings).model_dump(mode="json")
+    cafe = await db.get(Cafe, admin.cafe_id) if admin.cafe_id else None
+    old_value = _profile_from_settings(settings, cafe).model_dump(mode="json")
     field_map = {
         "name": "cafe_name",
         "name_ne": "cafe_name_ne",
@@ -128,7 +138,9 @@ async def update_cafe_profile(
     )
     await db.commit()
     await db.refresh(settings)
-    return _profile_from_settings(settings)
+    if cafe:
+        await db.refresh(cafe)
+    return _profile_from_settings(settings, cafe)
 
 
 @router.get("/public-menu", response_model=PublicMenuResponse)
@@ -241,6 +253,8 @@ async def create_cafe_owner_account(
         slug=slug,
         admin_login_token=admin_login_token,
         is_active=True,
+        plan_tier="trial",
+        plan_expires_at=trial_expires_at(),
     )
     db.add(cafe)
     await db.flush()

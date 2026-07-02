@@ -277,24 +277,25 @@ export default function CashierPage() {
                   </div>
 
                   {/* Payment actions */}
-                  <div className="shrink-0 flex flex-col gap-2 min-w-[180px]">
+                  <div className="shrink-0 flex flex-col gap-2 md:min-w-[180px]">
                     <p className="text-xs font-bold text-ink-soft uppercase tracking-wide">Collect Payment</p>
-                    <div className="flex flex-col gap-2">
+                    <div className="grid grid-cols-3 md:grid-cols-1 gap-2">
                       {PAYMENT_OPTIONS.map((opt) => (
                         <button key={opt.value}
                           onClick={() => handlePay(order, opt.value)}
                           disabled={!!payingId}
-                          className="h-10 px-4 bg-saffron hover:bg-saffron-dark text-white rounded-xl text-sm font-bold flex items-center gap-2 disabled:opacity-50 transition-colors">
+                          className="h-11 px-3 bg-saffron hover:bg-saffron-dark text-white rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors">
                           {payingId === order.id
                             ? <Loader2 size={14} className="animate-spin" />
                             : <opt.icon size={14} />}
-                          {opt.label}
+                          <span className="hidden sm:inline">{opt.label}</span>
+                          <span className="sm:hidden text-xs">{opt.label}</span>
                         </button>
                       ))}
                     </div>
                     <button
                       onClick={() => printBill(order, cafe)}
-                      className="h-10 px-4 border border-border text-ink rounded-xl text-sm font-semibold flex items-center gap-2 hover:bg-paper-dark transition-colors">
+                      className="h-10 px-4 border border-border text-ink rounded-xl text-sm font-semibold flex items-center justify-center gap-2 hover:bg-paper-dark transition-colors">
                       <Printer size={14} /> Print Bill
                     </button>
                   </div>
@@ -309,7 +310,38 @@ export default function CashierPage() {
       {recentOrders.length > 0 && (
         <section className="flex flex-col gap-3">
           <p className="text-xs font-bold text-ink-soft uppercase tracking-wider">Recently Completed</p>
-          <div className="bg-paper border border-border rounded-2xl overflow-hidden shadow-card">
+
+          {/* Mobile: compact card list */}
+          <div className="md:hidden bg-paper border border-border rounded-2xl overflow-hidden shadow-card divide-y divide-border">
+            {recentOrders.map((o) => (
+              <div key={o.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs font-bold text-ink">#{o.id.slice(0, 8)}</span>
+                    <span className="text-xs text-ink-soft truncate">
+                      {o.table_name || (o.table_id ? `T-${o.table_id.slice(0, 6)}` : 'Takeaway')}
+                    </span>
+                    <span className="text-xs text-ink capitalize">{o.payment_method || '—'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-sm font-bold text-ink">
+                      Rs {Number(o.grand_total).toLocaleString()}
+                    </span>
+                    <StatusBadge status={o.status as BadgeStatus} size="sm" />
+                  </div>
+                </div>
+                <button
+                  onClick={() => printBill(o, cafe)}
+                  className="shrink-0 h-9 px-3 border border-border text-ink rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-paper-dark transition-colors"
+                >
+                  <Printer size={12} /> Print
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden md:block bg-paper border border-border rounded-2xl overflow-x-auto shadow-card">
             <table className="w-full min-w-[480px]">
               <thead className="border-b border-border">
                 <tr>

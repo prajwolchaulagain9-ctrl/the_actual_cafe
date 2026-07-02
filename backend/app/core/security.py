@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.models.domain import PasswordHistory, User, UserRole
+from app.models.domain import Cafe, PasswordHistory, User, UserRole
 from app.schemas.auth import validate_password_policy
 
 ACCESS_COOKIE = "access_token"
@@ -336,4 +336,31 @@ async def require_customer(user: User = Depends(get_current_user)) -> User:
 
 def user_is_platform_admin(user: User) -> bool:
     return user.role == UserRole.platform_admin
+
+
+def require_plan_feature(feature: str, base_dep=None):
+    """Dependency factory: checks role (via base_dep) then plan tier for feature access.
+    Platform admins always pass through regardless of tier."""
+    _base = base_dep if base_dep is not None else get_current_user
+
+    async def _dep(db: AsyncSession = Depends(get_db), user: User = Depends(_base)) -> User:
+        from app.utils.plans import can_use_feature  # avoid circular at module load
+        if user.role == UserRole.platform_admin:
+            return user
+        tier = "trial"
+        if user.cafe_id:
+            cafe = await db.get(Cafe, user.cafe_id)
+            if cafe:
+                tier = cafe.plan_tier
+        if not can_use_feature(tier, feature):
+            raise HTTPException(
+                status_code=402,
+                detail={
+                    "code": "PLAN_REQUIRED",
+                    "message": "This feature is not available on your current plan. Please upgrade.",
+                },
+            )
+        return user
+
+    return _dep
 

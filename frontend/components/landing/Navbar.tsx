@@ -5,7 +5,7 @@ import { Scan } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
-const NAV = ['Features', 'How it works', 'Dashboard', 'Contact'];
+const NAV = ['Features', 'How it works', 'Pricing', 'Dashboard', 'Contact'];
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -61,12 +61,12 @@ export default function Navbar() {
               I&apos;m at a Café
             </Link>
             <motion.a
-              href="mailto:hello@swadsync.com?subject=SwadSync Demo Request"
+              href="/request-cafe"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#44260F] text-white text-sm font-semibold hover:bg-[#2A1A0E] transition-colors font-satoshi shadow-md shadow-[#44260F]/20"
             >
-              Request Demo
+              Get Started
             </motion.a>
             {/* Hamburger */}
             <button
@@ -110,9 +110,9 @@ export default function Navbar() {
                 className="flex items-center gap-2 px-4 py-3 rounded-full border border-[#92400E]/30 bg-[#FBEAD7]/50 text-[#92400E] text-sm font-semibold font-satoshi">
                 <Scan size={14} />I&apos;m at a Café
               </Link>
-              <a href="mailto:hello@swadsync.com"
+              <a href="/request-cafe"
                 className="flex items-center justify-center px-4 py-3 rounded-full bg-[#44260F] text-white text-sm font-semibold font-satoshi shadow-md">
-                Request Demo
+                Get Started
               </a>
             </div>
           </motion.div>

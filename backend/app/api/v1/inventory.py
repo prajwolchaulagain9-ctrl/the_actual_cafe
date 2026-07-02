@@ -5,12 +5,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import require_cafe_manager, require_staff
+from app.core.security import require_cafe_manager, require_plan_feature, require_staff
 from app.models.domain import AuditStatus, Inventory, User
 from app.schemas.admin import InventoryCreate, InventoryResponse, InventoryUpdate
 from app.utils.audit import write_audit_log
 
-router = APIRouter(prefix="/inventory", tags=["inventory"])
+_plan = require_plan_feature("inventory", require_staff)
+router = APIRouter(prefix="/inventory", tags=["inventory"], dependencies=[Depends(_plan)])
 
 
 @router.get("", response_model=list[InventoryResponse])

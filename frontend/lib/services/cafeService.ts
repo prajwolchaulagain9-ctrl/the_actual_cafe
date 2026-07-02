@@ -14,6 +14,9 @@ export interface CafePublic {
 export interface CafeProfile extends CafePublic {
   email?: string | null;
   image_public_id?: string | null;
+  plan_tier?: string;
+  plan_expires_at?: string | null;
+  days_remaining?: number | null;
 }
 
 export interface PublicTable {
@@ -69,6 +72,9 @@ export interface CafeListItem {
   owner_email: string | null;
   owner_name: string | null;
   user_count: number;
+  plan_tier: string;
+  plan_expires_at: string | null;
+  days_remaining: number | null;
   created_at: string;
 }
 
@@ -88,4 +94,9 @@ export async function toggleCafeActive(cafeId: string): Promise<{ is_active: boo
 
 export async function resendWelcomeEmail(cafeId: string): Promise<void> {
   await api.post(`/platform/cafes/${cafeId}/resend-welcome`);
+}
+
+export async function rechargeCafe(cafeId: string, payload: { days: number; tier?: string }): Promise<CafeListItem> {
+  const res = await api.post(`/platform/cafes/${cafeId}/recharge`, payload);
+  return res.data;
 }

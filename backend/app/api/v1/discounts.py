@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager
+from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager, require_plan_feature
 from app.models.domain import AuditStatus, Discount, DiscountType, Order, User, now_utc
 from app.schemas.discounts import (
     DiscountCreate,
@@ -59,7 +59,7 @@ async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decim
 
 
 @router.get("", response_model=list[DiscountResponse])
-async def list_discounts(db: AsyncSession = Depends(get_db), admin: User = Depends(require_cafe_manager)) -> list[Discount]:
+async def list_discounts(db: AsyncSession = Depends(get_db), admin: User = Depends(require_plan_feature("coupons", require_cafe_manager))) -> list[Discount]:
     return (
         await db.execute(
             select(Discount)
@@ -74,7 +74,7 @@ async def create_discount(
     request: Request,
     payload: DiscountCreate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_plan_feature("coupons", require_cafe_manager)),
 ) -> Discount:
     code = payload.code.strip().upper()
     if (await db.execute(select(Discount).where(Discount.code == code, Discount.cafe_id == admin.cafe_id))).scalar_one_or_none():
@@ -93,7 +93,7 @@ async def update_discount(
     request: Request,
     payload: DiscountUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_plan_feature("coupons", require_cafe_manager)),
 ) -> Discount:
     discount = await db.get(Discount, discount_id)
     if not discount or discount.cafe_id != admin.cafe_id:
@@ -118,7 +118,7 @@ async def delete_discount(
     discount_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_cafe_manager),
+    admin: User = Depends(require_plan_feature("coupons", require_cafe_manager)),
 ) -> dict[str, str]:
     discount = await db.get(Discount, discount_id)
     if not discount or discount.cafe_id != admin.cafe_id:

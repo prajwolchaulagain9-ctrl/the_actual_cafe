@@ -1,36 +1,39 @@
 'use client';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logout as logoutRequest } from '@/lib/services/authService';
 import { logoutRouteForRole } from '@/lib/routes';
+import PlanBanner from '@/components/shared/PlanBanner';
+import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
+import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
 
 const navSections = [
   {
     label: 'Operations',
     items: [
-      { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
-      { label: 'Menu', icon: FileText, path: '/admin/menu' },
-      { label: 'Tables & QR', icon: QrCode, path: '/admin/tables' },
-      { label: 'Inventory', icon: Package, path: '/admin/inventory' },
+      { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard', feature: 'analytics_basic' },
+      { label: 'Menu', icon: FileText, path: '/admin/menu', feature: 'menu' },
+      { label: 'Tables & QR', icon: QrCode, path: '/admin/tables', feature: 'tables' },
+      { label: 'Inventory', icon: Package, path: '/admin/inventory', feature: 'inventory' },
     ],
   },
   {
     label: 'Guests',
     items: [
-      { label: 'Customers', icon: Users, path: '/admin/customers' },
-      { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews' },
-      { label: 'Loyalty', icon: Gift, path: '/admin/loyalty' },
-      { label: 'Streaks', icon: Flame, path: '/admin/streaks' },
-      { label: 'Coupons', icon: Ticket, path: '/admin/coupons' },
+      { label: 'Customers', icon: Users, path: '/admin/customers', feature: 'customers' },
+      { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews', feature: 'reviews' },
+      { label: 'Loyalty', icon: Gift, path: '/admin/loyalty', feature: 'loyalty' },
+      { label: 'Streaks', icon: Flame, path: '/admin/streaks', feature: 'streaks' },
+      { label: 'Coupons', icon: Ticket, path: '/admin/coupons', feature: 'coupons' },
     ],
   },
   {
     label: 'Settings',
     items: [
-      { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes' },
-      { label: 'Staff', icon: UserCog, path: '/admin/staff' },
+      { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes', feature: 'menu' },
+      { label: 'Staff', icon: UserCog, path: '/admin/staff', feature: 'staff' },
     ],
   },
 ];
@@ -40,6 +43,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user, logout } = useAuthStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [plan, setPlan] = useState<Pick<CafeProfile, 'plan_tier' | 'plan_expires_at' | 'days_remaining'> | null>(null);
+
+  useEffect(() => {
+    getCafeProfile()
+      .then((profile) => setPlan({
+        plan_tier: profile.plan_tier,
+        plan_expires_at: profile.plan_expires_at,
+        days_remaining: profile.days_remaining,
+      }))
+      .catch(() => setPlan(null));
+  }, []);
 
   const handleNavClick = (path: string) => { router.push(path); setMobileNavOpen(false); };
   const handleLogout = async () => {
@@ -63,6 +77,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const planTier = plan?.plan_tier ?? 'trial';
+
   const NavLinks = () => (
     <>
       <nav className="flex-1 py-4 px-3 flex flex-col gap-4 overflow-auto">
@@ -70,12 +86,28 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div key={section.label}>
             <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 px-3 mb-1.5">{section.label}</p>
             <div className="flex flex-col gap-0.5">
-              {section.items.map((item) => (
-                <button key={item.label} onClick={() => handleNavClick(item.path)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-semibold w-full text-left ${pathname.includes(item.path) ? 'bg-forest text-white shadow-sm' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'}`}>
-                  <item.icon size={16} className="shrink-0" />{item.label}
-                </button>
-              ))}
+              {section.items.map((item) => {
+                const locked = !canUseFeature(planTier, item.feature);
+                if (locked) {
+                  const needsTier = UPGRADE_TIER[item.feature];
+                  return (
+                    <div key={item.label} title={`Upgrade to ${TIER_LABELS[needsTier ?? 'growth']} to unlock`}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft/40 cursor-not-allowed select-none">
+                      <item.icon size={16} className="shrink-0" />
+                      <span className="flex-1 text-sm font-semibold">{item.label}</span>
+                      <span className="text-[9px] font-bold uppercase tracking-wide bg-saffron/15 text-saffron border border-saffron/25 px-1.5 py-0.5 rounded shrink-0">
+                        {TIER_LABELS[needsTier ?? 'growth']}
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <button key={item.label} onClick={() => handleNavClick(item.path)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-semibold w-full text-left ${pathname.includes(item.path) ? 'bg-forest text-white shadow-sm' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'}`}>
+                    <item.icon size={16} className="shrink-0" />{item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ))}
@@ -121,6 +153,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
           <button onClick={handleLogout} className="p-2 text-crimson hover:bg-crimson-light rounded-xl" aria-label="Logout"><LogOut size={20} /></button>
         </div>
+        {plan && <PlanBanner daysRemaining={plan.days_remaining} tier={plan.plan_tier} expiresAt={plan.plan_expires_at} />}
         {children}
       </main>
     </div>

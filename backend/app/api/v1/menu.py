@@ -21,6 +21,7 @@ from app.schemas.menu import (
     CategoryUpdate,
     MenuItemCreate,
     MenuItemResponse,
+    MenuItemSpecialToggle,
     MenuItemToggle,
     MenuItemUpdate,
 )
@@ -199,6 +200,25 @@ async def toggle_menu_item(
     old_value = {"is_available": item.is_available}
     item.is_available = payload.is_available
     await write_audit_log(db, request=request, action="menu_item.availability_toggled", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), old_value=old_value, new_value=payload.model_dump())
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.patch("/items/{item_id}/special", response_model=MenuItemResponse)
+async def toggle_todays_special(
+    item_id: uuid.UUID,
+    request: Request,
+    payload: MenuItemSpecialToggle,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_cafe_owner),
+) -> MenuItem:
+    item = await db.get(MenuItem, item_id)
+    if not item or item.cafe_id != admin.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    item.is_todays_special = payload.is_todays_special
+    item.special_note = payload.special_note if payload.is_todays_special else None
+    await write_audit_log(db, request=request, action="menu_item.special_toggled", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), new_value=payload.model_dump())
     await db.commit()
     await db.refresh(item)
     return item

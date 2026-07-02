@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select
 
 from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
+from app.utils.plans import trial_expires_at
 from app.models.domain import (
     Cafe,
     CafeSettings,
@@ -121,6 +122,8 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
             slug=DEMO_CAFE_SLUG,
             admin_login_token=DEMO_CAFE_LOGIN_TOKEN,
             is_active=True,
+            plan_tier="trial",
+            plan_expires_at=trial_expires_at(),
         )
         db.add(cafe)
         await db.flush()

@@ -67,12 +67,19 @@ class MenuItemUpdate(BaseModel):
     image_public_id: str | None = Field(default=None, max_length=255)
     is_available: bool | None = None
     is_featured: bool | None = None
+    is_todays_special: bool | None = None
+    special_note: str | None = Field(default=None, max_length=200)
     preparation_time_mins: int | None = Field(default=None, ge=0, le=240)
 
     @field_validator("description_en", "description_ne")
     @classmethod
     def sanitize_description(cls, value: str | None) -> str | None:
         return sanitize_plain_text(value, 500)
+
+    @field_validator("special_note")
+    @classmethod
+    def sanitize_special_note(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 200)
 
     @field_validator("image_url")
     @classmethod
@@ -86,6 +93,16 @@ class MenuItemToggle(BaseModel):
     is_available: bool
 
 
+class MenuItemSpecialToggle(BaseModel):
+    is_todays_special: bool
+    special_note: str | None = Field(default=None, max_length=200)
+
+    @field_validator("special_note")
+    @classmethod
+    def sanitize_note(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 200)
+
+
 class MenuItemResponse(BaseModel):
     id: uuid.UUID
     category_id: uuid.UUID
@@ -97,6 +114,8 @@ class MenuItemResponse(BaseModel):
     image_url: str | None
     is_available: bool
     is_featured: bool
+    is_todays_special: bool = False
+    special_note: str | None = None
     preparation_time_mins: int
 
     model_config = {"from_attributes": True}

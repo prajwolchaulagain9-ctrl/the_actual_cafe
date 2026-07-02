@@ -2,37 +2,37 @@
 
 import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
-import { Store, Smartphone, ChefHat, BarChart2 } from 'lucide-react';
+import { ClipboardList, BadgeCheck, Smartphone, BarChart2 } from 'lucide-react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const STEPS = [
   {
     step: '01',
-    icon: Store,
-    title: 'Register your café',
-    text: 'Create your profile, upload your menu, set your tables and QR codes in under 3 minutes.',
+    icon: ClipboardList,
+    title: 'Request a cafe account',
+    text: 'Fill the short form at /request-cafe — cafe name, owner details, and your location. Takes 2 minutes.',
     accent: '#C67C4E',
   },
   {
     step: '02',
-    icon: Smartphone,
-    title: 'Customers scan & order',
-    text: 'Guests scan any table QR, browse the menu and place orders — phone-first, no app needed.',
-    accent: '#3B82F6',
+    icon: BadgeCheck,
+    title: 'Get approved & go live',
+    text: 'Our team reviews and activates your account within 24 hours. Your 14-day free trial starts automatically.',
+    accent: '#15803D',
   },
   {
     step: '03',
-    icon: ChefHat,
-    title: 'Staff run the floor',
-    text: 'Kitchen sees KOT live. Waiters manage tables from the POS. No paper slips.',
-    accent: '#22C55E',
+    icon: Smartphone,
+    title: 'Customers scan & order',
+    text: 'Guests scan any table QR, browse the live menu and place orders — no app, no waiter wait.',
+    accent: '#3B82F6',
   },
   {
     step: '04',
     icon: BarChart2,
     title: 'You watch the data',
-    text: 'Revenue, loyalty activity, popular items and hourly peaks — all on one dashboard.',
+    text: 'Revenue, loyalty activity, popular items and hourly peaks — all live on your owner dashboard.',
     accent: '#8B5CF6',
   },
 ];

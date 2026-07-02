@@ -149,19 +149,15 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {pendingCount > 0 && (
-          <div className="hidden md:block">
-            {alerts.slice(0, 2).map((alert) => (
-              <div key={alert.id} className="bg-turmeric-light border-b border-turmeric/40 px-6 py-2.5 flex items-center gap-3">
-                <Bell size={16} className="text-turmeric shrink-0" />
-                <p className="text-sm font-semibold text-ink flex-1">{alert.message}</p>
-                <button onClick={() => dismiss(alert)} className="text-ink-soft hover:text-ink p-1 rounded-lg hover:bg-paper-dark" aria-label="Dismiss alert bar">
-                  <X size={16} />
-                </button>
-              </div>
-            ))}
+        {pendingCount > 0 && alerts.slice(0, 2).map((alert) => (
+          <div key={alert.id} className="bg-turmeric-light border-b border-turmeric/40 px-4 md:px-6 py-2.5 flex items-center gap-3">
+            <Bell size={15} className="text-turmeric shrink-0" />
+            <p className="text-sm font-semibold text-ink flex-1 truncate">{alert.message}</p>
+            <button onClick={() => dismiss(alert)} className="text-ink-soft hover:text-ink p-1 rounded-lg hover:bg-paper-dark shrink-0" aria-label="Dismiss alert">
+              <X size={15} />
+            </button>
           </div>
-        )}
+        ))}
 
         {children}
       </main>

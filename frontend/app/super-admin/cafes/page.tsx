@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check, Clock, Copy, Eye, EyeOff, Loader2, Mail, MapPin, MessageCircle,
-  MessageSquare, Phone, Power, RefreshCw, RotateCcw, Search, Trash2, X,
+  MessageSquare, Phone, Power, RefreshCw, RotateCcw, Search, Trash2, WalletCards, X,
 } from 'lucide-react';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
-import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
+import { deleteCafe, listCafes, rechargeCafe, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 
 type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
@@ -44,6 +44,11 @@ export default function SuperAdminCafesPage() {
 
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<CafeListItem | null>(null);
+
+  // Recharge modal
+  const [rechargeTarget, setRechargeTarget] = useState<CafeListItem | null>(null);
+  const [rechargeDays, setRechargeDays] = useState('30');
+  const [rechargeTier, setRechargeTier] = useState('growth');
 
   // Copy URL state (keyed by cafe id)
   const [copiedCafeId, setCopiedCafeId] = useState<string | null>(null);
@@ -134,6 +139,29 @@ export default function SuperAdminCafesPage() {
     }
   };
 
+
+  const handleRecharge = async () => {
+    if (!rechargeTarget) return;
+    const days = Number(rechargeDays);
+    if (!Number.isFinite(days) || days <= 0) {
+      setError('Enter a valid number of recharge days.');
+      return;
+    }
+    setActionLoading(`recharge-${rechargeTarget.id}`);
+    setError(null);
+    try {
+      const updated = await rechargeCafe(rechargeTarget.id, { days, tier: rechargeTier });
+      setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
+      setRechargeTarget(null);
+      setRechargeDays('30');
+      setRechargeTier('growth');
+    } catch (err) {
+      const typed = err as ErrorShape;
+      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Recharge failed.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
   const handleToggle = async (cafe: CafeListItem) => {
     setActionLoading(cafe.id);
     try {
@@ -225,6 +253,7 @@ export default function SuperAdminCafesPage() {
                       <th className="px-4 py-3">Cafe</th>
                       <th className="px-4 py-3">Owner</th>
                       <th className="px-4 py-3">Users</th>
+                      <th className="px-4 py-3">Plan</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -239,6 +268,13 @@ export default function SuperAdminCafesPage() {
                         </td>
                         <td className="px-4 py-3 text-ink">{cafe.owner_name || '-'}<br /><span className="text-ink-soft text-xs">{cafe.owner_email || ''}</span></td>
                         <td className="px-4 py-3 text-ink-soft">{cafe.user_count}</td>
+                        <td className="px-4 py-3 min-w-36">
+                          <p className="font-semibold text-ink capitalize">{cafe.plan_tier || 'trial'}</p>
+                          <p className={`text-xs mt-0.5 ${(cafe.days_remaining ?? 0) <= 0 ? 'text-crimson font-semibold' : 'text-ink-soft'}`}>
+                            {(cafe.days_remaining ?? 0) <= 0 ? 'Expired' : `${cafe.days_remaining} days left`}
+                          </p>
+                          {cafe.plan_expires_at && <p className="text-[11px] text-ink-soft">Until {new Date(cafe.plan_expires_at).toLocaleDateString()}</p>}
+                        </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${cafe.is_active ? 'bg-forest/10 text-forest border-forest/20' : 'bg-crimson-light text-crimson border-crimson/20'}`}>
                             {cafe.is_active ? 'Active' : 'Inactive'}
@@ -246,6 +282,14 @@ export default function SuperAdminCafesPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-2 flex-wrap">
+                            <button
+                              onClick={() => { setRechargeTarget(cafe); setRechargeDays('30'); setRechargeTier(cafe.plan_tier || 'growth'); }}
+                              disabled={actionLoading === `recharge-${cafe.id}`}
+                              className="min-h-8 rounded-lg border border-forest/30 px-2.5 text-xs font-semibold text-forest inline-flex items-center gap-1 hover:bg-forest-light transition-colors disabled:opacity-60"
+                              title="Recharge subscription"
+                            >
+                              {actionLoading === `recharge-${cafe.id}` ? <Loader2 size={13} className="animate-spin" /> : <WalletCards size={13} />} Recharge
+                            </button>
                             <button
                               onClick={() => copyUrl(cafe)}
                               className="min-h-8 rounded-lg border border-border px-2.5 text-xs font-semibold text-ink-soft inline-flex items-center gap-1 hover:bg-paper-dark transition-colors"
@@ -488,6 +532,59 @@ export default function SuperAdminCafesPage() {
         </div>
       )}
 
+      {/* -- Recharge modal -- */}
+      {rechargeTarget && (
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-ink">Recharge {rechargeTarget.name}</h2>
+            <p className="mt-1.5 text-sm text-ink-soft">
+              Add subscription days and set the plan tier. Recharging reactivates the cafe automatically.
+            </p>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {['30', '60', '90'].map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => setRechargeDays(days)}
+                  className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${rechargeDays === days ? 'border-forest bg-forest text-white' : 'border-border text-ink hover:bg-paper-dark'}`}
+                >
+                  {days} days
+                </button>
+              ))}
+            </div>
+            <label className="mt-4 block text-xs font-bold text-ink-soft uppercase tracking-wide">Custom days</label>
+            <input
+              type="number"
+              min="1"
+              max="3650"
+              value={rechargeDays}
+              onChange={(e) => setRechargeDays(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-forest text-sm"
+            />
+            <label className="mt-4 block text-xs font-bold text-ink-soft uppercase tracking-wide">Tier</label>
+            <select
+              value={rechargeTier}
+              onChange={(e) => setRechargeTier(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-forest text-sm bg-paper"
+            >
+              <option value="trial">Trial</option>
+              <option value="starter">Starter</option>
+              <option value="growth">Growth</option>
+              <option value="business">Business</option>
+            </select>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setRechargeTarget(null)} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink">Cancel</button>
+              <button
+                onClick={handleRecharge}
+                disabled={actionLoading === `recharge-${rechargeTarget.id}`}
+                className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60 hover:bg-forest-dark transition-colors"
+              >
+                {actionLoading === `recharge-${rechargeTarget.id}` ? <Loader2 size={16} className="animate-spin" /> : <WalletCards size={16} />} Recharge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ── Delete modal ── */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">

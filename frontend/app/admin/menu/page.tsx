@@ -1,10 +1,11 @@
 'use client';
 import Image from 'next/image';
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { Plus, Pencil, Trash2, Upload, X, Check, ToggleLeft, ToggleRight, Star } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, X, Check, ToggleLeft, ToggleRight, Star, Flame } from 'lucide-react';
 import {
   fetchCategories, createCategory, updateCategory, deleteCategory,
   fetchAllItems, createMenuItem, updateMenuItem, deleteMenuItem, toggleMenuItem,
+  toggleTodaysSpecial,
   getUploadSignature, uploadToCloudinary,
   Category, MenuItem,
 } from '@/lib/services/menuService';
@@ -16,7 +17,8 @@ type ApiError = {
 
 const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
   category_id: '', name_en: '', description_en: '',
-  price: 0, image_url: null, is_available: true, is_featured: false, preparation_time_mins: 10,
+  price: 0, image_url: null, is_available: true, is_featured: false,
+  is_todays_special: false, special_note: null, preparation_time_mins: 10,
 };
 const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', sort_order: 0, is_active: true };
 
@@ -153,6 +155,14 @@ export default function AdminMenuManagementPage() {
     } catch { notify('Toggle failed', false); }
   };
 
+  const handleToggleSpecial = async (item: MenuItem) => {
+    try {
+      const updated = await toggleTodaysSpecial(item.id, !item.is_todays_special, item.special_note);
+      setItems(prev => prev.map(i => i.id === updated.id ? updated : i));
+      notify(updated.is_todays_special ? 'Marked as Today\'s Special!' : 'Removed from Today\'s Special');
+    } catch { notify('Failed to update special', false); }
+  };
+
   // ── Category CRUD ──
   const openCatModal = (cat?: Category) => {
     setCatForm(cat ? { ...cat } : EMPTY_CAT);
@@ -257,11 +267,18 @@ export default function AdminMenuManagementPage() {
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-ink-soft text-xs">No image</div>
                   )}
-                  {item.is_featured && (
-                    <span className="absolute top-2 left-2 bg-forest text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Star size={10} /> Featured
-                    </span>
-                  )}
+                  <div className="absolute top-2 left-2 flex flex-col gap-1">
+                    {item.is_featured && (
+                      <span className="bg-forest text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Star size={10} /> Featured
+                      </span>
+                    )}
+                    {item.is_todays_special && (
+                      <span className="bg-saffron text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Flame size={10} /> Special
+                      </span>
+                    )}
+                  </div>
                   <span className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${item.is_available ? 'bg-forest-light text-forest' : 'bg-crimson-light text-crimson'}`}>
                     {item.is_available ? 'Available' : 'Hidden'}
                   </span>
@@ -272,6 +289,10 @@ export default function AdminMenuManagementPage() {
                   <div className="mt-auto pt-3 flex items-center justify-between">
                     <span className="font-bold text-forest">₨ {Number(item.price).toLocaleString()}</span>
                     <div className="flex items-center gap-1">
+                      <button onClick={() => handleToggleSpecial(item)} title={item.is_todays_special ? 'Remove from Today\'s Special' : 'Mark as Today\'s Special'}
+                        className={`p-1.5 rounded-lg transition-colors ${item.is_todays_special ? 'text-saffron bg-saffron/10' : 'text-ink-soft hover:bg-paper-dark'}`}>
+                        <Flame size={16} />
+                      </button>
                       <button onClick={() => handleToggle(item)} title="Toggle availability"
                         className="p-1.5 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft">
                         {item.is_available ? <ToggleRight size={18} className="text-forest" /> : <ToggleLeft size={18} />}
@@ -410,7 +431,7 @@ export default function AdminMenuManagementPage() {
               </div>
 
               {/* Toggles */}
-              <div className="flex gap-6">
+              <div className="flex gap-6 flex-wrap">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={itemForm.is_available} onChange={e => setItemForm(f => ({ ...f, is_available: e.target.checked }))}
                     className="w-4 h-4 accent-forest" />
@@ -421,7 +442,20 @@ export default function AdminMenuManagementPage() {
                     className="w-4 h-4 accent-forest" />
                   <span className="text-sm font-medium text-ink">Featured</span>
                 </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={!!itemForm.is_todays_special} onChange={e => setItemForm(f => ({ ...f, is_todays_special: e.target.checked }))}
+                    className="w-4 h-4 accent-saffron" />
+                  <span className="text-sm font-medium text-ink flex items-center gap-1"><Flame size={14} className="text-saffron" /> Today&apos;s Special</span>
+                </label>
               </div>
+              {itemForm.is_todays_special && (
+                <div>
+                  <label className="block text-xs font-semibold text-ink-soft mb-1">Special Note (optional)</label>
+                  <input value={itemForm.special_note || ''} onChange={e => setItemForm(f => ({ ...f, special_note: e.target.value || null }))}
+                    placeholder="e.g. Chef's recommendation today!"
+                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                </div>
+              )}
 
               {/* Actions */}
               <div className="flex gap-3 pt-2">

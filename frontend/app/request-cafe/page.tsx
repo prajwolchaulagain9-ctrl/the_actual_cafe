@@ -4,7 +4,7 @@
 
 import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search, Zap } from 'lucide-react';
 import { submitCafeRequest } from '@/lib/services/cafeRequestService';
 
 type ErrorShape = { response?: { status?: number; data?: { error?: { message?: string }; detail?: { message?: string } } } };
@@ -220,18 +220,30 @@ export default function RequestCafePage() {
             <div className="h-12 w-12 rounded-full bg-forest-light text-forest flex items-center justify-center mb-4">
               <CheckCircle2 size={26} />
             </div>
-            <h1 className="text-2xl font-bold text-ink">Request received</h1>
+            <h1 className="text-2xl font-bold text-ink">Request received!</h1>
             <p className="mt-3 text-ink-soft leading-relaxed">
-              Thank you, {form.owner_name}. We received your request for {form.cafe_name}. Our team will review your details and reach you at {form.owner_email} shortly.
+              Thank you, <strong className="text-ink">{form.owner_name}</strong>. We received your request for <strong className="text-ink">{form.cafe_name}</strong>. Our team will review your details and reach you at <strong className="text-ink">{form.owner_email}</strong> within 24 hours.
             </p>
+            <div className="mt-4 rounded-xl border border-saffron/30 bg-saffron/5 px-4 py-3 flex items-start gap-3">
+              <Zap size={16} className="shrink-0 mt-0.5 text-saffron" />
+              <p className="text-sm text-ink-soft">
+                Once approved, your <strong className="text-ink">14-day free trial</strong> starts automatically with full Growth plan features — QR ordering, kitchen display, POS, loyalty, staff management, and more.
+              </p>
+            </div>
             <Link href="/" className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-saffron px-4 text-white font-semibold">
               Back to home
             </Link>
           </section>
         ) : (
           <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
+            <div className="mb-4 rounded-xl border border-saffron/30 bg-saffron/5 px-4 py-3 flex items-start gap-3">
+              <Zap size={16} className="shrink-0 mt-0.5 text-saffron" />
+              <p className="text-sm text-ink-soft">
+                <strong className="text-ink">14-day free trial</strong> included — full Growth plan (QR ordering, POS, kitchen display, loyalty &amp; more). No credit card needed.
+              </p>
+            </div>
             <h1 className="text-2xl font-bold text-ink">Request a Cafe Account</h1>
-            <p className="mt-2 text-sm text-ink-soft">Search the map first, then fine-tune the pin before submitting.</p>
+            <p className="mt-1 text-sm text-ink-soft">Fill the form below. We review and activate your account within 24 hours.</p>
 
             {error && (
               <div className="mt-5 rounded-lg border border-crimson/20 bg-crimson-light px-3 py-2 text-sm text-crimson flex gap-2">
@@ -353,7 +365,7 @@ export default function RequestCafePage() {
                 </div>
               </div>
 
-              <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} placeholder="Where is it, how many tables, and what kind of cafe is it?" rows={5} className="rounded-lg border border-border px-3 py-3 outline-none focus:border-saffron resize-none" />
+              <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} placeholder="Anything else we should know? (type of cafe, preferred plan, special requirements…)" rows={3} className="rounded-lg border border-border px-3 py-3 outline-none focus:border-saffron resize-none" />
               <button disabled={submitting} className="min-h-12 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-70">
                 {submitting ? <Loader2 size={20} className="animate-spin" /> : 'Submit request'}
               </button>
