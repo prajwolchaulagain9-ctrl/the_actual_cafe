@@ -24,13 +24,34 @@ export default function OwnerTablesPage() {
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
+  const [quickSetup, setQuickSetup] = useState<{ count: string } | null>(null);
+  const [quickCreating, setQuickCreating] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
-    listTables().then(setTables).catch(console.error);
+    listTables().then((rows) => {
+      setTables(rows);
+      // Show quick-setup prompt only on first load when no tables exist
+      if (rows.length === 0) setQuickSetup((prev) => prev ?? { count: '10' });
+    }).catch(console.error);
   };
 
   useEffect(loadTables, []);
+
+  const runQuickSetup = async () => {
+    if (!quickSetup) return;
+    const n = Math.min(100, Math.max(1, Number(quickSetup.count) || 1));
+    setQuickCreating(true);
+    try {
+      for (let i = 1; i <= n; i++) {
+        await createTable({ name: `Table ${i}`, capacity: 4, floor: 'Main' });
+      }
+      setQuickSetup(null);
+      loadTables();
+    } finally {
+      setQuickCreating(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -79,6 +100,47 @@ export default function OwnerTablesPage() {
 
   return (
     <div className="min-h-screen bg-paper pb-20">
+
+      {/* Quick-setup banner — shown only when no tables exist */}
+      {quickSetup && (
+        <div className="bg-saffron-light border-b border-saffron/30 px-5 md:px-8 py-4">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-ink">No tables yet — set up your cafe quickly</p>
+              <p className="text-sm text-ink-soft mt-0.5">
+                Enter how many tables your cafe has. QR codes will be generated for each one instantly.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={quickSetup.count}
+                onChange={(e) => setQuickSetup({ count: e.target.value })}
+                className="h-10 w-24 rounded-xl border border-border px-3 text-sm font-semibold text-ink outline-none focus:border-saffron bg-paper"
+                placeholder="10"
+              />
+              <button
+                onClick={runQuickSetup}
+                disabled={quickCreating}
+                className="h-10 px-4 bg-saffron text-white rounded-xl text-sm font-bold flex items-center gap-2 disabled:opacity-60"
+              >
+                {quickCreating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                {quickCreating ? 'Creating…' : 'Create Tables'}
+              </button>
+              <button
+                onClick={() => setQuickSetup(null)}
+                className="h-10 w-10 rounded-xl border border-border text-ink-soft hover:text-ink flex items-center justify-center"
+                aria-label="Dismiss"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="max-w-6xl mx-auto flex items-start justify-between gap-4">

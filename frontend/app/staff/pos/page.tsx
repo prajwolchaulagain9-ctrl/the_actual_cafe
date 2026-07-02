@@ -14,7 +14,7 @@ function toItem(item: MenuItemResponse, categoryName: string): Item {
   return {
     id: item.id,
     name: item.name_en,
-    price: Math.round(Number(item.price)),
+    price: Math.round(Number(item.price) / 10) * 10,
     image: item.image_url || fallbackImage,
     description: item.description_en || '',
     category: categoryName,

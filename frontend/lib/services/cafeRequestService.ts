@@ -10,6 +10,7 @@ export interface CafeRequestPayload {
   whatsapp_number?: string;
   location?: string;
   notes?: string;
+  table_count?: number;
 }
 
 export interface CafeRequest {
@@ -21,6 +22,7 @@ export interface CafeRequest {
   whatsapp_number: string | null;
   location: string | null;
   notes: string | null;
+  table_count: number | null;
   admin_message: string | null;
   status: CafeRequestStatus;
   reviewed_by: string | null;

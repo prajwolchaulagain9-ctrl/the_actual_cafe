@@ -68,7 +68,7 @@ function buildTiles(center: LatLng, zoom: number): Tile[] {
 }
 
 export default function RequestCafePage() {
-  const [form, setForm] = useState({ cafe_name: '', owner_name: '', owner_email: '', owner_phone: '', whatsapp_number: '', notes: '' });
+  const [form, setForm] = useState({ cafe_name: '', owner_name: '', owner_email: '', owner_phone: '', whatsapp_number: '', notes: '', table_count: '' });
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -186,6 +186,7 @@ export default function RequestCafePage() {
         whatsapp_number: form.whatsapp_number.trim() || undefined,
         location: selectedLocation ? formatCoords(selectedLocation) : undefined,
         notes: form.notes.trim() || undefined,
+        table_count: form.table_count ? Number(form.table_count) : undefined,
       });
       setSubmitted(true);
     } catch (err) {
@@ -244,6 +245,23 @@ export default function RequestCafePage() {
               <input required type="email" value={form.owner_email} onChange={(e) => update('owner_email', e.target.value)} placeholder="Email address" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <input value={form.owner_phone} onChange={(e) => update('owner_phone', e.target.value)} placeholder="Nepal mobile number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
               <input value={form.whatsapp_number} onChange={(e) => update('whatsapp_number', e.target.value)} placeholder="WhatsApp number, optional" className="h-12 rounded-lg border border-border px-3 outline-none focus:border-saffron" />
+              <div>
+                <label htmlFor="table_count" className="block text-sm font-semibold text-ink mb-1">
+                  Number of tables <span className="text-crimson">*</span>
+                </label>
+                <p className="text-xs text-ink-soft mb-2">Tables will be created with QR codes ready to scan when your cafe is registered.</p>
+                <input
+                  id="table_count"
+                  required
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={form.table_count}
+                  onChange={(e) => update('table_count', e.target.value)}
+                  placeholder="e.g. 10"
+                  className="h-12 w-full rounded-lg border border-border px-3 outline-none focus:border-saffron"
+                />
+              </div>
 
               <div className="grid gap-2">
                 <div className="relative">

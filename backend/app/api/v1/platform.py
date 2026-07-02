@@ -64,6 +64,18 @@ async def approve_cafe_request(
             detail={"code": "REQUEST_NOT_FOUND", "message": "Request not found or already processed."},
         )
 
+    existing_user = await db.scalar(
+        select(User).where(User.email == cafe_request.owner_email)
+    )
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "EMAIL_ALREADY_REGISTERED",
+                "message": "A user with this email address already exists. Cannot create duplicate account.",
+            },
+        )
+
     cafe, owner, admin_login_token = await create_cafe_owner_account(
         db,
         cafe_name=cafe_request.cafe_name,

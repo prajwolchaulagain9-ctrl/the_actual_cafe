@@ -359,11 +359,24 @@ async def register_cafe(
     db: AsyncSession = Depends(get_db),
     platform_admin: User = Depends(require_platform_admin),
 ) -> CafeRegisterResponse:
+    normalized_email = str(payload.owner_email).lower()
+    existing_user = await db.scalar(
+        select(User).where(User.email == normalized_email)
+    )
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "EMAIL_ALREADY_REGISTERED",
+                "message": "A user with this email address already exists.",
+            },
+        )
+
     cafe, owner, admin_login_token = await create_cafe_owner_account(
         db,
         cafe_name=payload.cafe_name,
         owner_name=payload.owner_name,
-        owner_email=str(payload.owner_email).lower(),
+        owner_email=normalized_email,
         owner_password=payload.owner_password,
         owner_phone=payload.owner_phone,
     )

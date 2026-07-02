@@ -330,6 +330,17 @@ export default function OwnerCafeProfilePage() {
                       />
                     </div>
                   </div>
+                  <div>
+                    <Label>VAT / PAN Number</Label>
+                    <p className="text-xs text-ink-soft mb-1.5">Printed on every customer bill</p>
+                    <input
+                      type="text"
+                      value={(form as typeof form & { vat_number?: string }).vat_number || ''}
+                      onChange={(e) => setForm({ ...form, vat_number: e.target.value } as typeof form & { vat_number: string })}
+                      placeholder="e.g. 604773079"
+                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
+                    />
+                  </div>
                 </div>
               </div>
             </section>

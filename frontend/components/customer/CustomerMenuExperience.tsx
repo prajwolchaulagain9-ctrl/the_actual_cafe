@@ -23,7 +23,7 @@ function toItem(item: CafePublicMenu['items'][number], category: string): Item {
   return {
     id: item.id,
     name: item.name_en,
-    price: Math.round(Number(item.price)),
+    price: Math.round(Number(item.price) / 10) * 10,
     image: item.image_url || 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=400',
     description: item.description_en || '',
     category,
@@ -91,16 +91,20 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   }, [data, categoryById]);
 
   const filteredItems = menuItems.filter((item) => activeCategory === 'All' || item.category === activeCategory);
-  const subtotal = getTotalPrice();
+  // Prices on the menu are VAT-inclusive (13%).
+  // Extract the base and VAT from the inclusive total for the bill breakdown.
+  const inclusiveTotal = getTotalPrice();
+  const baseAmount = Math.round(inclusiveTotal / 1.13);
+  const vatAmount = inclusiveTotal - baseAmount;
   const promoDiscount = Number(promo?.discount_amount || 0);
-  const finalTotal = Math.max(0, subtotal - promoDiscount);
+  const finalTotal = Math.max(0, inclusiveTotal - promoDiscount);
 
   const applyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
     if (!code) return;
     setPromoError(null);
     try {
-      const result = await validateDiscount(code, subtotal);
+      const result = await validateDiscount(code, inclusiveTotal);
       setPromo(result);
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
@@ -383,14 +387,25 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
                     {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
                   </div>
-                  <div className="mt-4 space-y-2 text-sm">
+                  <div className="mt-4 space-y-1.5 text-sm bg-paper-dark rounded-xl p-3">
+                    <div className="flex justify-between text-ink-soft">
+                      <span>Subtotal (excl. VAT)</span>
+                      <PriceTag amount={baseAmount} />
+                    </div>
+                    <div className="flex justify-between text-ink-soft">
+                      <span>VAT (13%)</span>
+                      <PriceTag amount={vatAmount} />
+                    </div>
                     {promoDiscount > 0 && (
-                      <>
-                        <div className="flex justify-between text-ink-soft"><span>Subtotal</span><PriceTag amount={subtotal} /></div>
-                        <div className="flex justify-between text-forest"><span>Coupon {promo?.code}</span><span>- <PriceTag amount={promoDiscount} /></span></div>
-                      </>
+                      <div className="flex justify-between text-forest">
+                        <span>Coupon {promo?.code}</span>
+                        <span>- <PriceTag amount={promoDiscount} /></span>
+                      </div>
                     )}
-                    <div className="border-t border-border pt-2 flex justify-between font-bold text-lg"><span>Total</span><PriceTag amount={finalTotal} size="lg" /></div>
+                    <div className="border-t border-border pt-2 mt-1 flex justify-between font-bold text-base">
+                      <span>Total</span>
+                      <PriceTag amount={finalTotal} size="lg" />
+                    </div>
                   </div>
                   {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}
                   <div className="mt-3 flex gap-3">

@@ -9,6 +9,7 @@ export interface CafePublic {
   phone: string | null;
   image_url: string | null;
   logo_url?: string | null;
+  vat_number?: string | null;
 }
 
 export interface CafeProfile extends CafePublic {
@@ -43,6 +44,7 @@ export interface CafeProfilePayload {
   image_url?: string | null;
   image_public_id?: string | null;
   logo_url?: string | null;
+  vat_number?: string | null;
 }
 
 export async function getCafeProfile(): Promise<CafeProfile> {

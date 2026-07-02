@@ -1,8 +1,7 @@
 'use client';
-import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { ChefHat, Clock, Loader2, Flame, CheckCircle2, UtensilsCrossed } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { io, Socket } from 'socket.io-client';
 import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
 
@@ -11,7 +10,6 @@ export default function KitchenPage() {
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
-  const socketRef = useRef<Socket | null>(null);
 
   const loadOrders = useCallback(() => {
     listRecentOrders({ limit: 100 })
@@ -30,21 +28,15 @@ export default function KitchenPage() {
   }, [loadOrders]);
 
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:8000';
-    const socket = io(socketUrl, {
-      path: '/socket.io',
-      transports: ['websocket'],
-      withCredentials: true,
-      reconnectionAttempts: 5,
-    });
-    socket.on('order:created', () => {
+    const onOrderEvent = () => {
       loadOrders();
-      setToast({ msg: 'New order!', type: 'success' });
-    });
-    socketRef.current = socket;
+      setToast({ msg: 'Order queue updated.', type: 'success' });
+    };
+    window.addEventListener('staff-order-event', onOrderEvent);
+    window.addEventListener('staff-notification', onOrderEvent);
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      window.removeEventListener('staff-order-event', onOrderEvent);
+      window.removeEventListener('staff-notification', onOrderEvent);
     };
   }, [loadOrders]);
 
@@ -298,3 +290,5 @@ export default function KitchenPage() {
     </div>
   );
 }
+
+
