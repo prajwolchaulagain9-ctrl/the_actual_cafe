@@ -220,7 +220,7 @@ async def send_cafe_approval_email(
         <li>Go to Tables and QR, create tables, then print or display QR codes for customers.</li>
       </ol>
       <h3>Team roles</h3>
-      <p>Admin: full access. Staff/Waiter: take orders. Kitchen Staff: kitchen tickets. Cashier: payments.</p>
+      <p>Admin: full access. Staff/Waiter: take orders and process payments. Kitchen Staff: kitchen tickets.</p>
       <p style="font-size:12px;color:#6B4220">Login token: {_escape(admin_login_token)}</p>
     </div>
     <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Need help? Reply to this email.</div>
@@ -231,4 +231,34 @@ async def send_cafe_approval_email(
     text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}{password_line}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
     if admin_message:
         text += f"\n\nMessage from the team: {admin_message}"
+    return await send_email(to_email, subject, html, text)
+
+
+async def send_cafe_rejection_email(*, to_email: str, owner_name: str, cafe_name: str, admin_message: str | None = None) -> bool:
+    subject = f"Update on your SwadSync request — {cafe_name}"
+    message_block = (
+        f'<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:14px 18px;margin:16px 0;color:#991B1B">'
+        f'<p style="margin:0 0 4px;font-weight:700;font-size:13px">Reason:</p>'
+        f'<p style="margin:0;font-size:14px">{_escape(admin_message)}</p></div>'
+    ) if admin_message else ""
+    html = f"""
+<!DOCTYPE html>
+<html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
+  <div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
+    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">SwadSync</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
+    <div style="padding:28px;color:#44260F;line-height:1.6">
+      <p>Hi {_escape(owner_name)},</p>
+      <p>Thank you for applying for a SwadSync account for <strong>{_escape(cafe_name)}</strong>.</p>
+      <p>After reviewing your request, we are unable to approve it at this time.</p>
+      {message_block}
+      <p>If you believe this is a mistake or have additional information to share, please reply to this email and we will be happy to take another look.</p>
+    </div>
+    <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Need help? Reply to this email.</div>
+  </div>
+</body></html>
+"""
+    text = f"Hi {owner_name},\n\nThank you for applying for {cafe_name}. After reviewing your request, we are unable to approve it at this time."
+    if admin_message:
+        text += f"\n\nReason: {admin_message}"
+    text += "\n\nIf you believe this is a mistake, please reply to this email."
     return await send_email(to_email, subject, html, text)

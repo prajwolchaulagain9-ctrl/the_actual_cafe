@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Gift, Loader2, Ticket, Copy, CheckCircle2, Star, Tag, TrendingUp,
+  ChevronDown, ChevronUp, Gift, Loader2, Ticket, Copy, CheckCircle2, Star, Tag, TrendingUp,
 } from 'lucide-react';
 import {
   getMyLoyalty, redeemCoupon, getMyCoupons,
-  type LoyaltySummary, type CustomerCoupon,
+  type LoyaltySummary, type CustomerCoupon, type LoyaltyLedger,
 } from '@/lib/services/loyaltyService';
 
 export default function CustomerLoyaltyPage() {
   const [summary, setSummary] = useState<LoyaltySummary | null>(null);
+  const [ledger, setLedger] = useState<LoyaltyLedger[]>([]);
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
   const [points, setPoints] = useState(0);
   const [redeeming, setRedeeming] = useState(false);
@@ -18,6 +19,7 @@ export default function CustomerLoyaltyPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -28,7 +30,10 @@ export default function CustomerLoyaltyPage() {
       ]);
       setSummary(s);
       setCoupons(c);
-      if (s) setPoints(s.balance);
+      if (s) {
+        setPoints(s.balance);
+        setLedger(s.ledger ?? []);
+      }
     } finally {
       setLoading(false);
     }
@@ -265,6 +270,42 @@ export default function CustomerLoyaltyPage() {
             </div>
           )}
         </section>
+
+        {/* Points History */}
+        {ledger.length > 0 && (
+          <section className="bg-paper border border-border rounded-2xl overflow-hidden">
+            <button
+              onClick={() => setShowHistory((v) => !v)}
+              className="w-full p-4 flex items-center justify-between"
+            >
+              <h2 className="font-bold text-base text-ink">Points History</h2>
+              {showHistory ? <ChevronUp size={18} className="text-ink-soft" /> : <ChevronDown size={18} className="text-ink-soft" />}
+            </button>
+            {showHistory && (
+              <div className="divide-y divide-border border-t border-border">
+                {ledger.slice(0, 20).map((entry) => {
+                  const isEarn = entry.type === 'earn' || (entry.type === 'adjustment' && entry.points > 0);
+                  const isDeduct = entry.type === 'redeem' || entry.type === 'expire' || (entry.type === 'adjustment' && entry.points < 0);
+                  return (
+                    <div key={entry.id} className="flex items-center justify-between px-4 py-3 gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink truncate">
+                          {entry.description || (entry.type === 'earn' ? 'Points earned' : entry.type === 'redeem' ? 'Points redeemed' : entry.type === 'expire' ? 'Points expired' : 'Adjustment')}
+                        </p>
+                        <p className="text-xs text-ink-soft mt-0.5">
+                          {new Date(entry.created_at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </p>
+                      </div>
+                      <span className={`text-sm font-bold shrink-0 ${isEarn ? 'text-forest' : isDeduct ? 'text-crimson' : 'text-ink-soft'}`}>
+                        {isEarn ? '+' : isDeduct ? '−' : ''}{Math.abs(entry.points)} pts
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );

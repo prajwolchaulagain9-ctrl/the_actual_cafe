@@ -48,7 +48,7 @@ export default function LandingPage() {
             <span className="text-white font-fraunces text-2xl font-bold">CP</span>
           </div>
           <h1 className="text-white font-fraunces text-3xl font-semibold tracking-wide shadow-black/50 drop-shadow-md">SwadSync</h1>
-          <p className="text-white/90 font-devanagari text-[16px] mt-1 shadow-black/50 drop-shadow-md">स्वाद-सिंक</p>
+          <p className="text-white/90 text-[16px] mt-1 shadow-black/50 drop-shadow-md">SwadSync</p>
         </div>
       </motion.div>
 
@@ -60,10 +60,6 @@ export default function LandingPage() {
       >
         <div className="flex justify-between items-start mb-6">
           <h2 className="font-fraunces text-[26px] text-ink italic leading-tight max-w-[220px]">What are you having today?</h2>
-          <div className="flex items-center bg-paper-dark rounded-pill p-1 shrink-0">
-            <div className="bg-paper text-ink text-[10px] font-bold px-3 py-1.5 rounded-pill shadow-sm">EN</div>
-            <div className="text-ink-soft text-[10px] font-bold px-3 py-1.5 font-devanagari">नेपा</div>
-          </div>
         </div>
 
         <div className="flex gap-4 overflow-x-auto pb-6 snap-x snap-mandatory hide-scrollbar -mx-6 px-6">

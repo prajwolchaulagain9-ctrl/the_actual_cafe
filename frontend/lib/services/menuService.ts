@@ -3,7 +3,6 @@ import api from '@/lib/api';
 export interface Category {
   id: string;
   name_en: string;
-  name_ne: string;
   sort_order: number;
   is_active: boolean;
 }
@@ -12,9 +11,7 @@ export interface MenuItem {
   id: string;
   category_id: string;
   name_en: string;
-  name_ne: string;
   description_en: string | null;
-  description_ne: string | null;
   price: number;
   image_url: string | null;
   image_public_id?: string | null;

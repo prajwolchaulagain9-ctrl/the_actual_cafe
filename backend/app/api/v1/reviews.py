@@ -27,7 +27,7 @@ async def list_reviews(
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
+    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
     if user and user.cafe_id:
         query = query.where(Review.cafe_id == user.cafe_id)
     elif user and user.role == UserRole.customer:

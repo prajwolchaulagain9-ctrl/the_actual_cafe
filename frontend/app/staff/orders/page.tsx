@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
-  CheckCircle2, ClipboardList, Loader2, RefreshCw, SendHorizontal,
+  CheckCircle2, ClipboardList, Loader2, Minus, Plus, RefreshCw, SendHorizontal, Trash2,
 } from 'lucide-react';
 import {
-  listRecentOrders, updateOrderStatus,
+  listRecentOrders, updateOrderStatus, removeOrderItem, updateOrderItemQty,
   type OrderResponse, type OrderStatus,
 } from '@/lib/services/orderService';
 import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
@@ -27,6 +27,7 @@ export default function OrdersPage() {
   const [orders, setOrders]   = useState<OrderResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [toast, setToast]     = useState<{ msg: string; type: ToastType } | null>(null);
   const [tab, setTab]         = useState<FilterTab>('all');
 
@@ -62,6 +63,27 @@ export default function OrdersPage() {
     } catch {
       setToast({ msg: 'Could not update status.', type: 'error' });
     } finally { setMovingId(null); }
+  };
+
+  const changeItemQty = async (orderId: string, itemId: string, qty: number) => {
+    setEditingItemId(itemId);
+    try {
+      const updated = await updateOrderItemQty(orderId, itemId, qty);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    } catch {
+      setToast({ msg: 'Could not update quantity.', type: 'error' });
+    } finally { setEditingItemId(null); }
+  };
+
+  const deleteItem = async (orderId: string, itemId: string) => {
+    setEditingItemId(itemId);
+    try {
+      const updated = await removeOrderItem(orderId, itemId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+      setToast({ msg: 'Item removed.', type: 'success' });
+    } catch {
+      setToast({ msg: 'Could not remove item.', type: 'error' });
+    } finally { setEditingItemId(null); }
   };
 
   const filtered = useMemo(() => {
@@ -147,10 +169,49 @@ export default function OrdersPage() {
                 <td className="px-4 py-3 text-sm text-ink-soft whitespace-nowrap">
                   {formatTime(order.created_at)}
                 </td>
-                <td className="px-4 py-3 text-sm text-ink-soft max-w-[180px]">
-                  <span className="line-clamp-2">
-                    {order.items.map((i) => `${i.quantity}× ${i.name_en ?? '?'}`).join(', ')}
-                  </span>
+                <td className="px-4 py-3 text-sm text-ink-soft max-w-[220px]">
+                  {['pending', 'confirmed'].includes(order.status) ? (
+                    <div className="flex flex-col gap-1.5">
+                      {order.items.map((item) => (
+                        <div key={item.id} className="flex items-center gap-1.5">
+                          <span className="truncate flex-1 text-xs">{item.name_en ?? '?'}</span>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              onClick={() => changeItemQty(order.id, item.id, item.quantity - 1)}
+                              disabled={editingItemId === item.id || item.quantity <= 1}
+                              className="w-6 h-6 rounded flex items-center justify-center bg-paper-dark hover:bg-border disabled:opacity-40 transition-colors"
+                              aria-label="Decrease quantity"
+                            >
+                              <Minus size={10} />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold text-ink">
+                              {editingItemId === item.id ? <Loader2 size={10} className="animate-spin mx-auto" /> : item.quantity}
+                            </span>
+                            <button
+                              onClick={() => changeItemQty(order.id, item.id, item.quantity + 1)}
+                              disabled={editingItemId === item.id}
+                              className="w-6 h-6 rounded flex items-center justify-center bg-paper-dark hover:bg-border disabled:opacity-40 transition-colors"
+                              aria-label="Increase quantity"
+                            >
+                              <Plus size={10} />
+                            </button>
+                            <button
+                              onClick={() => deleteItem(order.id, item.id)}
+                              disabled={editingItemId === item.id}
+                              className="w-6 h-6 rounded flex items-center justify-center text-crimson hover:bg-crimson-light disabled:opacity-40 transition-colors"
+                              aria-label="Remove item"
+                            >
+                              <Trash2 size={10} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="line-clamp-2">
+                      {order.items.map((i) => `${i.quantity}× ${i.name_en ?? '?'}`).join(', ')}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-sm font-bold text-ink whitespace-nowrap">
                   Rs {Number(order.grand_total).toLocaleString()}

@@ -39,7 +39,6 @@ const ROLE_LABELS: Record<string, string> = {
   staff: 'Staff',
   waiter: 'Waiter',
   kitchen_staff: 'Kitchen',
-  cashier: 'Cashier',
   customer: 'Customer',
 };
 
@@ -50,7 +49,6 @@ const ROLE_COLORS: Record<string, string> = {
   staff: '#8B5CF6',
   waiter: '#EC4899',
   kitchen_staff: '#F97316',
-  cashier: '#06B6D4',
   customer: '#6B7280',
 };
 

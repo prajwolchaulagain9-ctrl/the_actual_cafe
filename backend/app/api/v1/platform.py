@@ -31,7 +31,7 @@ from app.models.domain import (
     UserRole,
 )
 from app.schemas.cafes import CafeApproveRequest, CafeRejectRequest, CafeRegisterResponse, CafeRequestResponse
-from app.services.email import send_cafe_approval_email
+from app.services.email import send_cafe_approval_email, send_cafe_rejection_email
 from app.utils.audit import write_audit_log
 from app.utils.background import fire_and_forget
 
@@ -184,6 +184,14 @@ async def reject_cafe_request(
         new_value={"message": message} if message else None,
     )
     await db.commit()
+    fire_and_forget(
+        send_cafe_rejection_email(
+            to_email=cafe_request.owner_email,
+            owner_name=cafe_request.owner_name,
+            cafe_name=cafe_request.cafe_name,
+            admin_message=message,
+        )
+    )
     return {"message": "Request rejected."}
 
 
@@ -286,6 +294,7 @@ class CafeListItem(BaseModel):
     name: str
     slug: str
     is_active: bool
+    admin_login_token: str
     owner_email: str | None = None
     owner_name: str | None = None
     user_count: int = 0
@@ -311,6 +320,7 @@ async def list_cafes(
             name=cafe.name,
             slug=cafe.slug,
             is_active=cafe.is_active,
+            admin_login_token=cafe.admin_login_token,
             owner_email=owner_email,
             owner_name=owner_name,
             user_count=user_count,
@@ -318,6 +328,56 @@ async def list_cafes(
         )
         for cafe, owner_email, owner_name, user_count in rows
     ]
+
+
+@router.patch("/cafes/{cafe_id}/toggle", status_code=status.HTTP_200_OK)
+async def toggle_cafe_active(
+    request: Request,
+    cafe_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+) -> dict:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+    cafe.is_active = not cafe.is_active
+    await write_audit_log(
+        db, request=request,
+        action="cafe.toggled_active" if cafe.is_active else "cafe.toggled_inactive",
+        status=AuditStatus.success, actor=current_user, resource_type="cafe", resource_id=str(cafe_id),
+        new_value={"is_active": cafe.is_active},
+    )
+    await db.commit()
+    return {"is_active": cafe.is_active}
+
+
+@router.post("/cafes/{cafe_id}/resend-welcome", status_code=status.HTTP_200_OK)
+async def resend_welcome_email(
+    cafe_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+    owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
+    if not owner:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe owner not found."})
+    login_url = f"{settings.frontend_url.rstrip('/')}/cafe/{cafe.admin_login_token}"
+    fire_and_forget(
+        send_cafe_approval_email(
+            to_email=owner.email,
+            owner_name=owner.name,
+            cafe_name=cafe.name,
+            login_url=login_url,
+            admin_login_token=cafe.admin_login_token,
+            login_email=owner.email,
+            temporary_password=None,
+            admin_message=None,
+        )
+    )
+    return {"message": "Welcome email queued."}
 
 
 @router.delete("/cafes/{cafe_id}", status_code=status.HTTP_204_NO_CONTENT)

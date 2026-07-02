@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Loader2, Mail, MapPin, MessageCircle, MessageSquare, Phone, RefreshCw, Trash2, X } from 'lucide-react';
+import {
+  Check, Clock, Copy, Eye, EyeOff, Loader2, Mail, MapPin, MessageCircle,
+  MessageSquare, Phone, Power, RefreshCw, RotateCcw, Search, Trash2, X,
+} from 'lucide-react';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
-import { deleteCafe, listCafes, type CafeListItem } from '@/lib/services/cafeService';
+import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 
 type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
@@ -13,6 +16,11 @@ function statusClass(status: CafeRequestStatus) {
   return 'bg-turmeric-light text-turmeric border-turmeric/20';
 }
 
+function generatePassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$';
+  return Array.from({ length: 14 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
 export default function SuperAdminCafesPage() {
   const [activeTab, setActiveTab] = useState<'pending' | 'history' | 'registered'>('pending');
   const [requests, setRequests] = useState<CafeRequest[]>([]);
@@ -20,12 +28,25 @@ export default function SuperAdminCafesPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cafeSearch, setCafeSearch] = useState('');
+
+  // Approve modal
   const [approveTarget, setApproveTarget] = useState<CafeRequest | null>(null);
   const [tempPassword, setTempPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [approveMessage, setApproveMessage] = useState('');
+  const [approvedResult, setApprovedResult] = useState<{ cafeName: string; loginUrl: string } | null>(null);
+  const [copiedLoginUrl, setCopiedLoginUrl] = useState(false);
+
+  // Reject modal
   const [rejectTarget, setRejectTarget] = useState<CafeRequest | null>(null);
   const [rejectMessage, setRejectMessage] = useState('');
+
+  // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<CafeListItem | null>(null);
+
+  // Copy URL state (keyed by cafe id)
+  const [copiedCafeId, setCopiedCafeId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -42,14 +63,23 @@ export default function SuperAdminCafesPage() {
     }
   };
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
+  const pendingCount = useMemo(() => requests.filter((r) => r.status === 'pending').length, [requests]);
   const visibleRequests = useMemo(() => {
-    if (activeTab === 'pending') return requests.filter((request) => request.status === 'pending');
-    return requests.filter((request) => request.status !== 'pending');
+    if (activeTab === 'pending') return requests.filter((r) => r.status === 'pending');
+    return requests.filter((r) => r.status !== 'pending');
   }, [activeTab, requests]);
+
+  const filteredCafes = useMemo(() => {
+    const q = cafeSearch.trim().toLowerCase();
+    if (!q) return cafes;
+    return cafes.filter((c) =>
+      c.name.toLowerCase().includes(q) ||
+      (c.owner_name ?? '').toLowerCase().includes(q) ||
+      (c.owner_email ?? '').toLowerCase().includes(q),
+    );
+  }, [cafes, cafeSearch]);
 
   const approve = async () => {
     if (!approveTarget) return;
@@ -57,6 +87,8 @@ export default function SuperAdminCafesPage() {
     setError(null);
     try {
       await approveCafeRequest(approveTarget.id, tempPassword, approveMessage);
+      const loginUrl = `${window.location.origin}/cafe/`;
+      setApprovedResult({ cafeName: approveTarget.cafe_name, loginUrl });
       setApproveTarget(null);
       setTempPassword('');
       setApproveMessage('');
@@ -102,6 +134,38 @@ export default function SuperAdminCafesPage() {
     }
   };
 
+  const handleToggle = async (cafe: CafeListItem) => {
+    setActionLoading(cafe.id);
+    try {
+      const { is_active } = await toggleCafeActive(cafe.id);
+      setCafes((prev) => prev.map((c) => c.id === cafe.id ? { ...c, is_active } : c));
+    } catch (err) {
+      const typed = err as ErrorShape;
+      setError(typed.response?.data?.error?.message || 'Toggle failed.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleResend = async (cafe: CafeListItem) => {
+    setActionLoading(`resend-${cafe.id}`);
+    try {
+      await resendWelcomeEmail(cafe.id);
+    } catch (err) {
+      const typed = err as ErrorShape;
+      setError(typed.response?.data?.error?.message || 'Could not resend email.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const copyUrl = async (cafe: CafeListItem) => {
+    const url = `${window.location.origin}/cafe/${cafe.admin_login_token}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedCafeId(cafe.id);
+    setTimeout(() => setCopiedCafeId(null), 2000);
+  };
+
   return (
     <div className="p-6 md:p-10 max-w-7xl mx-auto pb-20">
       <div className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -109,60 +173,133 @@ export default function SuperAdminCafesPage() {
           <h1 className="text-3xl font-bold text-ink font-fraunces">Cafe Management</h1>
           <p className="mt-2 text-ink-soft">Review onboarding requests and manage registered cafes.</p>
         </div>
-        <button onClick={load} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink flex items-center justify-center gap-2 bg-paper">
-          <RefreshCw size={16} /> Refresh
+        <button onClick={load} disabled={loading} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink flex items-center justify-center gap-2 bg-paper disabled:opacity-60">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 
-      <div className="mb-5 inline-flex rounded-lg border border-border bg-paper p-1">
-        <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'pending' ? 'bg-saffron text-white' : 'text-ink-soft'}`}>Pending</button>
-        <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'history' ? 'bg-saffron text-white' : 'text-ink-soft'}`}>Approved / Rejected</button>
-        <button onClick={() => setActiveTab('registered')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'registered' ? 'bg-saffron text-white' : 'text-ink-soft'}`}>Registered Cafes</button>
+      <div className="mb-5 inline-flex rounded-lg border border-border bg-paper p-1 gap-0.5">
+        <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center gap-2 ${activeTab === 'pending' ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'}`}>
+          Pending
+          {pendingCount > 0 && (
+            <span className={`text-[11px] font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center ${activeTab === 'pending' ? 'bg-white/25 text-white' : 'bg-crimson text-white'}`}>
+              {pendingCount}
+            </span>
+          )}
+        </button>
+        <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-md text-sm font-semibold ${activeTab === 'history' ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'}`}>
+          Approved / Rejected
+        </button>
+        <button onClick={() => setActiveTab('registered')} className={`px-4 py-2 rounded-md text-sm font-semibold flex items-center gap-2 ${activeTab === 'registered' ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'}`}>
+          Registered Cafes
+          <span className={`text-[11px] font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center ${activeTab === 'registered' ? 'bg-white/25 text-white' : 'bg-paper-dark text-ink-soft'}`}>
+            {cafes.length}
+          </span>
+        </button>
       </div>
 
       {error && <div className="mb-5 rounded-lg border border-crimson/20 bg-crimson-light px-4 py-3 text-sm text-crimson">{error}</div>}
 
-      {activeTab === 'registered' ? (
-        <div className="bg-paper border border-border rounded-lg overflow-hidden shadow-sm">
-          {loading ? (
-            <div className="p-10 flex justify-center text-saffron"><Loader2 className="animate-spin" /></div>
-          ) : cafes.length === 0 ? (
-            <div className="p-10 text-center text-ink-soft">No registered cafes.</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-paper border-b border-border text-ink-soft">
-                  <tr>
-                    <th className="px-4 py-3">Registered</th>
-                    <th className="px-4 py-3">Cafe</th>
-                    <th className="px-4 py-3">Owner</th>
-                    <th className="px-4 py-3">Users</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {cafes.map((cafe) => (
-                    <tr key={cafe.id} className="align-top">
-                      <td className="px-4 py-3 text-ink-soft whitespace-nowrap"><Clock size={14} className="inline mr-1" /> {new Date(cafe.created_at).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 font-semibold text-ink">{cafe.name}</td>
-                      <td className="px-4 py-3 text-ink">{cafe.owner_name || '-'}<br /><span className="text-ink-soft text-xs">{cafe.owner_email || ''}</span></td>
-                      <td className="px-4 py-3 text-ink-soft">{cafe.user_count}</td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${cafe.is_active ? 'bg-forest/10 text-forest border-forest/20' : 'bg-crimson-light text-crimson border-crimson/20'}`}>{cafe.is_active ? 'Active' : 'Inactive'}</span></td>
-                      <td className="px-4 py-3 text-right">
-                        <button onClick={() => setDeleteTarget(cafe)} disabled={actionLoading === cafe.id} className="min-h-9 rounded-lg border border-crimson/30 px-3 text-xs font-semibold text-crimson inline-flex items-center gap-1 disabled:opacity-60">
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      </td>
+      {loading ? (
+        <div className="py-20 flex justify-center text-saffron"><Loader2 className="animate-spin" size={28} /></div>
+      ) : activeTab === 'registered' ? (
+        <div className="flex flex-col gap-4">
+          <div className="relative max-w-xs">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+            <input
+              value={cafeSearch}
+              onChange={(e) => setCafeSearch(e.target.value)}
+              placeholder="Search cafes…"
+              className="h-10 w-full pl-9 pr-3 rounded-lg border border-border outline-none focus:border-saffron text-sm"
+            />
+          </div>
+          <div className="bg-paper border border-border rounded-lg overflow-hidden shadow-sm">
+            {filteredCafes.length === 0 ? (
+              <div className="p-10 text-center text-ink-soft">No cafes found.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-paper border-b border-border text-ink-soft">
+                    <tr>
+                      <th className="px-4 py-3">Registered</th>
+                      <th className="px-4 py-3">Cafe</th>
+                      <th className="px-4 py-3">Owner</th>
+                      <th className="px-4 py-3">Users</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredCafes.map((cafe) => (
+                      <tr key={cafe.id} className="align-top hover:bg-paper-dark/40 transition-colors">
+                        <td className="px-4 py-3 text-ink-soft whitespace-nowrap"><Clock size={14} className="inline mr-1" />{new Date(cafe.created_at).toLocaleDateString()}</td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-ink">{cafe.name}</p>
+                          <p className="text-xs text-ink-soft font-mono mt-0.5">{cafe.slug}</p>
+                        </td>
+                        <td className="px-4 py-3 text-ink">{cafe.owner_name || '-'}<br /><span className="text-ink-soft text-xs">{cafe.owner_email || ''}</span></td>
+                        <td className="px-4 py-3 text-ink-soft">{cafe.user_count}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${cafe.is_active ? 'bg-forest/10 text-forest border-forest/20' : 'bg-crimson-light text-crimson border-crimson/20'}`}>
+                            {cafe.is_active ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex justify-end gap-2 flex-wrap">
+                            <button
+                              onClick={() => copyUrl(cafe)}
+                              className="min-h-8 rounded-lg border border-border px-2.5 text-xs font-semibold text-ink-soft inline-flex items-center gap-1 hover:bg-paper-dark transition-colors"
+                              title="Copy cafe login URL"
+                            >
+                              <Copy size={13} /> {copiedCafeId === cafe.id ? 'Copied!' : 'Login URL'}
+                            </button>
+                            <button
+                              onClick={() => handleResend(cafe)}
+                              disabled={actionLoading === `resend-${cafe.id}`}
+                              className="min-h-8 rounded-lg border border-border px-2.5 text-xs font-semibold text-ink-soft inline-flex items-center gap-1 hover:bg-paper-dark transition-colors disabled:opacity-60"
+                              title="Re-send welcome email"
+                            >
+                              {actionLoading === `resend-${cafe.id}` ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Resend
+                            </button>
+                            <button
+                              onClick={() => handleToggle(cafe)}
+                              disabled={actionLoading === cafe.id}
+                              className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60 ${cafe.is_active ? 'border-crimson/30 text-crimson hover:bg-crimson-light' : 'border-forest/30 text-forest hover:bg-forest-light'}`}
+                              title={cafe.is_active ? 'Deactivate cafe' : 'Activate cafe'}
+                            >
+                              {actionLoading === cafe.id ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
+                              {cafe.is_active ? 'Disable' : 'Enable'}
+                            </button>
+                            <button
+                              onClick={() => setDeleteTarget(cafe)}
+                              disabled={actionLoading === cafe.id}
+                              className="min-h-8 rounded-lg border border-crimson/30 px-2.5 text-xs font-semibold text-crimson inline-flex items-center gap-1 disabled:opacity-60 hover:bg-crimson-light transition-colors"
+                            >
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
-          <div className="overflow-x-auto">
+        visibleRequests.length === 0 ? (
+          <div className="py-20 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-paper-dark flex items-center justify-center mx-auto mb-4">
+              <Check size={28} className="text-ink-soft" />
+            </div>
+            <p className="font-semibold text-ink text-lg">{activeTab === 'pending' ? 'No pending requests' : 'No history yet'}</p>
+            <p className="text-ink-soft text-sm mt-1">
+              {activeTab === 'pending' ? 'New cafe registrations will appear here.' : 'Approved and rejected requests will appear here.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-border shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-paper border-b border-border text-ink-soft">
                 <tr>
@@ -171,6 +308,7 @@ export default function SuperAdminCafesPage() {
                   <th className="px-4 py-3">Owner</th>
                   <th className="px-4 py-3">Contact</th>
                   <th className="px-4 py-3">Location</th>
+                  <th className="px-4 py-3">Tables</th>
                   <th className="px-4 py-3">Notes</th>
                   {activeTab === 'history' && <th className="px-4 py-3">Admin Message</th>}
                   <th className="px-4 py-3">Status</th>
@@ -179,40 +317,45 @@ export default function SuperAdminCafesPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {visibleRequests.map((request) => (
-                  <tr key={request.id} className="align-top">
-                    <td className="px-4 py-3 text-ink-soft whitespace-nowrap"><Clock size={14} className="inline mr-1" /> {new Date(request.created_at).toLocaleDateString()}</td>
+                  <tr key={request.id} className="align-top hover:bg-paper-dark/40 transition-colors">
+                    <td className="px-4 py-3 text-ink-soft whitespace-nowrap"><Clock size={14} className="inline mr-1" />{new Date(request.created_at).toLocaleDateString()}</td>
                     <td className="px-4 py-3 font-semibold text-ink">{request.cafe_name}</td>
                     <td className="px-4 py-3 text-ink">{request.owner_name}</td>
-                    <td className="px-4 py-3 text-ink-soft min-w-56">
-                      <div className="flex items-center gap-2"><Mail size={14} /> {request.owner_email}</div>
-                      {request.owner_phone && <div className="flex items-center gap-2 mt-1"><Phone size={14} /> {request.owner_phone}</div>}
-                      {request.whatsapp_number && <div className="flex items-center gap-2 mt-1"><MessageCircle size={14} /> {request.whatsapp_number}</div>}
+                    <td className="px-4 py-3 text-ink-soft min-w-52">
+                      <div className="flex items-center gap-2"><Mail size={14} />{request.owner_email}</div>
+                      {request.owner_phone && <div className="flex items-center gap-2 mt-1"><Phone size={14} />{request.owner_phone}</div>}
+                      {request.whatsapp_number && <div className="flex items-center gap-2 mt-1"><MessageCircle size={14} />{request.whatsapp_number}</div>}
                     </td>
-                    <td className="px-4 py-3 text-ink-soft min-w-44">
-                      {request.location ? (
-                        <span className="inline-flex items-start gap-2">
-                          <MapPin size={14} className="mt-0.5 shrink-0" /> {request.location}
-                        </span>
-                      ) : '-'}
+                    <td className="px-4 py-3 text-ink-soft min-w-40">
+                      {request.location ? <span className="inline-flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" />{request.location}</span> : '-'}
                     </td>
+                    <td className="px-4 py-3 text-ink-soft">{request.table_count ?? '-'}</td>
                     <td className="px-4 py-3 text-ink-soft max-w-xs">{request.notes || '-'}</td>
                     {activeTab === 'history' && (
                       <td className="px-4 py-3 text-ink-soft max-w-xs">
                         {request.admin_message ? (
-                          <span className="inline-flex items-start gap-1.5">
-                            <MessageSquare size={14} className="mt-0.5 shrink-0" /> {request.admin_message}
-                          </span>
+                          <span className="inline-flex items-start gap-1.5"><MessageSquare size={14} className="mt-0.5 shrink-0" />{request.admin_message}</span>
                         ) : '-'}
                       </td>
                     )}
-                    <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(request.status)}`}>{request.status}</span></td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(request.status)}`}>{request.status}</span>
+                    </td>
                     {activeTab === 'pending' && (
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => setApproveTarget(request)} disabled={actionLoading === request.id} className="min-h-9 rounded-lg bg-forest px-3 text-xs font-semibold text-white inline-flex items-center gap-1 disabled:opacity-60">
+                          <button
+                            onClick={() => { setApproveTarget(request); setTempPassword(generatePassword()); setShowPassword(true); }}
+                            disabled={actionLoading === request.id}
+                            className="min-h-9 rounded-lg bg-forest px-3 text-xs font-semibold text-white inline-flex items-center gap-1 disabled:opacity-60 hover:bg-forest-dark transition-colors"
+                          >
                             <Check size={14} /> Approve
                           </button>
-                          <button onClick={() => { setRejectTarget(request); setRejectMessage(''); }} disabled={actionLoading === request.id} className="min-h-9 rounded-lg border border-crimson/30 px-3 text-xs font-semibold text-crimson inline-flex items-center gap-1 disabled:opacity-60">
+                          <button
+                            onClick={() => { setRejectTarget(request); setRejectMessage(''); }}
+                            disabled={actionLoading === request.id}
+                            className="min-h-9 rounded-lg border border-crimson/30 px-3 text-xs font-semibold text-crimson inline-flex items-center gap-1 disabled:opacity-60 hover:bg-crimson-light transition-colors"
+                          >
                             <X size={14} /> Reject
                           </button>
                         </div>
@@ -223,49 +366,143 @@ export default function SuperAdminCafesPage() {
               </tbody>
             </table>
           </div>
-        )}
+        )
+      )}
 
+      {/* ── Approve modal ── */}
       {approveTarget && (
         <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-paper rounded-lg border border-border p-5 shadow-xl">
+          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
             <h2 className="text-lg font-bold text-ink">Approve {approveTarget.cafe_name}</h2>
-            <p className="mt-2 text-sm text-ink-soft">Set a temporary password for {approveTarget.owner_email}. Share it through your normal sales handoff if email delivery is not configured.</p>
-            <input type="password" value={tempPassword} onChange={(e) => setTempPassword(e.target.value)} placeholder="Temporary password" className="mt-4 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-saffron" />
-            <textarea value={approveMessage} onChange={(e) => setApproveMessage(e.target.value)} placeholder="Optional message to include in the approval email (e.g. next steps)" rows={3} className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-saffron resize-none" />
+            <p className="mt-1.5 text-sm text-ink-soft">
+              A temporary password will be sent to <strong>{approveTarget.owner_email}</strong>.
+              {approveTarget.table_count ? ` ${approveTarget.table_count} tables will be created automatically.` : ''}
+            </p>
+            <div className="mt-4 relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={tempPassword}
+                onChange={(e) => setTempPassword(e.target.value)}
+                placeholder="Temporary password (min 8 chars)"
+                className="h-11 w-full rounded-lg border border-border px-3 pr-10 outline-none focus:border-saffron text-sm font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTempPassword(generatePassword())}
+              className="mt-2 text-xs font-semibold text-saffron hover:underline"
+            >
+              Generate new password
+            </button>
+            <textarea
+              value={approveMessage}
+              onChange={(e) => setApproveMessage(e.target.value)}
+              placeholder="Optional message to include in the approval email (e.g. next steps, onboarding notes)"
+              rows={3}
+              className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-saffron resize-none"
+            />
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => { setApproveTarget(null); setTempPassword(''); setApproveMessage(''); }} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink">Cancel</button>
-              <button onClick={approve} disabled={tempPassword.length < 8 || actionLoading === approveTarget.id} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60">
-                {actionLoading === approveTarget.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Approve
+              <button
+                onClick={approve}
+                disabled={tempPassword.length < 8 || actionLoading === approveTarget.id}
+                className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60 hover:bg-forest-dark transition-colors"
+              >
+                {actionLoading === approveTarget.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Approve & Send Email
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ── Post-approval success ── */}
+      {approvedResult && (
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
+            <div className="w-12 h-12 rounded-full bg-forest-light flex items-center justify-center mb-4">
+              <Check size={24} className="text-forest" />
+            </div>
+            <h2 className="text-lg font-bold text-ink">Cafe approved!</h2>
+            <p className="mt-1.5 text-sm text-ink-soft">
+              <strong>{approvedResult.cafeName}</strong> is now active. The owner has been emailed their login details.
+            </p>
+            <div className="mt-4">
+              <p className="text-xs font-bold text-ink-soft uppercase tracking-wide mb-1">Cafe login URL</p>
+              <p className="text-xs text-ink-soft mb-2">Find it under Registered Cafes → Copy Login URL.</p>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={async () => {
+                  const cafe = cafes.find((c) => c.name === approvedResult.cafeName);
+                  if (cafe) await copyUrl(cafe);
+                  navigator.clipboard.writeText(`${window.location.origin}/cafe/`);
+                  setCopiedLoginUrl(true);
+                  setTimeout(() => setCopiedLoginUrl(false), 2000);
+                }}
+                className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink flex items-center gap-2 hover:bg-paper-dark transition-colors"
+              >
+                <Copy size={15} /> {copiedLoginUrl ? 'Copied!' : 'Copy URL'}
+              </button>
+              <button onClick={() => { setApprovedResult(null); setActiveTab('registered'); }} className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-dark transition-colors">
+                View Registered Cafes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Reject modal ── */}
       {rejectTarget && (
         <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-paper rounded-lg border border-border p-5 shadow-xl">
+          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
             <h2 className="text-lg font-bold text-ink">Reject {rejectTarget.cafe_name}</h2>
-            <p className="mt-2 text-sm text-ink-soft">Are you sure you want to reject the request from {rejectTarget.owner_name} ({rejectTarget.owner_email})?</p>
-            <textarea value={rejectMessage} onChange={(e) => setRejectMessage(e.target.value)} placeholder="Optional reason for rejection (visible in history)" rows={3} className="mt-4 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-crimson resize-none" />
+            <p className="mt-1.5 text-sm text-ink-soft">
+              A rejection email will be sent to {rejectTarget.owner_name} ({rejectTarget.owner_email}).
+            </p>
+            <textarea
+              value={rejectMessage}
+              onChange={(e) => setRejectMessage(e.target.value)}
+              placeholder="Optional reason (shown in the rejection email and history)"
+              rows={3}
+              className="mt-4 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-crimson resize-none"
+            />
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => { setRejectTarget(null); setRejectMessage(''); }} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink">Cancel</button>
-              <button onClick={reject} disabled={actionLoading === rejectTarget.id} className="min-h-10 rounded-lg bg-crimson px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60">
-                {actionLoading === rejectTarget.id ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />} Reject
+              <button
+                onClick={reject}
+                disabled={actionLoading === rejectTarget.id}
+                className="min-h-10 rounded-lg bg-crimson px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60 hover:bg-crimson/90 transition-colors"
+              >
+                {actionLoading === rejectTarget.id ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />} Reject & Notify
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ── Delete modal ── */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-paper rounded-lg border border-border p-5 shadow-xl">
+          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
             <h2 className="text-lg font-bold text-ink">Delete {deleteTarget.name}</h2>
-            <p className="mt-2 text-sm text-ink-soft">This will permanently delete <strong>{deleteTarget.name}</strong> and all its data — menu, orders, tables, staff, customers, and settings. This cannot be undone.</p>
+            <p className="mt-1.5 text-sm text-ink-soft">
+              This will permanently delete <strong>{deleteTarget.name}</strong> and all its data — menu, orders, tables, staff, customers, and settings. This cannot be undone.
+            </p>
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setDeleteTarget(null)} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink">Cancel</button>
-              <button onClick={handleDelete} disabled={actionLoading === deleteTarget.id} className="min-h-10 rounded-lg bg-crimson px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60">
+              <button
+                onClick={handleDelete}
+                disabled={actionLoading === deleteTarget.id}
+                className="min-h-10 rounded-lg bg-crimson px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60 hover:bg-crimson/90 transition-colors"
+              >
                 {actionLoading === deleteTarget.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Delete Forever
               </button>
             </div>

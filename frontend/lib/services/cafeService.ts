@@ -3,7 +3,6 @@ import type { CategoryResponse, MenuItemResponse } from '@/lib/services/menuServ
 
 export interface CafePublic {
   name: string;
-  name_ne?: string | null;
   description: string | null;
   address: string | null;
   phone: string | null;
@@ -36,7 +35,6 @@ export interface CafePublicMenu {
 
 export interface CafeProfilePayload {
   name?: string;
-  name_ne?: string | null;
   description?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -67,6 +65,7 @@ export interface CafeListItem {
   name: string;
   slug: string;
   is_active: boolean;
+  admin_login_token: string;
   owner_email: string | null;
   owner_name: string | null;
   user_count: number;
@@ -80,4 +79,13 @@ export async function listCafes(): Promise<CafeListItem[]> {
 
 export async function deleteCafe(cafeId: string): Promise<void> {
   await api.delete(`/platform/cafes/${cafeId}`);
+}
+
+export async function toggleCafeActive(cafeId: string): Promise<{ is_active: boolean }> {
+  const res = await api.patch(`/platform/cafes/${cafeId}/toggle`);
+  return res.data;
+}
+
+export async function resendWelcomeEmail(cafeId: string): Promise<void> {
+  await api.post(`/platform/cafes/${cafeId}/resend-welcome`);
 }

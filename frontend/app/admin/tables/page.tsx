@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
-import { createTable, listTables, type Table } from '@/lib/services/tableService';
+import { createTable, listTables, updateTable, type Table } from '@/lib/services/tableService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 
 export default function AdminTablesPage() {
@@ -24,6 +24,9 @@ export default function AdminTablesPage() {
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<Table | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', capacity: 4, floor: 'Main' });
+  const [editSaving, setEditSaving] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
@@ -69,6 +72,28 @@ export default function AdminTablesPage() {
       loadTables();
     } finally {
       setRegeneratingId(null);
+    }
+  };
+
+  const openEdit = (table: Table) => {
+    setEditTarget(table);
+    setEditForm({ name: table.name, capacity: table.capacity, floor: table.floor || 'Main' });
+  };
+
+  const saveEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editTarget) return;
+    setEditSaving(true);
+    try {
+      const updated = await updateTable(editTarget.id, {
+        name: editForm.name,
+        capacity: editForm.capacity,
+        floor: editForm.floor || null,
+      });
+      setTables((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setEditTarget(null);
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -274,7 +299,10 @@ export default function AdminTablesPage() {
                     </button>
 
                     {/* Edit */}
-                    <button className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-saffron text-saffron text-sm font-semibold hover:bg-saffron/10 transition-colors">
+                    <button
+                      onClick={() => openEdit(table)}
+                      className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-saffron text-saffron text-sm font-semibold hover:bg-saffron/10 transition-colors"
+                    >
                       <Edit size={15} />
                       Edit
                     </button>
@@ -285,6 +313,62 @@ export default function AdminTablesPage() {
           </div>
         )}
       </div>
+
+      {/* ── Edit Table Modal ── */}
+      {editTarget && (
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-paper rounded-2xl border border-border shadow-2xl p-6">
+            <h2 className="font-fraunces text-lg font-bold text-ink mb-4">Edit {editTarget.name}</h2>
+            <form onSubmit={saveEdit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">Table Name</label>
+                <input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  className="h-11 px-3 rounded-xl border border-border outline-none focus:border-forest bg-paper text-ink text-sm"
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">Capacity</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={editForm.capacity}
+                  onChange={(e) => setEditForm({ ...editForm, capacity: Number(e.target.value) })}
+                  className="h-11 px-3 rounded-xl border border-border outline-none focus:border-forest bg-paper text-ink text-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">Floor / Zone</label>
+                <input
+                  value={editForm.floor}
+                  onChange={(e) => setEditForm({ ...editForm, floor: e.target.value })}
+                  placeholder="e.g. Main, Rooftop, Ground"
+                  className="h-11 px-3 rounded-xl border border-border outline-none focus:border-forest bg-paper text-ink text-sm"
+                />
+              </div>
+              <div className="flex gap-3 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="flex-1 h-11 rounded-xl border border-border text-ink font-semibold text-sm hover:bg-paper-dark transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="flex-1 h-11 rounded-xl bg-forest text-white font-semibold text-sm hover:bg-forest-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {editSaving ? <Loader2 size={16} className="animate-spin" /> : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -104,10 +104,6 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
           <div className="h-6 w-40 bg-paper-dark rounded-lg" />
         )}
 
-        {form.name_ne && (
-          <p className="text-sm text-ink-soft font-jakarta">{form.name_ne}</p>
-        )}
-
         {form.description && (
           <p className="text-sm text-ink-soft leading-relaxed line-clamp-3">
             {form.description}
@@ -165,7 +161,6 @@ export default function OwnerCafeProfilePage() {
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState<CafeProfilePayload>({
     name: '',
-    name_ne: '',
     address: '',
     phone: '',
     email: '',
@@ -177,7 +172,6 @@ export default function OwnerCafeProfilePage() {
       .then((profile: CafeProfile) => {
         setForm({
           name: profile.name || '',
-          name_ne: profile.name_ne || '',
           address: profile.address || '',
           phone: profile.phone || '',
           email: profile.email || '',
@@ -247,22 +241,13 @@ export default function OwnerCafeProfilePage() {
                 {/* Cafe name row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label>Cafe name (English) <span className="text-crimson">*</span></Label>
+                    <Label>Cafe name <span className="text-crimson">*</span></Label>
                     <input
                       value={form.name || ''}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       placeholder="e.g. Mountain Brew"
                       className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
                       required
-                    />
-                  </div>
-                  <div>
-                    <Label>Cafe name (Nepali)</Label>
-                    <input
-                      value={form.name_ne || ''}
-                      onChange={(e) => setForm({ ...form, name_ne: e.target.value })}
-                      placeholder="e.g. माउन्टेन ब्रु"
-                      className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors font-devanagari"
                     />
                   </div>
                 </div>

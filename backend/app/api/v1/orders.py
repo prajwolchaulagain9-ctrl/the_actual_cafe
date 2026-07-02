@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, require_cashier, require_customer, require_staff, require_waiter, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, decode_token, require_customer, require_staff, require_waiter, user_is_platform_admin
 from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
@@ -72,7 +73,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
+    if user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
         if order.cafe_id == user.cafe_id:
             return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
@@ -162,7 +163,7 @@ def is_customer_user(user: User | None) -> bool:
 
 
 def is_staff_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
+    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
 
 
 def is_waiter_user(user: User | None) -> bool:
@@ -480,7 +481,7 @@ async def pay_order(
     request: Request,
     payload: OrderPayRequest,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_cashier),
+    user: User = Depends(require_waiter),
 ) -> Order:
     for attempt in range(3):
         order = await load_order_or_404(db, order_id)
@@ -601,3 +602,63 @@ async def call_waiter(
         room="waiters",
     )
     return {"ok": True, "message": "Waiter notified."}
+
+
+# ── Remove a single item from an order ────────────────────────────────────────
+@router.delete("/{order_id}/items/{item_id}", response_model=OrderResponse)
+async def remove_order_item(
+    order_id: uuid.UUID,
+    item_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_waiter),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
+    item = next((i for i in order.items if i.id == item_id), None)
+    if not item:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Order item not found."})
+    if len(order.items) == 1:
+        raise HTTPException(status_code=422, detail={"code": "LAST_ITEM", "message": "Cannot remove the only item in an order. Cancel the order instead."})
+    await db.delete(item)
+    await db.flush()
+    # Reload items after deletion
+    order.items = [i for i in order.items if i.id != item_id]
+    await recalculate_order(db, order)
+    await write_audit_log(db, request=request, action="order.item_removed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value={"item_id": str(item_id)})
+    await db.commit()
+    return await load_order_or_404(db, order.id)
+
+
+# ── Update quantity of a single order item ─────────────────────────────────────
+class OrderItemQtyUpdate(BaseModel):
+    quantity: int
+
+
+@router.patch("/{order_id}/items/{item_id}", response_model=OrderResponse)
+async def update_order_item_qty(
+    order_id: uuid.UUID,
+    item_id: uuid.UUID,
+    payload: OrderItemQtyUpdate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_waiter),
+) -> Order:
+    if payload.quantity < 1:
+        raise HTTPException(status_code=422, detail={"code": "INVALID_QTY", "message": "Quantity must be at least 1."})
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
+    item = next((i for i in order.items if i.id == item_id), None)
+    if not item:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Order item not found."})
+    unit = Decimal(item.unit_price)
+    item.quantity = payload.quantity
+    item.subtotal = money(unit * payload.quantity)
+    await recalculate_order(db, order)
+    await write_audit_log(db, request=request, action="order.item_qty_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value={"item_id": str(item_id), "quantity": payload.quantity})
+    await db.commit()
+    return await load_order_or_404(db, order.id)

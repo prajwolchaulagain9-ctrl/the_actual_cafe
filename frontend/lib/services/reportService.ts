@@ -15,7 +15,6 @@ export interface PaymentReportRow {
 export interface ItemReportRow {
   menu_item_id: string;
   name_en: string;
-  name_ne: string;
   quantity: number;
   total: number | string;
 }

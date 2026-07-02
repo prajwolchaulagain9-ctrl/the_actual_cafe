@@ -1,5 +1,5 @@
 interface RoleChipProps {
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CASHIER' | 'CUSTOMER';
+  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
 }
 
 export default function RoleChip({ role }: RoleChipProps) {

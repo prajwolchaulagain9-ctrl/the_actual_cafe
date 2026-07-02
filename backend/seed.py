@@ -51,7 +51,7 @@ CAFE = {
     "email": "hello@himalayanjava.demo",
     "image_url": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=1200",
     "owner": ("Aarav Shrestha", "owner@swad-sync.com"),
-    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com"), ("Sita Sharma", "cashier@swad-sync.com")],
+    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com"), ("Sita Sharma", "waiter2@swad-sync.com")],
     "categories": [
         ("Mountain Brews", "माउन्टेन ब्रु"),
         ("Himalayan Bites", "हिमाली खाजा"),
@@ -128,7 +128,7 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
     owner_name, owner_email = CAFE["owner"]
     await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner, cafe_id=cafe.id)
     for index, (staff_name, staff_email) in enumerate(CAFE["staff"]):
-        role = UserRole.waiter if index == 0 else (UserRole.kitchen_staff if index == 1 else UserRole.cashier)
+        role = UserRole.waiter if index == 0 else (UserRole.kitchen_staff if index == 1 else UserRole.waiter)
         await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
 
     settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe.id))).scalar_one_or_none()
@@ -385,7 +385,7 @@ async def seed_db():
         print(f"  cafe owner:     {CAFE['owner'][1]} / {PASSWORD}")
         print(f"  waiter sample:  {CAFE['staff'][0][1]} / {PASSWORD}")
         print(f"  kitchen sample: {CAFE['staff'][1][1]} / {PASSWORD}")
-        print(f"  cashier sample: {CAFE['staff'][2][1]} / {PASSWORD}")
+        print(f"  waiter2 sample: {CAFE['staff'][2][1]} / {PASSWORD}")
         print(f"  customer:       {CUSTOMERS[0][1]} / {PASSWORD}")
         print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")
         print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")

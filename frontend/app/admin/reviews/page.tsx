@@ -1,23 +1,33 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { EyeOff, MessageSquare, Send, Star } from 'lucide-react';
+import { EyeOff, Loader2, MessageSquare, Send, Star } from 'lucide-react';
 import { listReviews, moderateReview, replyToReview, type Review } from '@/lib/services/reviewService';
 import { Button, Input } from '@/components/shared';
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [replying, setReplying] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<string | null>(null);
 
   const load = () => listReviews().then(setReviews).catch(console.error);
   useEffect(() => { void load(); }, []);
 
   const reply = async (id: string) => {
     const text = replyText[id]?.trim();
-    if (!text) return;
-    await replyToReview(id, text);
-    setReplyText({ ...replyText, [id]: '' });
-    load();
+    if (!text || replying === id) return;
+    setReplying(id);
+    setReplyError(null);
+    try {
+      await replyToReview(id, text);
+      setReplyText((prev) => ({ ...prev, [id]: '' }));
+      void load();
+    } catch {
+      setReplyError('Could not post reply. Please try again.');
+    } finally {
+      setReplying(null);
+    }
   };
 
   return (
@@ -58,28 +68,34 @@ export default function AdminReviewsPage() {
                 {review.owner_reply}
               </div>
             )}
-            <div className="mt-4 flex flex-col sm:flex-row gap-2">
-              <Input
-                value={replyText[review.id] || ''}
-                onChange={(e) => setReplyText({ ...replyText, [review.id]: e.target.value })}
-                placeholder="Write owner reply..."
-                className="flex-1"
-              />
-              <Button
-                variant="forest"
-                onClick={() => reply(review.id)}
-                leftIcon={<Send size={15} />}
-              >
-                Reply
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => moderateReview(review.id, 'hidden').then(load)}
-                leftIcon={<EyeOff size={15} />}
-                className="text-crimson"
-              >
-                Hide
-              </Button>
+            <div className="mt-4 flex flex-col gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  value={replyText[review.id] || ''}
+                  onChange={(e) => setReplyText({ ...replyText, [review.id]: e.target.value })}
+                  placeholder="Write owner reply..."
+                  className="flex-1"
+                />
+                <Button
+                  variant="forest"
+                  onClick={() => reply(review.id)}
+                  disabled={replying === review.id}
+                  leftIcon={replying === review.id ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                >
+                  {replying === review.id ? 'Posting…' : 'Reply'}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => moderateReview(review.id, 'hidden').then(load)}
+                  leftIcon={<EyeOff size={15} />}
+                  className="text-crimson"
+                >
+                  Hide
+                </Button>
+              </div>
+              {replyError && replying === null && (
+                <p className="text-xs text-crimson">{replyError}</p>
+              )}
             </div>
           </div>
         ))}

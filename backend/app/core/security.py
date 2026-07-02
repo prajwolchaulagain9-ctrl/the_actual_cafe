@@ -290,7 +290,7 @@ async def require_staff(user: User = Depends(get_current_user)) -> User:
 
 
 async def require_waiter(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff}:
+    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff, UserRole.cashier}:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
@@ -300,11 +300,6 @@ async def require_kitchen_staff(user: User = Depends(get_current_user)) -> User:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
-
-async def require_cashier(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.cashier}:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    return user
 
 
 async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:

@@ -11,7 +11,6 @@ const ROLE_LABELS: Record<string, string> = {
   staff: 'Staff',
   waiter: 'Waiter',
   kitchen_staff: 'Kitchen',
-  cashier: 'Cashier',
   customer: 'Customer',
 };
 
@@ -22,11 +21,10 @@ const ROLE_COLORS: Record<string, string> = {
   staff: 'bg-purple-50 text-purple-700 border-purple-200',
   waiter: 'bg-pink-50 text-pink-700 border-pink-200',
   kitchen_staff: 'bg-orange-50 text-orange-700 border-orange-200',
-  cashier: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   customer: 'bg-paper-dark text-ink-soft border-border',
 };
 
-const ALL_ROLES = ['platform_admin', 'cafe_owner', 'admin', 'staff', 'waiter', 'kitchen_staff', 'cashier', 'customer'];
+const ALL_ROLES = ['platform_admin', 'cafe_owner', 'admin', 'staff', 'waiter', 'kitchen_staff', 'customer'];
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });

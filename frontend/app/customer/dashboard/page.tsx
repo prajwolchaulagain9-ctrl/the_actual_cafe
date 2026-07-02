@@ -12,7 +12,7 @@ import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { useRouter } from 'next/navigation';
 import { getMyStreak, type StreakData } from '@/lib/services/streakService';
-import { clearScanSession, getScanSession } from '@/lib/qrSession';
+import { getScanSession } from '@/lib/qrSession';
 import api from '@/lib/api';
 import { listMyOrders, type OrderResponse } from '@/lib/services/orderService';
 
@@ -54,7 +54,7 @@ export default function CustomerDashboardPage() {
           const qrSession = getScanSession();
           if (qrSession) {
             await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
-            clearScanSession();
+            // Do NOT clear the session — CustomerLayout checks it on every navigation.
           }
           return user.name;
         })

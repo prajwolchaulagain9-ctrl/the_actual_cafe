@@ -4,10 +4,11 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
+import { sessionMinutesLeft } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
 import { createOrder, type OrderResponse } from '@/lib/services/orderService';
 import { createReview, listReviews, type Review } from '@/lib/services/reviewService';
@@ -53,7 +54,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const [lastOrder, setLastOrder] = useState<OrderResponse | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [sessionMins, setSessionMins] = useState<number | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +82,19 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [tableId, qrToken, setContext]);
+
+  // QR session countdown — only relevant when there is a tableId (QR-scanned session)
+  useEffect(() => {
+    if (!tableId) return;
+    const check = () => {
+      const mins = sessionMinutesLeft();
+      setSessionMins(mins);
+      if (mins === 0) setSessionExpired(true);
+    };
+    check();
+    const id = setInterval(check, 60_000);
+    return () => clearInterval(id);
+  }, [tableId]);
 
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -137,6 +156,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       });
       setLastOrder(order);
       setLastOrderId(order.id);
+      setReviewSubmitted(false);
       clearCart();
       // keep modal open to show confirmation screen
     } catch (err: unknown) {
@@ -150,10 +170,20 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   };
 
   const submitReview = async () => {
-    if (!reviewText.trim()) return;
-    const review = await createReview({ order_id: lastOrder?.id, rating: reviewRating, comment: reviewText });
-    setReviews((current) => [review, ...current]);
-    setReviewText('');
+    if (!reviewText.trim() || reviewSubmitting || reviewSubmitted) return;
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const review = await createReview({ order_id: lastOrder?.id, rating: reviewRating, comment: reviewText });
+      setReviews((current) => [review, ...current]);
+      setReviewText('');
+      setReviewSubmitted(true);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      setReviewError(msg || 'Could not submit review. Please try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -195,6 +225,35 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           </div>
         </div>
       </header>
+
+      {/* QR session expiry warning banner */}
+      {tableId && sessionMins !== null && sessionMins > 0 && sessionMins <= 15 && (
+        <div className="bg-turmeric-light border-b border-turmeric/40 px-4 py-2 flex items-center gap-2 text-sm font-semibold text-saffron-dark">
+          <AlertTriangle size={15} className="shrink-0" />
+          Table session expires in {sessionMins} min{sessionMins !== 1 ? 's' : ''} — complete your order soon.
+        </div>
+      )}
+
+      {/* QR session expired modal */}
+      {sessionExpired && (
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-6">
+          <div className="bg-paper rounded-2xl border border-border p-6 max-w-sm w-full text-center shadow-2xl">
+            <div className="w-14 h-14 rounded-full bg-turmeric-light flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle size={26} className="text-turmeric" />
+            </div>
+            <h2 className="font-fraunces text-xl font-bold text-ink">Session expired</h2>
+            <p className="text-ink-soft text-sm mt-2">
+              Your table session has ended. Please scan the QR code again to continue ordering.
+            </p>
+            <button
+              onClick={() => router.push('/qr-gate')}
+              className="mt-5 w-full h-12 rounded-xl bg-saffron text-white font-semibold"
+            >
+              Scan QR Code
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="max-w-5xl mx-auto px-4 py-5">
         <div className="relative h-44 md:h-64 rounded-lg overflow-hidden mb-4">
@@ -277,20 +336,29 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         {lastOrder && isLoggedIn && (
           <section className="mt-6 bg-paper border border-border rounded-lg p-4">
             <h2 className="font-jakarta font-bold text-ink flex items-center gap-2"><MessageSquare size={18} /> Review your visit</h2>
-            <div className="flex gap-2 my-3">
-              {[1, 2, 3, 4, 5].map((rating) => (
-                <button key={rating} onClick={() => setReviewRating(rating)} className="min-h-11 min-w-11 rounded-lg bg-paper-dark text-turmeric" aria-label={`${rating} stars`}>
-                  <Star size={18} className={rating <= reviewRating ? 'fill-turmeric mx-auto' : 'mx-auto'} />
+            {reviewSubmitted ? (
+              <p className="mt-3 text-sm text-forest font-semibold">Thanks for your review!</p>
+            ) : (
+              <>
+                <div className="flex gap-2 my-3">
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <button key={rating} onClick={() => setReviewRating(rating)} className="min-h-11 min-w-11 rounded-lg bg-paper-dark text-turmeric" aria-label={`${rating} stars`}>
+                      <Star size={18} className={rating <= reviewRating ? 'fill-turmeric mx-auto' : 'mx-auto'} />
+                    </button>
+                  ))}
+                </div>
+                <textarea value={reviewText} onChange={(event) => setReviewText(event.target.value)} className="w-full min-h-24 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Tell others what stood out." />
+                {reviewError && <p className="mt-2 text-xs text-crimson">{reviewError}</p>}
+                <button onClick={submitReview} disabled={reviewSubmitting} className="mt-3 min-h-11 px-4 rounded-lg bg-forest text-white font-semibold disabled:opacity-60">
+                  {reviewSubmitting ? 'Submitting…' : 'Submit review'}
                 </button>
-              ))}
-            </div>
-            <textarea value={reviewText} onChange={(event) => setReviewText(event.target.value)} className="w-full min-h-24 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Tell others what stood out." />
-            <button onClick={submitReview} className="mt-3 min-h-11 px-4 rounded-lg bg-forest text-white font-semibold">Submit review</button>
+              </>
+            )}
           </section>
         )}
       </section>
 
-      <CartButton itemCount={getTotalItems()} totalPrice={getTotalPrice()} onClick={() => { setCheckoutOpen(true); setSkipLogin(false); setOrderError(null); }} />
+      <CartButton itemCount={getTotalItems()} totalPrice={getTotalPrice()} onClick={() => { setCheckoutOpen(true); setSkipLogin(false); setOrderError(null); setPromo(null); setPromoCode(''); setPromoError(null); setNotes(''); }} />
 
       <AnimatePresence>
         {checkoutOpen && (

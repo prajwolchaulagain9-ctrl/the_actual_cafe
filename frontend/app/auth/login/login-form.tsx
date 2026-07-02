@@ -148,7 +148,6 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
           <span className="text-white font-fraunces text-2xl font-bold">CP</span>
         </div>
         <h1 className="font-fraunces text-[28px] text-ink font-semibold">{cafeName || 'SwadSync'}</h1>
-        <p className="font-devanagari text-ink-soft text-sm mt-1 opacity-85">स्वाद-सिंक</p>
       </div>
 
       {/* Mode toggle */}

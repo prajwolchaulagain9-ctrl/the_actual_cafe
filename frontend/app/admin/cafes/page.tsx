@@ -9,14 +9,13 @@ export default function AdminCafeProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [form, setForm] = useState<CafeProfilePayload>({ name: '', name_ne: '', address: '', phone: '', email: '', description: '' });
+  const [form, setForm] = useState<CafeProfilePayload>({ name: '', address: '', phone: '', email: '', description: '' });
 
   useEffect(() => {
     getCafeProfile()
       .then((profile: CafeProfile) => {
         setForm({
           name: profile.name || '',
-          name_ne: profile.name_ne || '',
           address: profile.address || '',
           phone: profile.phone || '',
           email: profile.email || '',
@@ -62,10 +61,6 @@ export default function AdminCafeProfilePage() {
           <label className="block text-sm font-semibold text-ink">
             Cafe name
             <Input value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1" required />
-          </label>
-          <label className="block text-sm font-semibold text-ink">
-            Cafe name (Nepali)
-            <Input value={form.name_ne || ''} onChange={(e) => setForm({ ...form, name_ne: e.target.value })} className="mt-1 font-devanagari" />
           </label>
           <label className="block text-sm font-semibold text-ink">
             Phone

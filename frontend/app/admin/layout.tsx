@@ -3,6 +3,7 @@ import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { logout as logoutRequest } from '@/lib/services/authService';
 import { logoutRouteForRole } from '@/lib/routes';
 
 const navSections = [
@@ -41,9 +42,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleNavClick = (path: string) => { router.push(path); setMobileNavOpen(false); };
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const role = user?.role;
     const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
+    try { await logoutRequest(); } catch { /* ignore */ }
     logout();
     router.push(logoutRouteForRole(role, cafeLoginToken));
   };

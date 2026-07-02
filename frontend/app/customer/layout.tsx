@@ -27,7 +27,6 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
 
         if (!user.phone && pathname !== COMPLETE_PROFILE_ROUTE) {
           if (!cancelled) {
-            setAuthorized(true);
             router.replace(`${COMPLETE_PROFILE_ROUTE}?next=${encodeURIComponent(pathname)}`);
           }
           return;

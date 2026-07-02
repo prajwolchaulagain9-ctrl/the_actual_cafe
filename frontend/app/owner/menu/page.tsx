@@ -15,10 +15,10 @@ type ApiError = {
 };
 
 const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
-  category_id: '', name_en: '', name_ne: '', description_en: '', description_ne: '',
+  category_id: '', name_en: '', description_en: '',
   price: 0, image_url: null, is_available: true, is_featured: false, preparation_time_mins: 10,
 };
-const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', name_ne: '', sort_order: 0, is_active: true };
+const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', sort_order: 0, is_active: true };
 
 export default function MenuManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -118,9 +118,7 @@ export default function MenuManagementPage() {
         const payload = {
           category_id: finalForm.category_id,
           name_en: finalForm.name_en,
-          name_ne: finalForm.name_ne,
           description_en: finalForm.description_en,
-          description_ne: finalForm.description_ne,
           price: finalForm.price,
           image_url: finalForm.image_url,
           image_public_id: finalForm.image_public_id,
@@ -172,7 +170,6 @@ export default function MenuManagementPage() {
       } else {
         const payload = {
           name_en: catForm.name_en,
-          name_ne: catForm.name_ne,
           sort_order: catForm.sort_order,
           is_active: catForm.is_active,
         };
@@ -271,7 +268,6 @@ export default function MenuManagementPage() {
                 </div>
                 <div className="p-4 flex flex-col flex-1">
                   <h3 className="font-bold text-ink text-sm">{item.name_en}</h3>
-                  <p className="text-ink-soft text-xs mt-0.5">{item.name_ne}</p>
                   <p className="text-xs text-ink-soft mt-1 line-clamp-2">{item.description_en || '—'}</p>
                   <div className="mt-auto pt-3 flex items-center justify-between">
                     <span className="font-bold text-forest">₨ {Number(item.price).toLocaleString()}</span>
@@ -305,7 +301,7 @@ export default function MenuManagementPage() {
             <div key={cat.id} className="bg-paper rounded-2xl border border-border shadow-sm p-4 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-ink">{cat.name_en}</h3>
-                <p className="text-ink-soft text-xs mt-0.5">{cat.name_ne} · Order: {cat.sort_order}</p>
+                <p className="text-ink-soft text-xs mt-0.5">Order: {cat.sort_order}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${cat.is_active ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft'}`}>
@@ -379,34 +375,20 @@ export default function MenuManagementPage() {
                 </select>
               </div>
 
-              {/* Names */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-ink-soft mb-1">Name (English) *</label>
-                  <input value={itemForm.name_en} onChange={e => setItemForm(f => ({ ...f, name_en: e.target.value }))}
-                    placeholder="e.g. Everest Cappuccino"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
-                  <input value={itemForm.name_ne} onChange={e => setItemForm(f => ({ ...f, name_ne: e.target.value }))}
-                    placeholder="e.g. एभरेस्ट क्यापुचिनो"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm font-devanagari" />
-                </div>
+              {/* Name */}
+              <div>
+                <label className="block text-xs font-semibold text-ink-soft mb-1">Name *</label>
+                <input value={itemForm.name_en} onChange={e => setItemForm(f => ({ ...f, name_en: e.target.value }))}
+                  placeholder="e.g. Everest Cappuccino"
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
               </div>
 
-              {/* Descriptions */}
+              {/* Description */}
               <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1">Description (English)</label>
+                <label className="block text-xs font-semibold text-ink-soft mb-1">Description</label>
                 <textarea value={itemForm.description_en || ''} onChange={e => setItemForm(f => ({ ...f, description_en: e.target.value }))}
                   rows={2} placeholder="Short description…"
                   className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1">Description (Nepali)</label>
-                <textarea value={itemForm.description_ne || ''} onChange={e => setItemForm(f => ({ ...f, description_ne: e.target.value }))}
-                  rows={2} placeholder="छोटो विवरण…"
-                  className="w-full px-3 py-2 rounded-xl border border-border focus:border-saffron outline-none text-sm resize-none font-devanagari" />
               </div>
 
               {/* Price & Prep time */}
@@ -467,16 +449,10 @@ export default function MenuManagementPage() {
             </div>
             <div className="p-5 flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1">Name (English) *</label>
+                <label className="block text-xs font-semibold text-ink-soft mb-1">Name *</label>
                 <input value={catForm.name_en} onChange={e => setCatForm(f => ({ ...f, name_en: e.target.value }))}
                   placeholder="e.g. Hot Beverages"
                   className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink-soft mb-1">Name (Nepali)</label>
-                <input value={catForm.name_ne} onChange={e => setCatForm(f => ({ ...f, name_ne: e.target.value }))}
-                  placeholder="e.g. तातो पेय"
-                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm font-devanagari" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Sort Order</label>

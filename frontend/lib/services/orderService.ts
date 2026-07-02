@@ -32,7 +32,6 @@ export interface OrderItemResponse {
   id: string;
   menu_item_id: string;
   name_en: string | null;
-  name_ne: string | null;
   quantity: number;
   unit_price: string;
   subtotal: string;
@@ -117,6 +116,18 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
 // PATCH /api/v1/orders/:id/pay — cashier marks order completed with payment
 export async function payOrder(orderId: string, paymentMethod: PaymentMethod, paymentStatus: PaymentStatus = 'paid'): Promise<OrderResponse> {
   const res = await api.patch(`/orders/${orderId}/pay`, { payment_method: paymentMethod, payment_status: paymentStatus });
+  return res.data;
+}
+
+// DELETE /api/v1/orders/:id/items/:itemId — waiter removes a single item
+export async function removeOrderItem(orderId: string, itemId: string): Promise<OrderResponse> {
+  const res = await api.delete(`/orders/${orderId}/items/${itemId}`);
+  return res.data;
+}
+
+// PATCH /api/v1/orders/:id/items/:itemId — waiter updates item quantity
+export async function updateOrderItemQty(orderId: string, itemId: string, quantity: number): Promise<OrderResponse> {
+  const res = await api.patch(`/orders/${orderId}/items/${itemId}`, { quantity });
   return res.data;
 }
 

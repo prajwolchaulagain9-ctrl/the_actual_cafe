@@ -148,7 +148,6 @@ export default function StaffManagement() {
             <select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm bg-paper">
               <option value="waiter">Waiter</option>
               <option value="kitchen_staff">Kitchen</option>
-              <option value="cashier">Cashier</option>
               {isOwner && <option value="admin">Admin</option>}
             </select>
           </div>
@@ -190,7 +189,6 @@ export default function StaffManagement() {
                         >
                           <option value="waiter">Waiter</option>
                           <option value="kitchen_staff">Kitchen</option>
-                          <option value="cashier">Cashier</option>
                           {isOwner && <option value="admin">Admin</option>}
                         </select>
                     ) : (

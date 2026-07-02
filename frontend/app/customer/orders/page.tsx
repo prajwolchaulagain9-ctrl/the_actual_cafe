@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clock, Navigation, ReceiptText, ShoppingBag } from 'lucide-react';
+import { Clock, Navigation, ReceiptText, RotateCcw, ShoppingBag } from 'lucide-react';
 import { LoadingSkeleton, PriceTag, StatusBadge } from '@/components/shared';
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
+import { useCartStore } from '@/store/cartStore';
+import { getScanSession } from '@/lib/qrSession';
 
 const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> = [
   { label: 'All', value: 'all' },
@@ -27,10 +29,29 @@ function formatDate(value: string): string {
 
 export default function CustomerOrdersPage() {
   const router = useRouter();
+  const { addItem, clearCart, setContext } = useCartStore();
 
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [filter, setFilter] = useState<OrderStatus | 'all' | 'active'>('all');
   const [loading, setLoading] = useState(true);
+
+  const handleReorder = (order: OrderResponse) => {
+    clearCart();
+    const session = getScanSession();
+    setContext({ tableId: session?.tableId ?? null, qrToken: session?.qrToken ?? null });
+    for (const item of order.items) {
+      addItem({
+        id: item.menu_item_id,
+        name: item.name_en ?? 'Item',
+        price: Number(item.unit_price ?? 0),
+        image: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=400',
+        description: '',
+        category: '',
+      }, item.quantity);
+    }
+    const dest = session ? `/customer/tables/${session.tableId}/menu` : '/customer/menu';
+    router.push(dest);
+  };
 
   useEffect(() => {
     listMyOrders()
@@ -150,20 +171,29 @@ export default function CustomerOrdersPage() {
                   </div>
 
                   {/* Footer */}
-                  <div className="border-t border-border pt-3 flex items-center justify-between gap-3">
+                  <div className="border-t border-border pt-3 flex items-center justify-between gap-2">
                     <PriceTag
                       amount={Number(order.grand_total)}
                       className="font-fraunces text-base font-bold text-saffron"
                     />
-                    {active && (
-                      <Link
-                        href={`/menu/track/${order.id}`}
-                        className="flex items-center gap-1.5 bg-saffron text-white rounded-xl px-3 py-2 text-sm font-semibold"
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleReorder(order)}
+                        className="flex items-center gap-1.5 border border-border text-ink-soft rounded-xl px-3 py-2 text-sm font-semibold hover:bg-paper-dark transition-colors"
                       >
-                        <Navigation size={13} />
-                        Track
-                      </Link>
-                    )}
+                        <RotateCcw size={13} />
+                        Reorder
+                      </button>
+                      {active && (
+                        <Link
+                          href={`/menu/track/${order.id}`}
+                          className="flex items-center gap-1.5 bg-saffron text-white rounded-xl px-3 py-2 text-sm font-semibold"
+                        >
+                          <Navigation size={13} />
+                          Track
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

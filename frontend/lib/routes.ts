@@ -1,4 +1,4 @@
-export type AppRole = 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CASHIER' | 'CUSTOMER';
+export type AppRole = 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
 
 export const DASHBOARD_ROUTES = {
   superAdmin: '/super-admin/dashboard',
@@ -16,7 +16,7 @@ export function dashboardRouteForRole(role: AppRole | string | null | undefined)
   // ADMIN = per-cafe admin role
   if (normalized === 'ADMIN') return DASHBOARD_ROUTES.admin;
   if (normalized === 'CAFE_OWNER') return DASHBOARD_ROUTES.owner;
-  if (normalized === 'STAFF' || normalized === 'WAITER' || normalized === 'CASHIER') return DASHBOARD_ROUTES.staff;
+  if (normalized === 'STAFF' || normalized === 'WAITER') return DASHBOARD_ROUTES.staff;
   if (normalized === 'KITCHEN_STAFF') return '/staff/kitchen';
   return DASHBOARD_ROUTES.customer;
 }
@@ -26,7 +26,7 @@ const PLATFORM_ADMIN_LOGIN = process.env.NEXT_PUBLIC_PLATFORM_ADMIN_LOGIN || '/s
 export function logoutRouteForRole(role: string | null | undefined, cafeLoginToken?: string | null): string {
   const normalized = role?.toUpperCase();
   if (normalized === 'PLATFORM_ADMIN') return PLATFORM_ADMIN_LOGIN;
-  if (normalized && ['ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'KITCHEN_STAFF', 'CASHIER'].includes(normalized)) {
+  if (normalized && ['ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'KITCHEN_STAFF'].includes(normalized)) {
     return cafeLoginToken ? `/cafe/${cafeLoginToken}` : '/auth/login';
   }
   return '/qr-gate';

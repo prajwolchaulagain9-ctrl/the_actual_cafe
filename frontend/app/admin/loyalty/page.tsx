@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Gift, Loader2, Save } from 'lucide-react';
+import { Gift, Loader2, Save, X } from 'lucide-react';
 import { getLoyaltyRule, updateLoyaltyRule, type LoyaltyRule } from '@/lib/services/loyaltyService';
 
 export default function AdminLoyaltyPage() {
   const [rule, setRule] = useState<LoyaltyRule | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   useEffect(() => {
     getLoyaltyRule().then(setRule).catch(console.error);
@@ -20,6 +22,8 @@ export default function AdminLoyaltyPage() {
   const save = async () => {
     if (!rule) return;
     setSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
     try {
       setRule(await updateLoyaltyRule({
         name: rule.name,
@@ -31,6 +35,9 @@ export default function AdminLoyaltyPage() {
         points_expire_days: rule.points_expire_days,
         is_active: rule.is_active,
       }));
+      setSaveSuccess(true);
+    } catch {
+      setSaveError('Failed to save. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -94,6 +101,12 @@ export default function AdminLoyaltyPage() {
         >
           {saving ? <Loader2 size={18} className="animate-spin" /> : <><Save size={17} /> Save loyalty rule</>}
         </button>
+        {saveError && (
+          <p className="md:col-span-2 text-sm text-crimson flex items-center gap-1.5"><X size={14} />{saveError}</p>
+        )}
+        {saveSuccess && !saveError && (
+          <p className="md:col-span-2 text-sm text-forest font-semibold">Saved successfully.</p>
+        )}
       </div>
     </div>
   );

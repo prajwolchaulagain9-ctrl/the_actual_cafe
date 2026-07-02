@@ -22,16 +22,15 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const role = user?.role?.toUpperCase();
 
-  const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'CASHIER'].includes(role);
+  const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER'].includes(role);
   const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'KITCHEN_STAFF'].includes(role);
-  const canUseCashier = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'STAFF', 'WAITER', 'CASHIER'].includes(role);
 
   const navItems = [
     ...(canUseService ? [{ label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' }] : []),
     ...(canUseService ? [{ label: 'POS',       icon: LayoutGrid,      path: '/staff/pos' }] : []),
     ...(canUseKitchen ? [{ label: 'Kitchen',   icon: ChefHat,         path: '/staff/kitchen' }] : []),
     ...(canUseService ? [{ label: 'Orders',    icon: ClipboardList,   path: '/staff/orders' }] : []),
-    ...(canUseCashier ? [{ label: 'Cashier',   icon: DollarSign,      path: '/staff/cashier' }] : []),
+    ...(canUseService ? [{ label: 'Cashier',   icon: DollarSign,      path: '/staff/cashier' }] : []),
   ];
 
   const alertNavLabel = canUseService ? 'Orders' : 'Kitchen';

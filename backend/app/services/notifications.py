@@ -77,7 +77,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
     if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return query
-    if user.role in {UserRole.waiter, UserRole.staff, UserRole.cashier}:
+    if user.role in {UserRole.waiter, UserRole.staff}:
         return query.where(Notification.recipient_role == NotificationRecipientRole.waiter)
     if user.role == UserRole.kitchen_staff:
         return query.where(Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
@@ -89,7 +89,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
 def visible_notification_filter(user: User):
     if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
         return True
-    if user.role in {UserRole.waiter, UserRole.staff, UserRole.cashier}:
+    if user.role in {UserRole.waiter, UserRole.staff}:
         return Notification.recipient_role == NotificationRecipientRole.waiter
     if user.role == UserRole.kitchen_staff:
         return Notification.recipient_role == NotificationRecipientRole.kitchen_staff
