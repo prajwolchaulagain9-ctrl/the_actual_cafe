@@ -124,7 +124,7 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
         <NavLinks />
       </div>
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative pb-20 md:pb-0">
+      <main className="flex-1 flex flex-col min-w-0 overflow-auto h-screen relative md:pb-0" style={{ paddingBottom: 'calc(64px + env(safe-area-inset-bottom))' }}>
         <div className="md:hidden h-14 border-b border-border bg-gradient-to-r from-saffron-light to-paper flex items-center justify-between px-4 shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <button onClick={() => setMobileOpen(true)} className="p-2 -ml-1 text-ink rounded-xl hover:bg-paper-dark" aria-label="Open navigation">
@@ -166,19 +166,22 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-paper border-t border-border flex items-center justify-around h-16 z-50 shadow-bottom-bar">
+      <div
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-paper border-t border-border flex items-start justify-around z-50 shadow-bottom-bar"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)', minHeight: 56 }}
+      >
         {navItems.map((item) => (
           <button
             key={item.label}
             onClick={() => router.push(item.path)}
-            className={`relative flex flex-col items-center justify-center w-full h-full gap-1 transition-colors ${
+            className={`relative flex flex-col items-center justify-center flex-1 pt-2 pb-1 gap-0.5 transition-colors min-w-0 ${
               pathname.includes(item.path) ? 'text-saffron' : 'text-ink-soft'
             }`}
           >
-            <item.icon size={20} />
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <item.icon size={19} />
+            <span className="text-[9px] font-semibold leading-none truncate max-w-full px-0.5">{item.label}</span>
             {pendingCount > 0 && item.label === alertNavLabel && (
-              <span className="absolute top-1.5 right-[22%] w-2 h-2 bg-crimson rounded-full" />
+              <span className="absolute top-1.5 right-[20%] w-2 h-2 bg-crimson rounded-full" />
             )}
           </button>
         ))}

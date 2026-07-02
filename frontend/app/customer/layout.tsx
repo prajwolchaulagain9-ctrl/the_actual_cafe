@@ -8,6 +8,8 @@ import { useAuthStore } from '@/store/authStore';
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
+// Pages a logged-in customer can access without an active QR session
+const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', COMPLETE_PROFILE_ROUTE];
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -32,8 +34,10 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           return;
         }
 
-        // Every customer panel page requires an active QR session.
-        if (session || pathname === COMPLETE_PROFILE_ROUTE) {
+        // Menu/table pages require an active QR scan session.
+        // Dashboard, orders, loyalty, and profile are accessible without one.
+        const isSessionFree = SESSION_FREE_ROUTES.some((r) => pathname.startsWith(r));
+        if (session || isSessionFree) {
           if (!cancelled) setAuthorized(true);
           return;
         }

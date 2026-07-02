@@ -5,7 +5,7 @@ export const DASHBOARD_ROUTES = {
   admin: '/admin/dashboard',
   owner: '/owner/dashboard',
   staff: '/staff/dashboard',
-  customer: '/customer/menu',
+  customer: '/customer/dashboard',
 } as const;
 
 export function dashboardRouteForRole(role: AppRole | string | null | undefined): string {

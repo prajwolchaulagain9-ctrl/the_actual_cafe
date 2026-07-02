@@ -84,7 +84,7 @@ export default function POSPage() {
 
   return (
     <div className="flex flex-col md:flex-row h-full absolute inset-0 md:static bg-paper">
-      <div className="flex-1 flex flex-col p-4 overflow-auto pb-[55vh] md:pb-4">
+      <div className="flex-1 flex flex-col p-4 overflow-auto pb-[62vh] md:pb-4">
         <div className="relative flex-1 max-w-md mb-4 shrink-0">
           <input 
             type="text" 
@@ -111,12 +111,13 @@ export default function POSPage() {
         </div>
       </div>
 
-      <div className="w-full md:w-80 lg:w-[400px] bg-paper border-l border-border flex flex-col fixed md:static bottom-16 md:bottom-0 h-[50vh] md:h-full shadow-[0_-10px_30px_rgba(0,0,0,0.1)] md:shadow-none z-30">
+      <div className="w-full md:w-80 lg:w-[400px] bg-paper border-l border-border flex flex-col fixed md:static md:bottom-0 h-[60vh] md:h-full shadow-[0_-10px_30px_rgba(0,0,0,0.1)] md:shadow-none z-30" style={{ bottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
         <div className="h-14 flex items-center px-4 border-b border-border bg-paper-dark shrink-0">
           <h2 className="font-bold text-ink">Current Order</h2>
         </div>
-        
-        <div className="flex-1 overflow-auto p-4 flex flex-col gap-3">
+
+        {/* Cart items — scrollable */}
+        <div className="flex-1 overflow-auto p-4 flex flex-col gap-3 min-h-0">
           {items.map(item => (
             <div key={item.id} className="flex justify-between items-start bg-paper rounded-lg p-3 border border-border">
               <div className="flex flex-col">
@@ -133,7 +134,8 @@ export default function POSPage() {
           {items.length === 0 && <div className="m-auto text-ink-soft text-sm">No items in order.</div>}
         </div>
 
-        <div className="p-4 border-t border-border bg-paper-dark shrink-0 pb-safe md:pb-4">
+        {/* Footer — scrollable on mobile so table select is never hidden */}
+        <div className="overflow-auto shrink-0 max-h-[55%] md:max-h-none p-4 border-t border-border bg-paper-dark" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
           <div className="mb-3 grid grid-cols-2 gap-2">
             {(['takeaway', 'dine_in'] as OrderType[]).map((type) => (
               <button
@@ -146,10 +148,14 @@ export default function POSPage() {
             ))}
           </div>
           {orderType === 'dine_in' && (
-            <select value={tableId} onChange={(event) => setTableId(event.target.value)} className="mb-3 h-11 w-full rounded-lg border border-border bg-paper px-3 text-sm outline-none focus:border-saffron">
-              <option value="">Select table</option>
+            <select
+              value={tableId}
+              onChange={(event) => setTableId(event.target.value)}
+              className="mb-3 h-11 w-full rounded-lg border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
+            >
+              <option value="">Select table…</option>
               {tables.map((table) => (
-                <option key={table.id} value={table.id}>{table.name}{table.floor ? ` - ${table.floor}` : ''}</option>
+                <option key={table.id} value={table.id}>{table.name}{table.floor ? ` — ${table.floor}` : ''}</option>
               ))}
             </select>
           )}
@@ -157,13 +163,13 @@ export default function POSPage() {
             value={notes}
             onChange={(event) => setNotes(event.target.value.slice(0, 300))}
             placeholder="Order notes"
-            className="mb-3 h-20 w-full resize-none rounded-lg border border-border bg-paper p-3 text-sm outline-none focus:border-saffron"
+            className="mb-3 h-16 w-full resize-none rounded-lg border border-border bg-paper p-3 text-sm outline-none focus:border-saffron"
           />
-          <div className="flex justify-between mb-4 items-end">
+          <div className="flex justify-between mb-3 items-end">
             <span className="font-bold text-ink text-lg">Total</span>
             <PriceTag amount={getTotalPrice()} className="text-2xl font-bold" />
           </div>
-          <button 
+          <button
             disabled={items.length === 0 || submitting}
             onClick={handleCheckout}
             className="w-full h-[52px] bg-forest text-white rounded-xl font-bold text-lg disabled:opacity-50 transition-colors active:bg-forest-dark"
