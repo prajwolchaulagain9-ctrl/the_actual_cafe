@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.cafes import _generate_slug, create_cafe_owner_account
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.security import require_platform_admin
+from app.core.security import hash_password, remember_password, require_platform_admin
 from app.models.domain import (
     AuditStatus,
     Cafe,
@@ -88,12 +88,15 @@ async def approve_cafe_request(
         )
         db.add(cafe)
         await db.flush()
+        owner_password_hash = hash_password(payload.temp_password)
         existing_user.cafe_id = cafe.id
         existing_user.role = UserRole.cafe_owner
         existing_user.name = cafe_request.owner_name.strip()
         existing_user.phone = cafe_request.owner_phone
+        existing_user.password_hash = owner_password_hash
         existing_user.is_active = True
         owner = existing_user
+        await remember_password(db, owner, owner_password_hash)
         settings_row = CafeSettings(
             cafe_id=cafe.id,
             cafe_name=cafe_request.cafe_name.strip(),
@@ -135,7 +138,7 @@ async def approve_cafe_request(
             login_url=login_url,
             admin_login_token=admin_login_token,
             login_email=cafe_request.owner_email,
-            temporary_password=payload.temp_password if not existing_user else None,
+            temporary_password=payload.temp_password,
             admin_message=payload.message,
         )
     )

@@ -34,7 +34,10 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return pwd_context.verify(password, password_hash)
+    try:
+        return pwd_context.verify(password, password_hash)
+    except (TypeError, ValueError):
+        return False
 
 
 def hash_token(token: str) -> str:
@@ -338,3 +341,4 @@ async def require_customer(user: User = Depends(get_current_user)) -> User:
 
 def user_is_platform_admin(user: User) -> bool:
     return user.role == UserRole.platform_admin
+

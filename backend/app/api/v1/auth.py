@@ -119,7 +119,7 @@ async def login(
 
     # Find an active user with matching password. With the unique constraint removed,
     # the same email can own multiple cafes — try each account until one matches.
-    dummy_hash = "$2b$12$abcdefghijklmnopqrstuu5TkHbNRq6FzXmPJGt0kOg4Q2SG0KjK"
+    dummy_hash = "$2b$12$C6UzMDM.H6dfI/f/IKcEeOwrT9P9G9pQf/r1ANeL15Wl6Lw2QbZaa"
     user: User | None = None
     matched = False
     locked_known: User | None = None
@@ -665,3 +665,4 @@ async def reset_password_otp(
     await write_audit_log(db, request=request, action="auth.password_reset_otp", status=AuditStatus.success, actor=user)
     await db.commit()
     return AuthMessageResponse(message="Password reset successfully. Please log in.")
+
