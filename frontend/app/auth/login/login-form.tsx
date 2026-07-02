@@ -97,13 +97,18 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
 
       // Re-record scan for streak if user came via QR (await so streak commits before dashboard loads)
       const qrSession = getScanSession();
+      let postLoginRoute = dashboardRouteForRole(uppercaseRole);
       if (qrSession) {
         await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
-        clearScanSession();
+        // Keep the QR session alive so CustomerLayout can verify access.
+        // Redirect back to the specific table menu rather than the generic customer route.
+        if (uppercaseRole === 'CUSTOMER') {
+          postLoginRoute = `/customer/tables/${qrSession.tableId}/menu`;
+        }
       }
 
       setTimeout(() => {
-        router.push(dashboardRouteForRole(uppercaseRole));
+        router.push(postLoginRoute);
       }, 800);
     } catch (err) {
       const detail = (err as AuthError).response?.data?.detail;
