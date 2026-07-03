@@ -86,10 +86,20 @@ function printBill(order: OrderResponse, cafe: CafeProfile) {
     .sum-row td{padding:2px 3px}
     .grand td{font-weight:bold;font-size:13px;border-top:2px solid #111;padding-top:4px}
     .words{font-size:10px;margin-top:5px;font-style:italic}
-    @media print{@page{margin:3mm}body{padding:4px}}
+    .no-print{text-align:center;padding-bottom:12px;border-bottom:1px dashed #ccc;margin-bottom:12px}
+    .print-btn{background:#111;color:#fff;border:none;padding:8px 16px;font-size:13px;border-radius:6px;cursor:pointer;font-family:inherit;font-weight:bold}
+    .print-btn:hover{background:#333}
+    @media print{
+      @page{margin:3mm}
+      body{padding:4px}
+      .no-print{display:none !important}
+    }
   </style>
 </head>
 <body>
+  <div class="no-print">
+    <button class="print-btn" onclick="window.print()">🖨️ Print Bill</button>
+  </div>
   <div class="c">
     <p class="cafe-name">${cafe.name}</p>
     ${cafe.address   ? `<p>${cafe.address}</p>`              : ''}
@@ -138,7 +148,7 @@ function printBill(order: OrderResponse, cafe: CafeProfile) {
     <p>Thank you for visiting ${cafe.name}!</p>
   </div>
 
-  <script>window.onload=function(){window.print();window.onafterprint=function(){window.close();}}</script>
+  <script>window.onafterprint=function(){window.close();}</script>
 </body>
 </html>`;
 
