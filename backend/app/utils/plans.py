@@ -48,10 +48,11 @@ def sync_plan_status(cafe: Cafe) -> None:
 
 
 def extend_plan(cafe: Cafe, days: int, tier: str | None = None) -> None:
-    base = utc_now()
-    if cafe.plan_expires_at and ensure_aware(cafe.plan_expires_at) > base:
-        base = ensure_aware(cafe.plan_expires_at)
-    cafe.plan_expires_at = base + timedelta(days=days)
+    if days > 0:
+        base = utc_now()
+        if cafe.plan_expires_at and ensure_aware(cafe.plan_expires_at) > base:
+            base = ensure_aware(cafe.plan_expires_at)
+        cafe.plan_expires_at = base + timedelta(days=days)
+        cafe.is_active = True
     if tier:
         cafe.plan_tier = tier
-    cafe.is_active = True

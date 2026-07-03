@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
-import { deleteCafe, listCafes, rechargeCafe, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
+import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
+import ManagePlanModal from '@/components/shared/ManagePlanModal';
 
 type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
@@ -47,10 +48,8 @@ export default function SuperAdminCafesPage() {
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<CafeListItem | null>(null);
 
-  // Recharge modal
-  const [rechargeTarget, setRechargeTarget] = useState<CafeListItem | null>(null);
-  const [rechargeDays, setRechargeDays] = useState('30');
-  const [rechargeTier, setRechargeTier] = useState('growth');
+  // Manage plan modal
+  const [managePlanTarget, setManagePlanTarget] = useState<CafeListItem | null>(null);
 
   // Copy URL state (keyed by cafe id)
   const [copiedCafeId, setCopiedCafeId] = useState<string | null>(null);
@@ -142,28 +141,6 @@ export default function SuperAdminCafesPage() {
   };
 
 
-  const handleRecharge = async () => {
-    if (!rechargeTarget) return;
-    const days = Number(rechargeDays);
-    if (!Number.isFinite(days) || days <= 0) {
-      setError('Enter a valid number of recharge days.');
-      return;
-    }
-    setActionLoading(`recharge-${rechargeTarget.id}`);
-    setError(null);
-    try {
-      const updated = await rechargeCafe(rechargeTarget.id, { days, tier: rechargeTier });
-      setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
-      setRechargeTarget(null);
-      setRechargeDays('30');
-      setRechargeTier('growth');
-    } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Recharge failed.');
-    } finally {
-      setActionLoading(null);
-    }
-  };
   const handleToggle = async (cafe: CafeListItem) => {
     setActionLoading(cafe.id);
     try {
@@ -291,12 +268,11 @@ export default function SuperAdminCafesPage() {
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-2 flex-wrap">
                             <button
-                              onClick={() => { setRechargeTarget(cafe); setRechargeDays('30'); setRechargeTier(cafe.plan_tier || 'growth'); }}
-                              disabled={actionLoading === `recharge-${cafe.id}`}
-                              className="min-h-8 rounded-lg border border-forest/30 px-2.5 text-xs font-semibold text-forest inline-flex items-center gap-1 hover:bg-forest-light transition-colors disabled:opacity-60"
-                              title="Recharge subscription"
+                              onClick={() => setManagePlanTarget(cafe)}
+                              className="min-h-8 rounded-lg border border-saffron/30 px-2.5 text-xs font-semibold text-saffron inline-flex items-center gap-1 hover:bg-saffron/5 transition-colors"
+                              title="Manage plan & recharge"
                             >
-                              {actionLoading === `recharge-${cafe.id}` ? <Loader2 size={13} className="animate-spin" /> : <WalletCards size={13} />} Recharge
+                              <WalletCards size={13} /> Manage Plan
                             </button>
                             <button
                               onClick={() => copyUrl(cafe)}
@@ -540,58 +516,16 @@ export default function SuperAdminCafesPage() {
         </div>
       )}
 
-      {/* -- Recharge modal -- */}
-      {rechargeTarget && (
-        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-paper rounded-xl border border-border p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-ink">Recharge {rechargeTarget.name}</h2>
-            <p className="mt-1.5 text-sm text-ink-soft">
-              Add subscription days and set the plan tier. Recharging reactivates the cafe automatically.
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {['30', '60', '90'].map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  onClick={() => setRechargeDays(days)}
-                  className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${rechargeDays === days ? 'border-forest bg-forest text-white' : 'border-border text-ink hover:bg-paper-dark'}`}
-                >
-                  {days} days
-                </button>
-              ))}
-            </div>
-            <label className="mt-4 block text-xs font-bold text-ink-soft uppercase tracking-wide">Custom days</label>
-            <input
-              type="number"
-              min="1"
-              max="3650"
-              value={rechargeDays}
-              onChange={(e) => setRechargeDays(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-forest text-sm"
-            />
-            <label className="mt-4 block text-xs font-bold text-ink-soft uppercase tracking-wide">Tier</label>
-            <select
-              value={rechargeTier}
-              onChange={(e) => setRechargeTier(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-border px-3 outline-none focus:border-forest text-sm bg-paper"
-            >
-              <option value="trial">Trial</option>
-              <option value="starter">Starter</option>
-              <option value="growth">Growth</option>
-              <option value="business">Business</option>
-            </select>
-            <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setRechargeTarget(null)} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-ink">Cancel</button>
-              <button
-                onClick={handleRecharge}
-                disabled={actionLoading === `recharge-${rechargeTarget.id}`}
-                className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white flex items-center gap-2 disabled:opacity-60 hover:bg-forest-dark transition-colors"
-              >
-                {actionLoading === `recharge-${rechargeTarget.id}` ? <Loader2 size={16} className="animate-spin" /> : <WalletCards size={16} />} Recharge
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Manage Plan Modal */}
+      {managePlanTarget && (
+        <ManagePlanModal
+          cafe={managePlanTarget}
+          onClose={() => setManagePlanTarget(null)}
+          onSaved={(updated) => {
+            setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
+            setManagePlanTarget(null);
+          }}
+        />
       )}
       {/* ── Delete modal ── */}
       {deleteTarget && (

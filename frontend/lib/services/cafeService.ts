@@ -96,8 +96,11 @@ export async function resendWelcomeEmail(cafeId: string): Promise<void> {
   await api.post(`/platform/cafes/${cafeId}/resend-welcome`);
 }
 
-export async function rechargeCafe(cafeId: string, payload: { days: number; tier?: string }): Promise<CafeListItem> {
-  const res = await api.post(`/platform/cafes/${cafeId}/recharge`, payload);
+export async function rechargeCafe(
+  cafeId: string,
+  payload: { days?: number; tier?: string },
+): Promise<CafeListItem> {
+  const res = await api.post(`/platform/cafes/${cafeId}/recharge`, { days: 0, ...payload });
   return res.data;
 }
 

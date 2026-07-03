@@ -352,7 +352,7 @@ async def list_cafes(
 
 
 class CafeRechargeRequest(BaseModel):
-    days: int
+    days: int = 0  # 0 = tier change only; > 0 = extend expiry
     tier: str | None = None
 
 
@@ -364,8 +364,10 @@ async def recharge_cafe(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_platform_admin),
 ) -> CafeListItem:
-    if payload.days <= 0 or payload.days > 3650:
-        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Days must be between 1 and 3650."})
+    if payload.days < 0 or payload.days > 3650:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Days must be between 0 and 3650."})
+    if payload.days == 0 and not payload.tier:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Provide at least a tier or days > 0."})
     tier = payload.tier.lower().strip() if payload.tier else None
     if tier and tier not in PLAN_TIERS:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Tier must be trial, starter, growth, or business."})
@@ -383,7 +385,7 @@ async def recharge_cafe(
     await write_audit_log(
         db,
         request=request,
-        action="cafe.recharged",
+        action="cafe.recharged" if payload.days > 0 else "cafe.plan_tier_changed",
         status=AuditStatus.success,
         actor=current_user,
         resource_type="cafe",
