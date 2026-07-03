@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -194,15 +194,16 @@ async def get_dashboard_overview(
 
     # 7-day sparkline
     seven_days_ago = today_start - timedelta(days=6)
+    order_day = func.date_trunc(literal_column("'day'"), Order.created_at)
     spark_rows = (await db.execute(
         select(
-            func.date_trunc('day', Order.created_at).label("day"),
+            order_day.label("day"),
             func.count(Order.id).label("orders"),
             func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
         )
         .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= seven_days_ago)
-        .group_by(func.date_trunc('day', Order.created_at))
-        .order_by(func.date_trunc('day', Order.created_at))
+        .group_by(order_day)
+        .order_by(order_day)
     )).all()
 
     # Fill missing days
