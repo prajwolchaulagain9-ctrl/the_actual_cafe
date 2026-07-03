@@ -151,10 +151,10 @@ async def describe_unavailable_items(db: AsyncSession, menu_ids: list[uuid.UUID]
     return "One or more items in your cart are no longer available. Please update your cart."
 
 
-async def next_bill_number(db: AsyncSession, cafe_id: uuid.UUID) -> str:
+async def next_bill_number(db: AsyncSession) -> str:
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
     year = datetime.now(UTC).year
-    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None), Order.cafe_id == cafe_id))
+    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
     return f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
 
 
@@ -498,7 +498,7 @@ async def pay_order(
             order.discount_code = discount.id
             await recalculate_order(db, order)
         if not order.bill_number:
-            order.bill_number = await next_bill_number(db, order.cafe_id)
+            order.bill_number = await next_bill_number(db)
         order.payment_method = payload.payment_method
         order.payment_status = payload.payment_status
         order.status = OrderStatus.completed
