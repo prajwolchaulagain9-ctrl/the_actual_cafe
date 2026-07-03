@@ -14,6 +14,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { listCustomers, type Customer } from '@/lib/services/customerService';
+import FeatureGate from '@/components/shared/FeatureGate';
 
 // ─── Khata Modal ─────────────────────────────────────────────────────────────
 
@@ -395,7 +396,7 @@ type ModalState =
   | { type: 'detail'; customer: Customer }
   | { type: 'khata'; customer: Customer; tab: 'charge' | 'payment' };
 
-export default function CustomerAnalyticsPage() {
+function CustomersContent() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ModalState>({ type: 'none' });
@@ -552,5 +553,13 @@ export default function CustomerAnalyticsPage() {
         />
       )}
     </>
+  );
+}
+
+export default function CustomerAnalyticsPage() {
+  return (
+    <FeatureGate feature="customers">
+      <CustomersContent />
+    </FeatureGate>
   );
 }

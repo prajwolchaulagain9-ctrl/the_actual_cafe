@@ -3,13 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Plus, Ticket, Trash2 } from 'lucide-react';
 import {
-  createDiscount,
-  deleteDiscount,
-  listDiscounts,
-  updateDiscount,
-  type Discount,
-  type DiscountPayload,
+  createDiscount, deleteDiscount, listDiscounts, updateDiscount,
+  type Discount, type DiscountPayload,
 } from '@/lib/services/discountService';
+import FeatureGate from '@/components/shared/FeatureGate';
 
 function todayLocal(offsetDays = 0): string {
   const d = new Date();
@@ -18,17 +15,12 @@ function todayLocal(offsetDays = 0): string {
 }
 
 const EMPTY: DiscountPayload = {
-  code: '',
-  type: 'percentage',
-  value: 10,
-  min_order: 0,
-  max_uses: null,
-  valid_from: todayLocal(),
-  valid_to: todayLocal(90),
-  is_active: true,
+  code: '', type: 'percentage', value: 10,
+  min_order: 0, max_uses: null,
+  valid_from: todayLocal(), valid_to: todayLocal(90), is_active: true,
 };
 
-export default function OwnerCouponsPage() {
+function CouponsContent() {
   const [coupons, setCoupons] = useState<Discount[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -39,13 +31,11 @@ export default function OwnerCouponsPage() {
     setLoading(true);
     listDiscounts().then(setCoupons).catch(console.error).finally(() => setLoading(false));
   };
-
   useEffect(load, []);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSaving(true);
-    setError(null);
+    setSaving(true); setError(null);
     try {
       await createDiscount({
         ...form,
@@ -54,14 +44,11 @@ export default function OwnerCouponsPage() {
         valid_to: new Date(form.valid_to).toISOString(),
         max_uses: form.max_uses ? Number(form.max_uses) : null,
       });
-      setForm(EMPTY);
-      load();
+      setForm(EMPTY); load();
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
       setError(detail || 'Could not create coupon.');
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
   const toggle = async (coupon: Discount) => {
@@ -71,98 +58,170 @@ export default function OwnerCouponsPage() {
 
   const remove = async (coupon: Discount) => {
     if (!confirm(`Delete coupon ${coupon.code}?`)) return;
-    await deleteDiscount(coupon.id);
-    load();
+    await deleteDiscount(coupon.id); load();
   };
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20 font-jakarta">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-ink font-fraunces flex items-center gap-2"><Ticket size={22} className="text-saffron" /> Coupons</h1>
-        <p className="text-sm text-ink-soft mt-1">Create promo codes customers can apply at checkout.</p>
+      {/* Header */}
+      <div className="flex items-center gap-3 mb-7">
+        <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
+          <Ticket size={19} className="text-purple-600" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-ink font-fraunces">Coupons & Discounts</h1>
+          <p className="text-sm text-ink-soft mt-0.5">Create promo codes customers can apply at checkout.</p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
-        <form onSubmit={submit} className="bg-paper border border-border rounded-2xl p-5 h-fit">
-          <h2 className="font-jakarta font-bold text-ink mb-4 flex items-center gap-2"><Plus size={18} /> New coupon</h2>
-          <label className="block mb-3 text-sm font-semibold text-ink">
-            Code
-            <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="WELCOME10" className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron uppercase" required />
-          </label>
-          <div className="grid grid-cols-2 gap-3 mb-3">
-            <label className="block text-sm font-semibold text-ink">
-              Type
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as DiscountPayload['type'] })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron">
-                <option value="percentage">Percentage %</option>
-                <option value="flat">Flat Rs</option>
-              </select>
-            </label>
-            <label className="block text-sm font-semibold text-ink">
-              Value
-              <input type="number" min={0.01} step="0.01" value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" required />
-            </label>
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5">
+        {/* Create form */}
+        <form onSubmit={submit} className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden h-fit">
+          <div className="px-5 py-4 border-b border-border">
+            <h2 className="font-semibold text-ink text-sm flex items-center gap-2"><Plus size={15} /> New Coupon</h2>
           </div>
-          <div className="grid grid-cols-2 gap-3 mb-3">
-            <label className="block text-sm font-semibold text-ink">
-              Min order (Rs)
-              <input type="number" min={0} step="0.01" value={form.min_order} onChange={(e) => setForm({ ...form, min_order: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
-            </label>
-            <label className="block text-sm font-semibold text-ink">
-              Max uses
-              <input type="number" min={1} value={form.max_uses ?? ''} onChange={(e) => setForm({ ...form, max_uses: e.target.value ? Number(e.target.value) : null })} placeholder="∞" className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" />
-            </label>
+          <div className="p-5 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Code *</label>
+              <input
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                placeholder="WELCOME10"
+                className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm uppercase bg-paper text-ink transition-colors"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Type</label>
+                <select
+                  value={form.type}
+                  onChange={(e) => setForm({ ...form, type: e.target.value as DiscountPayload['type'] })}
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                >
+                  <option value="percentage">Percentage %</option>
+                  <option value="flat">Flat Rs.</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Value *</label>
+                <input
+                  type="number" min={0.01} step="0.01" value={form.value}
+                  onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                  required
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Min Order (Rs)</label>
+                <input
+                  type="number" min={0} step="0.01" value={form.min_order}
+                  onChange={(e) => setForm({ ...form, min_order: Number(e.target.value) })}
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Max Uses</label>
+                <input
+                  type="number" min={1} value={form.max_uses ?? ''}
+                  onChange={(e) => setForm({ ...form, max_uses: e.target.value ? Number(e.target.value) : null })}
+                  placeholder="∞"
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Valid From *</label>
+                <input
+                  type="date" value={form.valid_from}
+                  onChange={(e) => setForm({ ...form, valid_from: e.target.value })}
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">Valid To *</label>
+                <input
+                  type="date" value={form.valid_to}
+                  onChange={(e) => setForm({ ...form, valid_to: e.target.value })}
+                  className="h-11 w-full rounded-xl border border-border px-3 outline-none focus:border-saffron text-sm bg-paper text-ink transition-colors"
+                  required
+                />
+              </div>
+            </div>
+            {error && <p className="text-sm text-crimson">{error}</p>}
+            <button
+              disabled={saving}
+              className="h-11 w-full rounded-xl bg-saffron text-white font-semibold text-sm flex items-center justify-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+              {saving ? 'Creating…' : 'Create Coupon'}
+            </button>
           </div>
-          <div className="grid grid-cols-2 gap-3 mb-4">
-            <label className="block text-sm font-semibold text-ink">
-              Valid from
-              <input type="date" value={form.valid_from} onChange={(e) => setForm({ ...form, valid_from: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" required />
-            </label>
-            <label className="block text-sm font-semibold text-ink">
-              Valid to
-              <input type="date" value={form.valid_to} onChange={(e) => setForm({ ...form, valid_to: e.target.value })} className="mt-1 h-11 w-full rounded-2xl border border-border px-3 outline-none focus:border-saffron" required />
-            </label>
-          </div>
-          {error && <p className="mb-3 text-sm text-crimson">{error}</p>}
-          <button disabled={saving} className="min-h-11 w-full rounded-2xl bg-saffron text-white font-semibold flex items-center justify-center">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : 'Create coupon'}
-          </button>
         </form>
 
-        <div className="bg-paper border border-border rounded-2xl overflow-hidden">
+        {/* Coupons list */}
+        <div className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <span className="font-semibold text-ink text-sm">Active Coupons</span>
+            <span className="text-[11px] font-bold text-ink-soft/60 uppercase tracking-widest">{coupons.length} total</span>
+          </div>
           {loading ? (
-            <div className="p-8 flex items-center justify-center text-ink-soft"><Loader2 size={20} className="animate-spin mr-2" /> Loading…</div>
+            <div className="p-10 flex items-center justify-center text-ink-soft">
+              <Loader2 size={20} className="animate-spin text-saffron mr-2" /> Loading…
+            </div>
           ) : coupons.length === 0 ? (
-            <div className="p-8 text-center text-ink-soft">No coupons yet.</div>
+            <div className="p-12 text-center">
+              <Ticket size={28} className="mx-auto mb-3 text-ink-soft/30" />
+              <p className="font-semibold text-ink">No coupons yet</p>
+              <p className="text-sm text-ink-soft mt-1">Create your first coupon on the left.</p>
+            </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-paper-dark text-ink-soft">
+              <table className="w-full text-sm min-w-[600px]">
+                <thead className="bg-paper-dark border-b border-border">
                   <tr>
-                    <th className="text-left p-3 font-semibold">Code</th>
-                    <th className="text-left p-3 font-semibold">Discount</th>
-                    <th className="text-right p-3 font-semibold">Min</th>
-                    <th className="text-right p-3 font-semibold">Used</th>
-                    <th className="text-left p-3 font-semibold">Expires</th>
-                    <th className="text-right p-3 font-semibold">Status</th>
-                    <th className="p-3" />
+                    {['Code', 'Discount', 'Min Order', 'Uses', 'Expires', 'Status', ''].map((h) => (
+                      <th key={h} className={`px-4 py-3 text-[10px] font-bold text-ink-soft uppercase tracking-wider ${h === '' || h === 'Status' || h === 'Uses' ? 'text-right' : 'text-left'}`}>
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {coupons.map((c) => (
-                    <tr key={c.id} className="border-t border-border">
-                      <td className="p-3 font-bold text-ink">{c.code}</td>
-                      <td className="p-3 text-ink-soft">{c.type === 'percentage' ? `${Number(c.value)}%` : `Rs ${Number(c.value)}`}</td>
-                      <td className="p-3 text-right text-ink-soft">Rs {Number(c.min_order)}</td>
-                      <td className="p-3 text-right text-ink-soft">{c.uses_count}{c.max_uses ? ` / ${c.max_uses}` : ''}</td>
-                      <td className="p-3 text-ink-soft">{new Date(c.valid_to).toLocaleDateString()}</td>
-                      <td className="p-3 text-right">
-                        <button onClick={() => toggle(c)} className={`min-h-8 px-3 rounded-2xl text-xs font-bold ${c.is_active ? 'bg-forest-light text-forest' : 'bg-crimson-light text-crimson'}`}>
+                    <tr key={c.id} className="border-b border-border last:border-0 hover:bg-paper-dark/40 transition-colors">
+                      <td className="px-4 py-3 font-bold text-ink font-mono tracking-wide">{c.code}</td>
+                      <td className="px-4 py-3 text-ink font-semibold">
+                        {c.type === 'percentage' ? `${Number(c.value)}% off` : `Rs. ${Number(c.value)} off`}
+                      </td>
+                      <td className="px-4 py-3 text-ink-soft">Rs. {Number(c.min_order)}</td>
+                      <td className="px-4 py-3 text-right text-ink-soft">
+                        {c.uses_count}{c.max_uses ? ` / ${c.max_uses}` : ''}
+                      </td>
+                      <td className="px-4 py-3 text-ink-soft">
+                        {new Date(c.valid_to).toLocaleDateString('en-NP', { day: 'numeric', month: 'short', year: '2-digit' })}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => toggle(c)}
+                          className={`h-7 px-2.5 rounded-full text-[10px] font-bold uppercase tracking-wide transition-colors ${
+                            c.is_active ? 'bg-forest/10 text-forest hover:bg-forest/20' : 'bg-crimson/10 text-crimson hover:bg-crimson/20'
+                          }`}
+                        >
                           {c.is_active ? 'Active' : 'Inactive'}
                         </button>
                       </td>
-                      <td className="p-3 text-right">
-                        <button onClick={() => remove(c)} aria-label={`Delete ${c.code}`} className="min-h-8 min-w-8 rounded-2xl text-crimson hover:bg-crimson-light inline-flex items-center justify-center">
-                          <Trash2 size={16} />
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => remove(c)}
+                          aria-label={`Delete ${c.code}`}
+                          className="p-1.5 rounded-lg text-ink-soft hover:text-crimson hover:bg-crimson/10 transition-colors"
+                        >
+                          <Trash2 size={15} />
                         </button>
                       </td>
                     </tr>
@@ -174,5 +233,13 @@ export default function OwnerCouponsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OwnerCouponsPage() {
+  return (
+    <FeatureGate feature="coupons">
+      <CouponsContent />
+    </FeatureGate>
   );
 }

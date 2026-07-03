@@ -1,109 +1,78 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { Clock, DollarSign, Loader2, Package, Receipt, Star, TrendingUp, Users } from 'lucide-react';
-import { PriceTag } from '@/components/shared';
 import {
-  getDailyTrend,
-  getHourlyHeatmap,
-  getItemReport,
-  getPaymentReport,
-  getReportSummary,
-  getReviewStats,
-  type DailyTrendRow,
-  type HourlyReportRow,
-  type ItemReportRow,
-  type PaymentReportRow,
-  type ReportSummary,
-  type ReviewStats,
-} from '@/lib/services/reportService';
+  ArrowRight, ArrowUpRight, ArrowDownRight, BarChart3, Clock,
+  DollarSign, Flame, Loader2, Package, QrCode, RefreshCw,
+  ShoppingBag, Star, TrendingUp, Users, Utensils,
+} from 'lucide-react';
+import { getDashboardOverview, type DashboardOverview } from '@/lib/services/cafeService';
+import { PriceTag } from '@/components/shared';
 
-function money(value: number | string): number {
-  return Number(value || 0);
+function pctChange(today: number, yesterday: number): number | null {
+  if (yesterday === 0) return today > 0 ? 100 : null;
+  return Math.round(((today - yesterday) / yesterday) * 100);
 }
 
-const formatDay = (day: string) => {
-  const d = new Date(day);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-};
+function DeltaBadge({ today, yesterday }: { today: number; yesterday: number }) {
+  const pct = pctChange(today, yesterday);
+  if (pct === null) return null;
+  const up = pct >= 0;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded-full ${up ? 'bg-forest/10 text-forest' : 'bg-crimson/10 text-crimson'}`}>
+      {up ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+      {Math.abs(pct)}%
+    </span>
+  );
+}
 
-const STAR_COLORS = ['', '#EF4444', '#F97316', '#F59E0B', '#84CC16', '#22C55E'];
+const QUICK_LINKS = [
+  { label: 'Analytics', icon: BarChart3, path: '/owner/analytics', color: 'text-saffron', bg: 'bg-saffron/10' },
+  { label: 'Menu', icon: Utensils, path: '/owner/menu', color: 'text-forest', bg: 'bg-forest/10' },
+  { label: 'Tables & QR', icon: QrCode, path: '/owner/tables', color: 'text-blue-600', bg: 'bg-blue-50' },
+  { label: 'Reviews', icon: Star, path: '/owner/reviews', color: 'text-purple-600', bg: 'bg-purple-50' },
+];
 
 export default function OwnerDashboardPage() {
-  const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [payments, setPayments] = useState<PaymentReportRow[]>([]);
-  const [items, setItems] = useState<ItemReportRow[]>([]);
-  const [hourly, setHourly] = useState<HourlyReportRow[]>([]);
-  const [dailyTrend, setDailyTrend] = useState<DailyTrendRow[]>([]);
-  const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
+  const router = useRouter();
+  const [data, setData] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+
+  const load = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    try {
+      const overview = await getDashboardOverview();
+      setData(overview);
+      setLastRefresh(new Date());
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    Promise.all([
-      getReportSummary(),
-      getPaymentReport(),
-      getItemReport(),
-      getHourlyHeatmap(),
-      getDailyTrend(30),
-      getReviewStats().catch(() => null),
-    ])
-      .then(([summaryRow, paymentRows, itemRows, hourlyRows, dtRows, rs]) => {
-        setSummary(summaryRow);
-        setPayments(paymentRows);
-        setItems(itemRows);
-        setHourly(hourlyRows);
-        setDailyTrend(dtRows);
-        setReviewStats(rs);
-      })
-      .finally(() => setLoading(false));
+    load();
+    // Auto-refresh every 2 minutes
+    const id = setInterval(() => load(false), 120_000);
+    return () => clearInterval(id);
   }, []);
 
-  const paymentChartRows = payments.map((row) => ({
-    name: row.payment_method ? row.payment_method.replace('_', ' ') : 'Unpaid',
-    total: money(row.total),
-  }));
-
-  const hourlyRows = useMemo(() => {
-    const map = new Map(hourly.map((row) => [row.hour, row.orders]));
-    return Array.from({ length: 24 }, (_, hour) => ({ hour: `${hour}:00`, orders: map.get(hour) || 0 }));
-  }, [hourly]);
-
-  const dailyChartRows = useMemo(
-    () => dailyTrend.map((row) => ({ day: formatDay(row.day), revenue: row.revenue, orders: row.orders })),
-    [dailyTrend]
-  );
-
-  const topItems = [...items].sort((a, b) => money(b.total) - money(a.total)).slice(0, 8);
-
-  const ratingData = useMemo(() => {
-    if (!reviewStats) return [];
-    return [5, 4, 3, 2, 1].map((star) => ({
-      star: `${star}★`,
-      count: reviewStats.distribution[star] ?? 0,
-      color: STAR_COLORS[star],
-    }));
-  }, [reviewStats]);
-
-  const totalRevenue30d = dailyTrend.reduce((s, r) => s + r.revenue, 0);
-  const totalOrders30d = dailyTrend.reduce((s, r) => s + r.orders, 0);
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting =
+    hour < 12 ? 'Good morning' :
+    hour < 17 ? 'Good afternoon' : 'Good evening';
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-ink-soft">
-        <Loader2 size={24} className="animate-spin text-saffron mr-2" /> Loading business insights...
+      <div className="flex items-center justify-center py-32 text-ink-soft">
+        <Loader2 size={24} className="animate-spin text-saffron mr-2" /> Loading dashboard…
       </div>
     );
   }
@@ -112,190 +81,193 @@ export default function OwnerDashboardPage() {
     <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20 font-jakarta">
 
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Dashboard</h1>
-        <p className="text-sm text-ink-soft mt-1">Live revenue, orders, traffic, payments, and menu performance.</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-ink font-fraunces">
+            {greeting} 👋
+          </h1>
+          <p className="text-sm text-ink-soft mt-1">
+            Here&apos;s what&apos;s happening at your cafe today.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-ink-soft hidden sm:block">
+            Updated {lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <button
+            onClick={() => load()}
+            disabled={loading}
+            className="h-9 px-3 rounded-xl border border-border text-sm font-semibold text-ink flex items-center gap-1.5 hover:bg-paper-dark transition-colors disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        {[
-          { label: 'Revenue', value: <PriceTag amount={money(summary?.revenue || 0)} className="text-xl font-bold text-ink" />, icon: DollarSign, bg: 'bg-saffron/10', color: 'text-saffron', border: 'border-l-saffron' },
-          { label: 'Orders', value: <p className="text-xl font-bold text-ink mt-1">{summary?.orders || 0}</p>, icon: Receipt, bg: 'bg-turmeric/10', color: 'text-turmeric', border: 'border-l-turmeric' },
-          { label: 'Avg Order Value', value: <PriceTag amount={money(summary?.avg_order_value || 0)} className="text-xl font-bold text-ink" />, icon: Package, bg: 'bg-forest/10', color: 'text-forest', border: 'border-l-forest' },
-          { label: 'Peak Orders/hr', value: <p className="text-xl font-bold text-ink mt-1">{Math.max(0, ...hourly.map((row) => row.orders))}</p>, icon: Users, bg: 'bg-crimson/10', color: 'text-crimson', border: 'border-l-crimson' },
-        ].map((stat) => (
-          <div key={stat.label} className={`bg-paper border border-border border-l-4 ${stat.border} rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200`}>
-            <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-4`}>
-              <stat.icon size={20} className={stat.color} />
-            </div>
-            <p className="text-sm text-ink-soft font-medium">{stat.label}</p>
-            {stat.value}
+      {/* Today's KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Today Revenue */}
+        <div className="bg-paper border border-border border-l-4 border-l-saffron rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
+          <div className="w-10 h-10 rounded-xl bg-saffron/10 flex items-center justify-center mb-4">
+            <DollarSign size={18} className="text-saffron" />
           </div>
-        ))}
-      </div>
-
-      {/* 30-Day Trend */}
-      <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-base font-bold text-ink flex items-center gap-2">
-              <TrendingUp size={17} className="text-saffron" /> 30-Day Revenue Trend
-            </h2>
-            <p className="text-xs text-ink-soft mt-0.5">Daily revenue over the last month</p>
-          </div>
-          <div className="flex gap-4 text-xs text-ink-soft">
-            <span>Total: <strong className="text-ink">Rs {totalRevenue30d.toLocaleString()}</strong></span>
-            <span>Orders: <strong className="text-ink">{totalOrders30d}</strong></span>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Today&apos;s Revenue</p>
+          <PriceTag amount={data?.today_revenue ?? 0} className="text-2xl font-bold text-ink" />
+          <div className="flex items-center gap-1.5 mt-1">
+            <DeltaBadge today={data?.today_revenue ?? 0} yesterday={data?.yesterday_revenue ?? 0} />
+            <span className="text-xs text-ink-soft">vs yesterday</span>
           </div>
         </div>
-        {dailyChartRows.length > 0 ? (
-          <div className="h-[240px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dailyChartRows} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="ownerRevGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#D97706" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#D97706" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                <XAxis dataKey="day" tick={{ fill: '#6B7280', fontSize: 11 }} interval={4} />
-                <YAxis tick={{ fill: '#6B7280', fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
-                <Tooltip formatter={(v) => [`Rs ${Number(v).toLocaleString()}`, 'Revenue']} />
-                <Area type="monotone" dataKey="revenue" stroke="#D97706" strokeWidth={2.5} fill="url(#ownerRevGrad)" dot={false} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <div className="h-[240px] flex items-center justify-center text-ink-soft text-sm">No data for last 30 days</div>
-        )}
-      </section>
 
-      {/* Hourly + Payment Mix */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
-          <h2 className="text-base font-bold text-ink mb-4 flex items-center gap-2"><Clock size={17} /> Customer Traffic by Hour</h2>
-          <div className="h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={hourlyRows} margin={{ top: 8, right: 12, left: -12, bottom: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                <XAxis dataKey="hour" tick={{ fill: '#6B7280', fontSize: 11 }} interval={3} />
-                <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} />
-                <Tooltip />
-                <Line type="monotone" dataKey="orders" stroke="#D97706" strokeWidth={3} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+        {/* Today Orders */}
+        <div className="bg-paper border border-border border-l-4 border-l-turmeric rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
+          <div className="w-10 h-10 rounded-xl bg-turmeric/10 flex items-center justify-center mb-4">
+            <ShoppingBag size={18} className="text-turmeric" />
           </div>
-        </section>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Today&apos;s Orders</p>
+          <p className="text-2xl font-bold text-ink">{data?.today_orders ?? 0}</p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <DeltaBadge today={data?.today_orders ?? 0} yesterday={data?.yesterday_orders ?? 0} />
+            <span className="text-xs text-ink-soft">vs yesterday</span>
+          </div>
+        </div>
 
-        <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
-          <h2 className="text-base font-bold text-ink mb-4">Payment Mix</h2>
-          <div className="h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={paymentChartRows} margin={{ top: 8, right: 8, left: -12, bottom: 24 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                <XAxis dataKey="name" tick={{ fill: '#6B7280', fontSize: 12 }} />
-                <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} tickFormatter={(v) => `Rs ${v}`} />
-                <Tooltip formatter={(v) => [`Rs ${Number(v).toLocaleString()}`, 'Total']} />
-                <Bar dataKey="total" fill="#D97706" radius={[6, 6, 0, 0]} maxBarSize={54} />
-              </BarChart>
-            </ResponsiveContainer>
+        {/* Pending Orders */}
+        <div className={`bg-paper border border-border border-l-4 rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200 ${(data?.pending_orders ?? 0) > 0 ? 'border-l-orange-400' : 'border-l-forest'}`}>
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${(data?.pending_orders ?? 0) > 0 ? 'bg-orange-50' : 'bg-forest/10'}`}>
+            <Clock size={18} className={(data?.pending_orders ?? 0) > 0 ? 'text-orange-500' : 'text-forest'} />
           </div>
-        </section>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Pending Orders</p>
+          <p className={`text-2xl font-bold ${(data?.pending_orders ?? 0) > 0 ? 'text-orange-500' : 'text-ink'}`}>
+            {data?.pending_orders ?? 0}
+          </p>
+          <p className="text-xs text-ink-soft mt-1">
+            {(data?.pending_orders ?? 0) > 0 ? 'Needs attention' : 'All clear'}
+          </p>
+        </div>
+
+        {/* Total Customers */}
+        <div className="bg-paper border border-border border-l-4 border-l-forest rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
+          <div className="w-10 h-10 rounded-xl bg-forest/10 flex items-center justify-center mb-4">
+            <Users size={18} className="text-forest" />
+          </div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Total Customers</p>
+          <p className="text-2xl font-bold text-ink">{(data?.total_customers ?? 0).toLocaleString()}</p>
+          <p className="text-xs text-ink-soft mt-1">Registered guests</p>
+        </div>
       </div>
 
-      {/* Top Items + Review Stats */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      {/* 7-day sparkline + All-time stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* Top Menu Revenue */}
-        <section className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden">
-          <div className="p-5 border-b border-border">
-            <h2 className="text-base font-bold text-ink">Top Menu Revenue</h2>
-            <p className="text-sm text-ink-soft mt-0.5">Best-selling items for your cafe</p>
-          </div>
-          <div className="divide-y divide-border">
-            {topItems.length ? topItems.map((item, index) => {
-              const maxTotal = money(topItems[0].total);
-              const pct = maxTotal > 0 ? Math.round((money(item.total) / maxTotal) * 100) : 0;
-              return (
-                <div key={item.menu_item_id} className="p-4 flex items-center justify-between gap-4 hover:bg-paper-dark/40 transition-colors">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-ink truncate">#{index + 1} {item.name_en}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <div className="flex-1 h-1.5 bg-paper-dark rounded-full overflow-hidden max-w-28">
-                        <div className="h-full bg-saffron rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                      <p className="text-xs text-ink-soft shrink-0">{item.quantity} sold</p>
-                    </div>
-                  </div>
-                  <PriceTag amount={money(item.total)} size="sm" />
-                </div>
-              );
-            }) : (
-              <div className="p-6 text-sm text-ink-soft">No menu sales recorded yet.</div>
-            )}
-          </div>
-        </section>
-
-        {/* Review Rating Distribution */}
-        <section className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden">
-          <div className="p-5 border-b border-border">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                  <Star size={16} className="text-saffron" /> Customer Reviews
-                </h2>
-                <p className="text-sm text-ink-soft mt-0.5">Rating distribution</p>
-              </div>
-              {reviewStats && reviewStats.total > 0 && (
-                <div className="text-right">
-                  <p className="text-2xl font-bold text-ink">{reviewStats.avg_rating.toFixed(1)}</p>
-                  <p className="text-xs text-ink-soft">{reviewStats.total} reviews</p>
-                </div>
-              )}
+        {/* 7-day sparkline */}
+        <div className="lg:col-span-2 bg-paper border border-border rounded-2xl p-5 shadow-card">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                <TrendingUp size={16} className="text-saffron" /> Last 7 Days
+              </h2>
+              <p className="text-xs text-ink-soft mt-0.5">Daily revenue (paid orders)</p>
             </div>
+            <button
+              onClick={() => router.push('/owner/analytics')}
+              className="text-xs font-semibold text-saffron hover:underline flex items-center gap-1"
+            >
+              Full analytics <ArrowRight size={12} />
+            </button>
           </div>
-          <div className="p-5">
-            {reviewStats && reviewStats.total > 0 ? (
-              <div className="space-y-3">
-                {ratingData.map(({ star, count, color }) => {
-                  const pct = reviewStats.total > 0 ? Math.round((count / reviewStats.total) * 100) : 0;
-                  return (
-                    <div key={star} className="flex items-center gap-3">
-                      <span className="text-sm font-semibold text-ink w-6 shrink-0 text-right">{star}</span>
-                      <div className="flex-1 h-2.5 bg-paper-dark rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%`, backgroundColor: color }}
-                        />
-                      </div>
-                      <span className="text-xs text-ink-soft w-8 shrink-0">{count}</span>
-                    </div>
-                  );
-                })}
-                <div className="pt-3 flex items-center gap-2">
-                  {[5, 4, 3, 2, 1].map((s) => (
-                    <Star
-                      key={s}
-                      size={18}
-                      fill={s <= Math.round(reviewStats.avg_rating) ? '#F59E0B' : 'none'}
-                      stroke={s <= Math.round(reviewStats.avg_rating) ? '#F59E0B' : '#D1D5DB'}
-                    />
-                  ))}
-                  <span className="text-sm text-ink-soft ml-1">{reviewStats.avg_rating.toFixed(1)} avg rating</span>
-                </div>
+          {(data?.sparkline?.length ?? 0) > 0 ? (
+            <div className="h-[160px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data!.sparkline} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="dashSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#D97706" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#D97706" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F0F0F0" />
+                  <XAxis dataKey="day" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
+                  <YAxis tick={{ fill: '#9CA3AF', fontSize: 11 }} tickFormatter={(v) => v >= 1000 ? `${Math.round(v / 1000)}k` : v} />
+                  <Tooltip formatter={(v) => [`Rs ${Number(v).toLocaleString()}`, 'Revenue']} />
+                  <Area type="monotone" dataKey="revenue" stroke="#D97706" strokeWidth={2.5} fill="url(#dashSparkGrad)" dot={false} activeDot={{ r: 5 }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-[160px] flex items-center justify-center text-sm text-ink-soft">No data yet this week</div>
+          )}
+        </div>
+
+        {/* All-time stats */}
+        <div className="flex flex-col gap-4">
+          {[
+            { label: 'Total Revenue', value: <PriceTag amount={data?.total_revenue ?? 0} className="text-xl font-bold text-ink" />, icon: DollarSign, bg: 'bg-saffron/10', color: 'text-saffron' },
+            { label: 'Total Orders', value: <p className="text-xl font-bold text-ink">{(data?.total_orders ?? 0).toLocaleString()}</p>, icon: Package, bg: 'bg-turmeric/10', color: 'text-turmeric' },
+            { label: 'Avg Order Value', value: <PriceTag amount={data?.avg_order_value ?? 0} className="text-xl font-bold text-ink" />, icon: TrendingUp, bg: 'bg-forest/10', color: 'text-forest' },
+          ].map((item) => (
+            <div key={item.label} className="bg-paper border border-border rounded-2xl p-4 shadow-card flex items-center gap-4">
+              <div className={`w-10 h-10 rounded-xl ${item.bg} flex items-center justify-center shrink-0`}>
+                <item.icon size={17} className={item.color} />
               </div>
-            ) : (
-              <div className="py-8 text-center">
-                <Star size={28} className="mx-auto mb-2 text-ink-soft/30" />
-                <p className="text-sm text-ink-soft">No reviews yet</p>
-                <p className="text-xs text-ink-soft/70 mt-1">Customer ratings will appear here</p>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-0.5">{item.label}</p>
+                {item.value}
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {/* Top item today + Quick links */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {/* Top item today */}
+        <div className="bg-paper border border-border rounded-2xl p-5 shadow-card">
+          <h2 className="text-base font-bold text-ink flex items-center gap-2 mb-4">
+            <Flame size={16} className="text-orange-500" /> Today&apos;s Star
+          </h2>
+          {data?.top_item_today ? (
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-saffron/10 flex items-center justify-center shrink-0">
+                <Utensils size={24} className="text-saffron" />
+              </div>
+              <div>
+                <p className="text-lg font-bold text-ink font-fraunces">{data.top_item_today.name}</p>
+                <p className="text-sm text-ink-soft mt-0.5">
+                  <span className="font-bold text-saffron">{data.top_item_today.qty}</span> orders today
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <Utensils size={28} className="text-ink-soft/30 mb-2" />
+              <p className="text-sm font-semibold text-ink">No orders yet today</p>
+              <p className="text-xs text-ink-soft mt-0.5">Star item will appear once orders come in</p>
+            </div>
+          )}
+        </div>
+
+        {/* Quick links */}
+        <div className="bg-paper border border-border rounded-2xl p-5 shadow-card">
+          <h2 className="text-base font-bold text-ink mb-4">Quick Access</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {QUICK_LINKS.map((link) => (
+              <button
+                key={link.path}
+                onClick={() => router.push(link.path)}
+                className="flex items-center gap-3 p-3 rounded-xl hover:bg-paper-dark transition-colors text-left active:scale-95"
+              >
+                <div className={`w-9 h-9 rounded-xl ${link.bg} flex items-center justify-center shrink-0`}>
+                  <link.icon size={17} className={link.color} />
+                </div>
+                <span className="text-sm font-semibold text-ink">{link.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
     </div>
   );
 }

@@ -74,8 +74,8 @@ export interface PlatformUser {
   created_at: string;
 }
 
-export async function getReportSummary(): Promise<ReportSummary> {
-  const res = await api.get('/reports/summary');
+export async function getReportSummary(params?: { date_from?: string; date_to?: string }): Promise<ReportSummary> {
+  const res = await api.get('/reports/summary', { params });
   return res.data;
 }
 
@@ -121,5 +121,26 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
 
 export async function getPlatformUsers(params?: { role?: string; search?: string }): Promise<PlatformUser[]> {
   const res = await api.get('/platform/users', { params });
+  return res.data;
+}
+
+export interface PlatformAuditEntry {
+  id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_email: string | null;
+  actor_role: string | null;
+  actor_ip: string | null;
+  action: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  old_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
+  status: string;
+  created_at: string;
+}
+
+export async function getPlatformActivity(params?: { action?: string; limit?: number; offset?: number }): Promise<PlatformAuditEntry[]> {
+  const res = await api.get('/platform/audit-logs', { params });
   return res.data;
 }

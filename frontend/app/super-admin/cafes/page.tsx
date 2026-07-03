@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Check, Clock, Copy, Eye, EyeOff, Loader2, Mail, MapPin, MessageCircle,
+  Check, Clock, Copy, Eye, EyeOff, ExternalLink, Loader2, Mail, MapPin, MessageCircle,
   MessageSquare, Phone, Power, RefreshCw, RotateCcw, Search, Trash2, WalletCards, X,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
 import { deleteCafe, listCafes, rechargeCafe, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 
@@ -22,6 +23,7 @@ function generatePassword(): string {
 }
 
 export default function SuperAdminCafesPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'pending' | 'history' | 'registered'>('pending');
   const [requests, setRequests] = useState<CafeRequest[]>([]);
   const [cafes, setCafes] = useState<CafeListItem[]>([]);
@@ -263,7 +265,13 @@ export default function SuperAdminCafesPage() {
                       <tr key={cafe.id} className="align-top hover:bg-paper-dark/40 transition-colors">
                         <td className="px-4 py-3 text-ink-soft whitespace-nowrap"><Clock size={14} className="inline mr-1" />{new Date(cafe.created_at).toLocaleDateString()}</td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-ink">{cafe.name}</p>
+                          <button
+                            onClick={() => router.push(`/super-admin/cafes/${cafe.id}`)}
+                            className="font-semibold text-ink hover:text-saffron flex items-center gap-1.5 group transition-colors"
+                          >
+                            {cafe.name}
+                            <ExternalLink size={12} className="opacity-0 group-hover:opacity-60 transition-opacity" />
+                          </button>
                           <p className="text-xs text-ink-soft font-mono mt-0.5">{cafe.slug}</p>
                         </td>
                         <td className="px-4 py-3 text-ink">{cafe.owner_name || '-'}<br /><span className="text-ink-soft text-xs">{cafe.owner_email || ''}</span></td>

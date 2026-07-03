@@ -4,28 +4,24 @@ import { useEffect, useState } from 'react';
 import { Flame, Plus, Trash2, Edit2, Loader2, Save } from 'lucide-react';
 import { getMilestones, createMilestone, updateMilestone, deleteMilestone, type StreakMilestone } from '@/lib/services/streakService';
 import { LoadingSkeleton } from '@/components/shared';
+import FeatureGate from '@/components/shared/FeatureGate';
 
-export default function OwnerStreaksPage() {
+function StreaksContent() {
   const [milestones, setMilestones] = useState<StreakMilestone[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  // Form state
   const [dayNumber, setDayNumber] = useState(0);
   const [pointsReward, setPointsReward] = useState(0);
   const [resetAfter, setResetAfter] = useState(7);
   const [isActive, setIsActive] = useState(true);
 
-  useEffect(() => {
-    loadMilestones();
-  }, []);
+  useEffect(() => { loadMilestones(); }, []);
 
   const loadMilestones = async () => {
     try {
-      const data = await getMilestones();
-      setMilestones(data);
+      setMilestones(await getMilestones());
     } catch (error) {
       console.error(error);
     } finally {
@@ -34,27 +30,17 @@ export default function OwnerStreaksPage() {
   };
 
   const handleCreate = () => {
-    setIsCreating(true);
-    setEditingId(null);
-    setDayNumber(1);
-    setPointsReward(10);
-    setResetAfter(7);
-    setIsActive(true);
+    setIsCreating(true); setEditingId(null);
+    setDayNumber(1); setPointsReward(10); setResetAfter(7); setIsActive(true);
   };
 
   const handleEdit = (m: StreakMilestone) => {
-    setIsCreating(false);
-    setEditingId(m.id);
-    setDayNumber(m.day_number);
-    setPointsReward(m.points_reward);
-    setResetAfter(m.reset_after);
-    setIsActive(m.is_active);
+    setIsCreating(false); setEditingId(m.id);
+    setDayNumber(m.day_number); setPointsReward(m.points_reward);
+    setResetAfter(m.reset_after); setIsActive(m.is_active);
   };
 
-  const handleCancel = () => {
-    setIsCreating(false);
-    setEditingId(null);
-  };
+  const handleCancel = () => { setIsCreating(false); setEditingId(null); };
 
   const handleSave = async () => {
     if (dayNumber <= 0 || pointsReward < 0 || resetAfter <= 0) return alert('Invalid values');
@@ -67,139 +53,129 @@ export default function OwnerStreaksPage() {
       }
       await loadMilestones();
       handleCancel();
-    } catch {
-      alert('Error saving milestone');
-    } finally {
-      setSaving(false);
-    }
+    } catch { alert('Error saving milestone'); }
+    finally { setSaving(false); }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this milestone?')) return;
+    if (!confirm('Delete this milestone?')) return;
     try {
       await deleteMilestone(id);
       setMilestones((prev) => prev.filter((m) => m.id !== id));
-    } catch (error) {
-      console.error(error);
-      alert('Error deleting milestone');
-    }
+    } catch { alert('Error deleting milestone'); }
   };
 
   if (loading) {
-    return (
-      <div className="p-6 md:p-10 max-w-5xl mx-auto">
-        <LoadingSkeleton variant="list-item" />
-      </div>
-    );
+    return <div className="p-6 md:p-10 max-w-5xl mx-auto"><LoadingSkeleton variant="list-item" /></div>;
   }
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto font-jakarta">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="font-fraunces text-3xl font-bold text-ink flex items-center gap-2">
-            <Flame className="text-saffron" /> Streak Milestones
-          </h1>
-          <p className="text-ink-soft text-sm mt-1">Configure daily check-in rewards for your customers.</p>
+    <div className="p-4 md:p-8 max-w-5xl mx-auto pb-20 font-jakarta">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
+            <Flame size={19} className="text-orange-500" />
+          </div>
+          <div>
+            <h1 className="font-fraunces text-2xl font-bold text-ink">Streak Milestones</h1>
+            <p className="text-ink-soft text-sm mt-0.5">Reward customers for consecutive daily visits.</p>
+          </div>
         </div>
         {!isCreating && !editingId && (
           <button
             onClick={handleCreate}
-            className="bg-saffron text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors shadow-sm"
+            className="h-10 px-4 bg-saffron text-white rounded-xl text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors shadow-sm shrink-0"
           >
-            <Plus size={16} /> Add Milestone
+            <Plus size={15} /> Add Milestone
           </button>
         )}
       </div>
 
+      {/* Inline form */}
       {(isCreating || editingId) && (
-        <div className="bg-paper rounded-xl border border-border shadow-md p-6 mb-8 animate-in slide-in-from-top-4 fade-in duration-300">
-          <h2 className="font-fraunces text-xl font-bold text-ink mb-4">{isCreating ? 'New Milestone' : 'Edit Milestone'}</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-            <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase mb-1.5">Streak Day Number</label>
-              <input
-                type="number"
-                value={dayNumber}
-                onChange={(e) => setDayNumber(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
-                min="1"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase mb-1.5">Points Reward</label>
-              <input
-                type="number"
-                value={pointsReward}
-                onChange={(e) => setPointsReward(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
-                min="0"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-ink-soft uppercase mb-1.5">Reset Streak After Day</label>
-              <input
-                type="number"
-                value={resetAfter}
-                onChange={(e) => setResetAfter(parseInt(e.target.value) || 0)}
-                className="w-full bg-paper border border-border rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50 transition-shadow"
-                min="1"
-              />
-            </div>
-            <div className="flex items-center mt-6">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <div className={`w-12 h-6 rounded-full p-1 transition-colors ${isActive ? 'bg-forest' : 'bg-border-strong'}`}>
-                  <div className={`w-4 h-4 bg-paper rounded-full transition-transform ${isActive ? 'translate-x-6' : 'translate-x-0'}`} />
-                </div>
-                <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="hidden" />
-                <span className="text-sm font-bold text-ink uppercase">Active</span>
-              </label>
-            </div>
+        <div className="bg-paper rounded-2xl border border-border shadow-card p-6 mb-6 animate-in slide-in-from-top-2 fade-in duration-200">
+          <h2 className="font-fraunces text-lg font-bold text-ink mb-5">
+            {isCreating ? 'New Milestone' : 'Edit Milestone'}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
+            {[
+              { label: 'Streak Day', value: dayNumber, setter: setDayNumber, min: 1, help: 'Which day to reward' },
+              { label: 'Points Reward', value: pointsReward, setter: setPointsReward, min: 0, help: 'Points earned on this day' },
+              { label: 'Reset After Day', value: resetAfter, setter: setResetAfter, min: 1, help: 'Streak resets after this day' },
+            ].map(({ label, value, setter, min, help }) => (
+              <div key={label}>
+                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1.5">{label}</label>
+                <input
+                  type="number" min={min} value={value}
+                  onChange={(e) => setter(parseInt(e.target.value) || 0)}
+                  className="w-full h-11 rounded-xl border border-border px-3 outline-none focus:border-saffron focus:ring-2 focus:ring-saffron/20 text-sm bg-paper text-ink transition-colors"
+                />
+                <p className="text-xs text-ink-soft mt-1">{help}</p>
+              </div>
+            ))}
           </div>
-          <div className="flex justify-end gap-3 pt-4 border-t border-border">
-            <button onClick={handleCancel} className="px-5 py-2.5 rounded-lg text-sm font-bold text-ink-soft hover:bg-paper-dark transition-colors">
+
+          <label className="flex items-center gap-3 cursor-pointer mb-5 w-fit">
+            <button
+              type="button"
+              onClick={() => setIsActive(!isActive)}
+              className={`w-10 h-6 rounded-full p-0.5 transition-colors ${isActive ? 'bg-forest' : 'bg-border-strong'}`}
+            >
+              <span className={`block w-5 h-5 bg-white rounded-full shadow transition-transform ${isActive ? 'translate-x-4' : 'translate-x-0'}`} />
+            </button>
+            <span className="text-sm font-semibold text-ink">Active</span>
+          </label>
+
+          <div className="flex gap-3 pt-2 border-t border-border">
+            <button onClick={handleCancel} className="h-10 px-5 rounded-xl border border-border text-sm font-semibold text-ink-soft hover:bg-paper-dark transition-colors">
               Cancel
             </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-saffron text-white px-6 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-50"
+            <button onClick={handleSave} disabled={saving}
+              className="h-10 px-5 rounded-xl bg-saffron text-white text-sm font-bold flex items-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-60"
             >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              Save
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
         </div>
       )}
 
-      <div className="bg-paper rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="grid grid-cols-5 bg-paper px-6 py-3 border-b border-border text-xs font-bold text-ink-soft uppercase tracking-widest">
+      {/* List */}
+      <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
+        <div className="grid grid-cols-5 px-5 py-3 border-b border-border text-[10px] font-bold text-ink-soft uppercase tracking-widest bg-paper-dark">
           <div>Day</div>
-          <div>Reward</div>
-          <div>Reset After</div>
+          <div>Points</div>
+          <div>Resets At</div>
           <div>Status</div>
           <div className="text-right">Actions</div>
         </div>
         <div className="divide-y divide-border">
           {milestones.length === 0 ? (
-            <div className="px-6 py-12 text-center text-ink-soft text-sm">No milestones configured. Create one to reward your customers!</div>
+            <div className="px-6 py-14 text-center">
+              <Flame size={28} className="mx-auto mb-3 text-ink-soft/30" />
+              <p className="font-semibold text-ink">No milestones yet</p>
+              <p className="text-sm text-ink-soft mt-1">Create your first milestone to reward loyal customers.</p>
+            </div>
           ) : (
             milestones.map((m) => (
-              <div key={m.id} className="grid grid-cols-5 items-center px-6 py-4 text-sm text-ink group hover:bg-paper/50 transition-colors">
-                <div className="font-fraunces font-bold text-lg text-saffron">Day {m.day_number}</div>
-                <div className="font-bold">+{m.points_reward} pts</div>
-                <div className="text-ink-soft">Day {m.reset_after}</div>
+              <div key={m.id} className="grid grid-cols-5 items-center px-5 py-3.5 text-sm text-ink group hover:bg-paper-dark/40 transition-colors">
+                <div className="font-fraunces font-bold text-lg text-orange-500">Day {m.day_number}</div>
+                <div className="font-bold text-ink">+{m.points_reward} pts</div>
+                <div className="text-ink-soft text-sm">Day {m.reset_after}</div>
                 <div>
-                  <span className={`inline-flex px-2.5 py-1 rounded-pill text-[10px] font-bold uppercase tracking-wider ${m.is_active ? 'bg-forest-light text-forest-dark' : 'bg-paper-dark text-ink-soft'}`}>
+                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${m.is_active ? 'bg-forest/10 text-forest' : 'bg-paper-dark text-ink-soft'}`}>
                     {m.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
-                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => handleEdit(m)} className="p-2 text-ink-soft hover:text-saffron hover:bg-saffron-light rounded-lg transition-colors">
-                    <Edit2 size={16} />
+                <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => handleEdit(m)}
+                    className="p-2 rounded-lg text-ink-soft hover:text-saffron hover:bg-saffron/10 transition-colors">
+                    <Edit2 size={15} />
                   </button>
-                  <button onClick={() => handleDelete(m.id)} className="p-2 text-ink-soft hover:text-crimson hover:bg-crimson-light rounded-lg transition-colors">
-                    <Trash2 size={16} />
+                  <button onClick={() => handleDelete(m.id)}
+                    className="p-2 rounded-lg text-ink-soft hover:text-crimson hover:bg-crimson/10 transition-colors">
+                    <Trash2 size={15} />
                   </button>
                 </div>
               </div>
@@ -208,5 +184,13 @@ export default function OwnerStreaksPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OwnerStreaksPage() {
+  return (
+    <FeatureGate feature="streaks">
+      <StreaksContent />
+    </FeatureGate>
   );
 }

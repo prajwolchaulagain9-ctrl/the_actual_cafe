@@ -16,8 +16,9 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
+import FeatureGate from '@/components/shared/FeatureGate';
 
-export default function OwnerTablesPage() {
+function TablesContent() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -348,5 +349,13 @@ export default function OwnerTablesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function OwnerTablesPage() {
+  return (
+    <FeatureGate feature="tables">
+      <TablesContent />
+    </FeatureGate>
   );
 }

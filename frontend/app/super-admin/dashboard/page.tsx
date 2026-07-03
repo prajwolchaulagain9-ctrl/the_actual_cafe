@@ -1,113 +1,61 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  Building2,
-  DollarSign,
-  Loader2,
-  Package,
-  Shield,
-  Star,
-  TrendingUp,
-  Users,
+  AlertTriangle, Building2, DollarSign, Loader2, Package,
+  Shield, Star, TrendingUp, Users, WalletCards, XCircle, Zap, Clock,
 } from 'lucide-react';
 import { PriceTag } from '@/components/shared';
 import { getPlatformSummary, type PlatformSummary } from '@/lib/services/reportService';
+import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
+import { listCafeRequests, type CafeRequest } from '@/lib/services/cafeRequestService';
 
 function money(v: number | string) {
   return Number(v || 0);
 }
 
-interface KpiCard {
-  label: string;
-  value: React.ReactNode;
-  icon: React.ElementType;
-  iconBg: string;
-  iconColor: string;
-  borderColor: string;
-  sub?: string;
+const PLAN_COLORS: Record<string, string> = {
+  trial: 'bg-turmeric-light text-turmeric border-turmeric/30',
+  starter: 'bg-blue-50 text-blue-700 border-blue-200',
+  growth: 'bg-forest/10 text-forest border-forest/30',
+  business: 'bg-saffron/10 text-saffron border-saffron/30',
+};
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export default function SuperAdminDashboard() {
+  const router = useRouter();
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
+  const [cafes, setCafes] = useState<CafeListItem[]>([]);
+  const [requests, setRequests] = useState<CafeRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getPlatformSummary()
-      .then(setSummary)
-      .catch(console.error)
+    Promise.all([
+      getPlatformSummary(),
+      listCafes(),
+      listCafeRequests(),
+    ]).then(([s, c, r]) => {
+      setSummary(s);
+      setCafes(c);
+      setRequests(r);
+    }).catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
-  const kpiCards: KpiCard[] = [
-    {
-      label: 'Total Revenue',
-      value: (
-        <PriceTag
-          amount={money(summary?.total_revenue || 0)}
-          className="text-2xl font-bold text-ink"
-        />
-      ),
-      icon: DollarSign,
-      iconBg: 'bg-saffron-light',
-      iconColor: 'text-saffron',
-      borderColor: 'border-l-saffron',
-      sub: 'Across all cafes',
-    },
-    {
-      label: 'Paid Revenue',
-      value: (
-        <PriceTag
-          amount={money(summary?.paid_revenue || 0)}
-          className="text-2xl font-bold text-ink"
-        />
-      ),
-      icon: TrendingUp,
-      iconBg: 'bg-forest/10',
-      iconColor: 'text-forest',
-      borderColor: 'border-l-forest',
-      sub: 'Settled payments',
-    },
-    {
-      label: 'Total Orders',
-      value: (
-        <span className="text-2xl font-bold text-ink">
-          {(summary?.total_orders || 0).toLocaleString()}
-        </span>
-      ),
-      icon: Package,
-      iconBg: 'bg-turmeric/10',
-      iconColor: 'text-turmeric',
-      borderColor: 'border-l-turmeric',
-      sub: 'Platform-wide',
-    },
-    {
-      label: 'Customers',
-      value: (
-        <span className="text-2xl font-bold text-ink">
-          {(summary?.customers || 0).toLocaleString()}
-        </span>
-      ),
-      icon: Users,
-      iconBg: 'bg-saffron-light',
-      iconColor: 'text-saffron',
-      borderColor: 'border-l-saffron',
-      sub: 'Unique guests',
-    },
-    {
-      label: 'Reviews',
-      value: (
-        <span className="text-2xl font-bold text-ink">
-          {(summary?.reviews || 0).toLocaleString()}
-        </span>
-      ),
-      icon: Star,
-      iconBg: 'bg-crimson/10',
-      iconColor: 'text-crimson',
-      borderColor: 'border-l-crimson',
-      sub: 'Total submitted',
-    },
-  ];
+  const pendingRequests = requests.filter((r) => r.status === 'pending');
+  const expiringSoon = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; });
+  const expiredCafes = cafes.filter((c) => (c.days_remaining ?? 0) <= 0 && c.plan_tier !== undefined);
+
+  // Plan tier breakdown
+  const tierCounts: Record<string, number> = {};
+  for (const c of cafes) {
+    tierCounts[c.plan_tier] = (tierCounts[c.plan_tier] || 0) + 1;
+  }
+  const activeCafes = cafes.filter((c) => c.is_active).length;
 
   if (loading) {
     return (
@@ -122,123 +70,248 @@ export default function SuperAdminDashboard() {
 
   const avgOrderValue = money(summary?.avg_order_value || 0);
 
+  const kpiCards = [
+    {
+      label: 'Total Revenue',
+      value: <PriceTag amount={money(summary?.total_revenue || 0)} className="text-2xl font-bold text-ink" />,
+      icon: DollarSign, iconBg: 'bg-saffron-light', iconColor: 'text-saffron', borderColor: 'border-l-saffron', sub: 'Across all cafes',
+    },
+    {
+      label: 'Paid Revenue',
+      value: <PriceTag amount={money(summary?.paid_revenue || 0)} className="text-2xl font-bold text-ink" />,
+      icon: TrendingUp, iconBg: 'bg-forest/10', iconColor: 'text-forest', borderColor: 'border-l-forest', sub: 'Settled payments',
+    },
+    {
+      label: 'Total Orders',
+      value: <span className="text-2xl font-bold text-ink">{(summary?.total_orders || 0).toLocaleString()}</span>,
+      icon: Package, iconBg: 'bg-turmeric/10', iconColor: 'text-turmeric', borderColor: 'border-l-turmeric', sub: 'Platform-wide',
+    },
+    {
+      label: 'Customers',
+      value: <span className="text-2xl font-bold text-ink">{(summary?.customers || 0).toLocaleString()}</span>,
+      icon: Users, iconBg: 'bg-saffron-light', iconColor: 'text-saffron', borderColor: 'border-l-saffron', sub: 'Unique guests',
+    },
+    {
+      label: 'Reviews',
+      value: <span className="text-2xl font-bold text-ink">{(summary?.reviews || 0).toLocaleString()}</span>,
+      icon: Star, iconBg: 'bg-crimson/10', iconColor: 'text-crimson', borderColor: 'border-l-crimson', sub: 'Total submitted',
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-paper">
-      {/* Page Header */}
+      {/* Header */}
       <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-saffron/10 flex items-center justify-center">
             <Shield size={18} className="text-saffron" />
           </div>
           <div>
-            <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">
-              Platform Overview
-            </h1>
-            <p className="text-ink-soft text-sm mt-0.5 font-jakarta">
-              Monitor all cafes on SwadSync
-            </p>
+            <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">Platform Overview</h1>
+            <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Monitor all cafes on SwadSync</p>
           </div>
         </div>
       </div>
 
       <div className="px-5 md:px-8 py-7 space-y-8 max-w-7xl">
-        {/* Section label */}
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">
-            Platform Metrics
-          </p>
 
-          {/* KPI Cards */}
+        {/* Alerts strip */}
+        {(pendingRequests.length > 0 || expiringSoon.length > 0 || expiredCafes.length > 0) && (
+          <div className="flex flex-col gap-2">
+            {pendingRequests.length > 0 && (
+              <button
+                onClick={() => router.push('/super-admin/cafes')}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-saffron/30 bg-saffron-light text-left w-full hover:border-saffron transition-colors"
+              >
+                <Clock size={15} className="text-saffron shrink-0" />
+                <p className="text-sm font-semibold text-ink">
+                  {pendingRequests.length} pending cafe request{pendingRequests.length > 1 ? 's' : ''} awaiting review
+                </p>
+                <span className="ml-auto text-xs text-saffron font-bold">Review →</span>
+              </button>
+            )}
+            {expiringSoon.length > 0 && (
+              <button
+                onClick={() => router.push('/super-admin/subscriptions')}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-orange-200 bg-orange-50 text-left w-full hover:border-orange-300 transition-colors"
+              >
+                <AlertTriangle size={15} className="text-orange-500 shrink-0" />
+                <p className="text-sm font-semibold text-ink">
+                  {expiringSoon.length} cafe{expiringSoon.length > 1 ? 's' : ''} expiring within 7 days
+                </p>
+                <span className="ml-auto text-xs text-orange-500 font-bold">Manage →</span>
+              </button>
+            )}
+            {expiredCafes.length > 0 && (
+              <button
+                onClick={() => router.push('/super-admin/subscriptions')}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-crimson/20 bg-crimson-light text-left w-full hover:border-crimson/40 transition-colors"
+              >
+                <XCircle size={15} className="text-crimson shrink-0" />
+                <p className="text-sm font-semibold text-ink">
+                  {expiredCafes.length} cafe{expiredCafes.length > 1 ? 's have' : ' has'} expired — currently inactive
+                </p>
+                <span className="ml-auto text-xs text-crimson font-bold">Recharge →</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* KPI Cards */}
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">Platform Metrics</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {kpiCards.map((card) => (
-              <div
-                key={card.label}
-                className={`bg-paper rounded-2xl border border-border border-l-4 ${card.borderColor} shadow-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated`}
-              >
+              <div key={card.label}
+                className={`bg-paper rounded-2xl border border-border border-l-4 ${card.borderColor} shadow-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated`}>
                 <div className="flex items-start justify-between mb-4">
-                  <div
-                    className={`w-10 h-10 rounded-xl ${card.iconBg} flex items-center justify-center`}
-                  >
+                  <div className={`w-10 h-10 rounded-xl ${card.iconBg} flex items-center justify-center`}>
                     <card.icon size={18} className={card.iconColor} />
                   </div>
                 </div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-1">
-                  {card.label}
-                </p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-1">{card.label}</p>
                 <div className="font-jakarta">{card.value}</div>
-                {card.sub && (
-                  <p className="text-[11px] text-ink-soft/70 mt-1 font-jakarta">{card.sub}</p>
-                )}
+                {card.sub && <p className="text-[11px] text-ink-soft/70 mt-1 font-jakarta">{card.sub}</p>}
               </div>
             ))}
           </div>
         </div>
 
-        {/* Secondary stat: Avg Order Value */}
+        {/* Avg order value */}
         {avgOrderValue > 0 && (
           <div className="bg-paper rounded-2xl border border-border shadow-card p-5 flex items-center gap-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
             <div className="w-12 h-12 rounded-xl bg-forest/10 flex items-center justify-center shrink-0">
               <TrendingUp size={20} className="text-forest" />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">
-                Avg Order Value
-              </p>
-              <PriceTag
-                amount={avgOrderValue}
-                className="text-xl font-bold text-ink font-jakarta"
-              />
-              <p className="text-xs text-ink-soft mt-0.5 font-jakarta">
-                Per order across the platform
-              </p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Avg Order Value</p>
+              <PriceTag amount={avgOrderValue} className="text-xl font-bold text-ink font-jakarta" />
+              <p className="text-xs text-ink-soft mt-0.5 font-jakarta">Per order across the platform</p>
             </div>
           </div>
         )}
 
-        {/* Cafe Management Info */}
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">
-            Cafe Management
-          </p>
-          <div className="bg-paper rounded-2xl border border-border border-l-4 border-l-forest shadow-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-9 h-9 rounded-xl bg-forest/10 flex items-center justify-center">
-                <Building2 size={17} className="text-forest" />
+        {/* Cafe fleet overview */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          {/* Plan tier distribution */}
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-8 h-8 rounded-xl bg-saffron/10 flex items-center justify-center">
+                <Zap size={15} className="text-saffron" />
               </div>
               <div>
-                <h2 className="font-fraunces font-bold text-ink text-base">Registered Cafes</h2>
-                <p className="text-[11px] text-ink-soft font-jakarta">
-                  Multi-tenant cafe management
-                </p>
+                <h2 className="font-fraunces font-bold text-ink text-base">Plan Distribution</h2>
+                <p className="text-[11px] text-ink-soft font-jakarta">{cafes.length} total cafes · {activeCafes} active</p>
               </div>
             </div>
-
-            <p className="text-sm text-ink-soft font-jakarta leading-relaxed mb-4">
-              Each registered cafe operates independently within SwadSync. Cafe owners manage their
-              own menus, staff, orders, and reports through their dedicated portal. Visit the{' '}
-              <strong className="text-ink font-semibold">Cafes</strong> panel to view per-cafe
-              analytics and manage registrations.
-            </p>
-
-            <div className="p-4 bg-saffron-light rounded-xl border border-saffron/20">
-              <div className="flex items-start gap-3">
-                <div className="w-6 h-6 rounded-lg bg-saffron/15 flex items-center justify-center shrink-0 mt-0.5">
-                  <Shield size={12} className="text-saffron" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-ink font-jakarta mb-0.5">Admin tip</p>
-                  <p className="text-xs text-ink-soft/80 font-jakarta leading-relaxed">
-                    To onboard a new cafe: create a user with the{' '}
-                    <code className="bg-white/70 px-1.5 py-0.5 rounded-md text-saffron font-medium">
-                      cafe_owner
-                    </code>{' '}
-                    role in Staff management, then link them to a cafe from the Cafes panel.
-                  </p>
-                </div>
+            {cafes.length === 0 ? (
+              <p className="text-sm text-ink-soft font-jakarta">No cafes registered yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {(['trial', 'starter', 'growth', 'business'] as const).map((tier) => {
+                  const count = tierCounts[tier] || 0;
+                  const pct = cafes.length > 0 ? Math.round((count / cafes.length) * 100) : 0;
+                  if (count === 0) return null;
+                  return (
+                    <div key={tier}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${PLAN_COLORS[tier]}`}>
+                            {tier.charAt(0).toUpperCase() + tier.slice(1)}
+                          </span>
+                          <span className="text-xs text-ink-soft">{count} cafe{count > 1 ? 's' : ''}</span>
+                        </div>
+                        <span className="text-xs font-semibold text-ink">{pct}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-paper-dark overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${tier === 'trial' ? 'bg-turmeric' : tier === 'starter' ? 'bg-blue-400' : tier === 'growth' ? 'bg-forest' : 'bg-saffron'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            )}
+            <button
+              onClick={() => router.push('/super-admin/subscriptions')}
+              className="mt-4 text-xs font-semibold text-saffron hover:underline"
+            >
+              Manage subscriptions →
+            </button>
+          </div>
+
+          {/* Quick links */}
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-8 h-8 rounded-xl bg-forest/10 flex items-center justify-center">
+                <Building2 size={15} className="text-forest" />
+              </div>
+              <div>
+                <h2 className="font-fraunces font-bold text-ink text-base">Quick Actions</h2>
+                <p className="text-[11px] text-ink-soft font-jakarta">Jump to management tasks</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {[
+                { label: 'Review Pending Requests', sub: `${pendingRequests.length} awaiting`, path: '/super-admin/cafes', icon: Clock, color: 'text-saffron', bg: 'bg-saffron/10' },
+                { label: 'Manage Subscriptions', sub: `${expiringSoon.length} expiring soon`, path: '/super-admin/subscriptions', icon: WalletCards, color: 'text-forest', bg: 'bg-forest/10' },
+                { label: 'All Users', sub: 'Search & filter platform users', path: '/super-admin/users', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+                { label: 'Platform Activity', sub: 'Audit log of all actions', path: '/super-admin/activity', icon: Shield, color: 'text-purple-600', bg: 'bg-purple-50' },
+              ].map((item) => (
+                <button key={item.path} onClick={() => router.push(item.path)}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-paper-dark transition-colors text-left">
+                  <div className={`w-8 h-8 rounded-xl ${item.bg} flex items-center justify-center shrink-0`}>
+                    <item.icon size={15} className={item.color} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink leading-tight">{item.label}</p>
+                    <p className="text-xs text-ink-soft">{item.sub}</p>
+                  </div>
+                  <span className="text-ink-soft/40 text-sm">→</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
+
+        {/* Recent pending requests */}
+        {pendingRequests.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Pending Requests</p>
+              <button onClick={() => router.push('/super-admin/cafes')} className="text-xs font-semibold text-saffron hover:underline">
+                View all →
+              </button>
+            </div>
+            <div className="bg-paper border border-border rounded-2xl shadow-card overflow-hidden">
+              <div className="divide-y divide-border">
+                {pendingRequests.slice(0, 5).map((req) => (
+                  <div key={req.id} className="flex items-center gap-4 px-5 py-3">
+                    <div className="w-9 h-9 rounded-xl bg-saffron/10 flex items-center justify-center shrink-0">
+                      <Building2 size={16} className="text-saffron" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{req.cafe_name}</p>
+                      <p className="text-xs text-ink-soft truncate">{req.owner_name} · {req.owner_email}</p>
+                    </div>
+                    <div className="text-xs text-ink-soft flex items-center gap-1 shrink-0">
+                      <Clock size={11} />
+                      {formatDate(req.created_at)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {pendingRequests.length > 5 && (
+                <div className="px-5 py-2.5 border-t border-border bg-paper-dark">
+                  <p className="text-xs text-ink-soft font-jakarta">+{pendingRequests.length - 5} more pending</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -100,3 +100,41 @@ export async function rechargeCafe(cafeId: string, payload: { days: number; tier
   const res = await api.post(`/platform/cafes/${cafeId}/recharge`, payload);
   return res.data;
 }
+
+export async function getCafeDetail(cafeId: string): Promise<CafeListItem> {
+  const res = await api.get(`/platform/cafes/${cafeId}`);
+  return res.data;
+}
+
+export interface DashboardOverview {
+  today_orders: number;
+  today_revenue: number;
+  yesterday_orders: number;
+  yesterday_revenue: number;
+  pending_orders: number;
+  total_orders: number;
+  total_revenue: number;
+  avg_order_value: number;
+  total_customers: number;
+  sparkline: { day: string; date: string; orders: number; revenue: number }[];
+  top_item_today: { name: string; qty: number } | null;
+}
+
+export async function getDashboardOverview(): Promise<DashboardOverview> {
+  const res = await api.get('/cafe/dashboard-overview');
+  return res.data;
+}
+
+export interface CafeStats {
+  total_orders: number;
+  total_revenue: number;
+  menu_items_count: number;
+  categories_count: number;
+  tables_count: number;
+  customers_count: number;
+}
+
+export async function getCafeStats(cafeId: string): Promise<CafeStats> {
+  const res = await api.get(`/platform/cafes/${cafeId}/stats`);
+  return res.data;
+}
