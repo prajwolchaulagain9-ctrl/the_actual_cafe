@@ -154,8 +154,23 @@ async def describe_unavailable_items(db: AsyncSession, menu_ids: list[uuid.UUID]
 async def next_bill_number(db: AsyncSession) -> str:
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
     year = datetime.now(UTC).year
-    count = await db.scalar(select(func.count(Order.id)).where(Order.bill_number.is_not(None)))
-    return f"INV-{year}/{str(year + 1)[-2:]}-{int(count or 0) + 1:04d}"
+    prefix = f"INV-{year}/{str(year + 1)[-2:]}-"
+    
+    max_bill = await db.scalar(
+        select(func.max(Order.bill_number))
+        .where(Order.bill_number.like(f"{prefix}%"))
+    )
+    
+    if max_bill:
+        try:
+            last_num = int(max_bill.split('-')[-1])
+            next_num = last_num + 1
+        except ValueError:
+            next_num = 1
+    else:
+        next_num = 1
+        
+    return f"{prefix}{next_num:04d}"
 
 
 def is_customer_user(user: User | None) -> bool:
@@ -499,10 +514,20 @@ async def pay_order(
             await recalculate_order(db, order)
         if not order.bill_number:
             order.bill_number = await next_bill_number(db)
+            
         order.payment_method = payload.payment_method
         order.payment_status = payload.payment_status
         order.status = OrderStatus.completed
         order.billed_at = datetime.now(UTC)
+        
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            if attempt == 2:
+                raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "Could not generate a unique bill number. Please try again."})
+            continue
+            
         if payload.payment_status == PaymentStatus.paid:
             await award_order_points(db, order=order)
             if order.customer_user_id:
