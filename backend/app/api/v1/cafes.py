@@ -1,7 +1,7 @@
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -18,6 +18,7 @@ from app.core.security import (
     require_cafe_manager,
     require_platform_admin,
 )
+from app.core.security import require_staff
 from app.models.domain import (
     AuditStatus,
     Cafe,
@@ -25,7 +26,11 @@ from app.models.domain import (
     CafeRequestStatus,
     CafeSettings,
     Category,
+    Customer,
     MenuItem,
+    Order,
+    OrderItem,
+    OrderStatus,
     Review,
     ReviewStatus,
     Table,
@@ -141,6 +146,97 @@ async def update_cafe_profile(
     if cafe:
         await db.refresh(cafe)
     return _profile_from_settings(settings, cafe)
+
+
+@router.get("/dashboard-overview")
+async def get_dashboard_overview(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> dict:
+    """Lightweight dashboard overview — available at analytics_basic tier (all plans)."""
+    cafe_id = user.cafe_id
+    paid_statuses = [OrderStatus.completed, OrderStatus.billed]
+
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    yesterday_start = today_start - timedelta(days=1)
+
+    # Today's stats
+    today_row = (await db.execute(
+        select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0))
+        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= today_start)
+    )).one()
+
+    # Yesterday's stats for comparison
+    yesterday_row = (await db.execute(
+        select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0))
+        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses),
+               Order.created_at >= yesterday_start, Order.created_at < today_start)
+    )).one()
+
+    # Pending orders (placed but not completed)
+    pending_count = await db.scalar(
+        select(func.count(Order.id)).where(
+            Order.cafe_id == cafe_id,
+            Order.status.not_in(paid_statuses + [OrderStatus.cancelled])
+        )
+    ) or 0
+
+    # All-time totals
+    alltime_row = (await db.execute(
+        select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0), func.coalesce(func.avg(Order.grand_total), 0))
+        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses))
+    )).one()
+
+    # Total customers
+    total_customers = await db.scalar(
+        select(func.count(Customer.id)).where(Customer.cafe_id == cafe_id)
+    ) or 0
+
+    # 7-day sparkline
+    seven_days_ago = today_start - timedelta(days=6)
+    spark_rows = (await db.execute(
+        select(
+            func.date_trunc('day', Order.created_at).label("day"),
+            func.count(Order.id).label("orders"),
+            func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
+        )
+        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= seven_days_ago)
+        .group_by(func.date_trunc('day', Order.created_at))
+        .order_by(func.date_trunc('day', Order.created_at))
+    )).all()
+
+    # Fill missing days
+    spark_map = {row.day.date(): {"orders": row.orders, "revenue": float(row.revenue)} for row in spark_rows}
+    sparkline = []
+    for i in range(7):
+        d = (today_start - timedelta(days=6 - i)).date()
+        entry = spark_map.get(d, {"orders": 0, "revenue": 0.0})
+        sparkline.append({"day": d.strftime("%a"), "date": d.isoformat(), **entry})
+
+    # Top item today
+    top_item_row = (await db.execute(
+        select(MenuItem.name_en, func.sum(OrderItem.quantity).label("qty"))
+        .join(OrderItem, OrderItem.menu_item_id == MenuItem.id)
+        .join(Order, OrderItem.order_id == Order.id)
+        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= today_start)
+        .group_by(MenuItem.name_en)
+        .order_by(func.sum(OrderItem.quantity).desc())
+        .limit(1)
+    )).first()
+
+    return {
+        "today_orders": today_row[0],
+        "today_revenue": float(today_row[1]),
+        "yesterday_orders": yesterday_row[0],
+        "yesterday_revenue": float(yesterday_row[1]),
+        "pending_orders": pending_count,
+        "total_orders": alltime_row[0],
+        "total_revenue": float(alltime_row[1]),
+        "avg_order_value": float(alltime_row[2]),
+        "total_customers": total_customers,
+        "sparkline": sparkline,
+        "top_item_today": {"name": top_item_row[0], "qty": top_item_row[1]} if top_item_row else None,
+    }
 
 
 @router.get("/public-menu", response_model=PublicMenuResponse)

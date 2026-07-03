@@ -465,6 +465,106 @@ async def resend_welcome_email(
     return {"message": "Welcome email queued."}
 
 
+@router.get("/cafes/{cafe_id}", response_model=CafeListItem)
+async def get_cafe_detail(
+    cafe_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_platform_admin),
+) -> CafeListItem:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+    owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
+    user_count = await db.scalar(select(func.count(User.id)).where(User.cafe_id == cafe_id)) or 0
+    sync_plan_status(cafe)
+    await db.commit()
+    return CafeListItem(
+        id=cafe.id,
+        name=cafe.name,
+        slug=cafe.slug,
+        is_active=cafe.is_active,
+        admin_login_token=cafe.admin_login_token,
+        owner_email=owner.email if owner else None,
+        owner_name=owner.name if owner else None,
+        user_count=user_count,
+        plan_tier=cafe.plan_tier,
+        plan_expires_at=cafe.plan_expires_at,
+        days_remaining=days_remaining(cafe.plan_expires_at),
+        created_at=cafe.created_at,
+    )
+
+
+@router.get("/cafes/{cafe_id}/stats")
+async def get_cafe_stats(
+    cafe_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_platform_admin),
+) -> dict:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+
+    agg = (await db.execute(
+        select(
+            func.count(Order.id),
+            func.coalesce(func.sum(Order.grand_total), 0),
+        ).where(Order.cafe_id == cafe_id, Order.status.in_(PAID_STATUSES))
+    )).one()
+
+    menu_count = await db.scalar(select(func.count(MenuItem.id)).where(MenuItem.cafe_id == cafe_id)) or 0
+    table_count = await db.scalar(select(func.count(Table.id)).where(Table.cafe_id == cafe_id)) or 0
+    customer_count = await db.scalar(select(func.count(Customer.id)).where(Customer.cafe_id == cafe_id)) or 0
+    category_count = await db.scalar(select(func.count(Category.id)).where(Category.cafe_id == cafe_id)) or 0
+
+    return {
+        "total_orders": agg[0],
+        "total_revenue": float(agg[1]),
+        "menu_items_count": menu_count,
+        "categories_count": category_count,
+        "tables_count": table_count,
+        "customers_count": customer_count,
+    }
+
+
+@router.get("/audit-logs")
+async def list_platform_audit_logs(
+    action: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=60, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_platform_admin),
+) -> list[dict]:
+    from app.models.domain import AuditLog
+    query = (
+        select(AuditLog, User.name.label("actor_name"), User.email.label("actor_email"))
+        .outerjoin(User, AuditLog.actor_id == User.id)
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if action:
+        query = query.where(AuditLog.action == action)
+    rows = (await db.execute(query)).all()
+    return [
+        {
+            "id": str(log.id),
+            "actor_id": str(log.actor_id) if log.actor_id else None,
+            "actor_name": actor_name,
+            "actor_email": actor_email,
+            "actor_role": log.actor_role,
+            "actor_ip": log.actor_ip,
+            "action": log.action,
+            "resource_type": log.resource_type,
+            "resource_id": log.resource_id,
+            "old_value": log.old_value,
+            "new_value": log.new_value,
+            "status": log.status.value,
+            "created_at": log.created_at.isoformat(),
+        }
+        for log, actor_name, actor_email in rows
+    ]
+
+
 @router.delete("/cafes/{cafe_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_cafe(
     request: Request,

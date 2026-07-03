@@ -10,10 +10,10 @@ PLAN_TIERS = {"trial", "starter", "growth", "business"}
 
 # Features available per tier. 'trial' gets Growth-level access for 14 days.
 TIER_FEATURES: dict[str, set[str]] = {
-    "starter":  {"menu", "qr", "analytics_basic"},
-    "growth":   {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers"},
+    "starter":  {"menu", "qr", "analytics_basic", "reports"},
+    "growth":   {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "reports"},
     "business": {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "inventory", "loyalty", "streaks", "coupons", "reports"},
-    "trial":    {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers"},
+    "trial":    {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "reports"},
 }
 
 
