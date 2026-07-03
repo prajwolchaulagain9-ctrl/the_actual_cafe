@@ -76,6 +76,11 @@ api.interceptors.response.use(
 
       try {
         await refreshPromise;
+        const csrfToken = Cookies.get('csrf_token');
+        if (csrfToken && originalRequest.method && !['get', 'head', 'options'].includes(originalRequest.method)) {
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers['X-CSRF-Token'] = csrfToken;
+        }
         return api(originalRequest);
       } catch (refreshError) {
         if (typeof window !== 'undefined') {
