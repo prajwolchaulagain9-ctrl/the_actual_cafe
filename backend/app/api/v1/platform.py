@@ -25,6 +25,7 @@ from app.models.domain import (
     MenuItem,
     Order,
     OrderItem,
+    OrderStatus,
     Review,
     Table,
     User,
@@ -248,7 +249,7 @@ async def platform_analytics(
                 func.count(Order.id).label("orders"),
                 func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
             )
-            .where(Order.created_at >= cutoff)
+            .where(Order.created_at >= cutoff, Order.status == OrderStatus.completed)
             .group_by(cast(Order.created_at, Date))
             .order_by(cast(Order.created_at, Date))
         )
@@ -261,7 +262,7 @@ async def platform_analytics(
                 func.coalesce(func.sum(Order.grand_total), 0),
                 func.count(Order.id),
                 func.coalesce(func.avg(Order.grand_total), 0),
-            )
+            ).where(Order.status == OrderStatus.completed)
         )
     ).one()
 
