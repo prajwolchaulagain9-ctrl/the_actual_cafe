@@ -7,7 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import require_can_view_analytics, require_plan_feature, require_staff
-from app.models.domain import Customer, MenuItem, Order, OrderItem, PaymentStatus, Review, User, UserRole
+from app.models.domain import Customer, MenuItem, Order, OrderItem, OrderStatus, PaymentStatus, Review, User, UserRole
+
+PAID_STATUSES = [OrderStatus.completed, OrderStatus.billed]
 
 _plan = require_plan_feature("reports", require_staff)
 router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(_plan)])
@@ -27,7 +29,7 @@ async def platform_summary(
     order_filters: list = []
     if not is_platform_admin:
         order_filters.append(Order.cafe_id == user.cafe_id)
-    order_filters.append(Order.status == OrderStatus.completed)
+    order_filters.append(Order.status.in_(PAID_STATUSES))
     if date_from:
         order_filters.append(Order.created_at >= date_from)
     if date_to:
@@ -66,7 +68,7 @@ async def platform_summary(
 @router.get("/summary")
 @limiter.limit("30/minute")
 async def summary(request: Request, date_from: datetime | None = None, date_to: datetime | None = None, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> dict:
-    filters = [Order.cafe_id == user.cafe_id, Order.status == OrderStatus.completed]
+    filters = [Order.cafe_id == user.cafe_id, Order.status.in_(PAID_STATUSES)]
     if date_from:
         filters.append(Order.created_at >= date_from)
     if date_to:
@@ -79,7 +81,7 @@ async def summary(request: Request, date_from: datetime | None = None, date_to: 
 @router.get("/payments")
 @limiter.limit("30/minute")
 async def payments(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(Order.payment_method, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).where(Order.cafe_id == user.cafe_id, Order.status == OrderStatus.completed).group_by(Order.payment_method))).all()
+    rows = (await db.execute(select(Order.payment_method, func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0)).where(Order.cafe_id == user.cafe_id, Order.status.in_(PAID_STATUSES)).group_by(Order.payment_method))).all()
     return [{"payment_method": method, "orders": count, "total": total} for method, count, total in rows]
 
 
@@ -97,7 +99,7 @@ async def items(request: Request, db: AsyncSession = Depends(get_db), user: User
             )
             .join(Order, OrderItem.order_id == Order.id)
             .join(MenuItem, OrderItem.menu_item_id == MenuItem.id)
-            .where(Order.cafe_id == user.cafe_id, Order.status == OrderStatus.completed)
+            .where(Order.cafe_id == user.cafe_id, Order.status.in_(PAID_STATUSES))
             .group_by(OrderItem.menu_item_id, MenuItem.name_en, MenuItem.name_ne)
             .order_by(func.sum(OrderItem.subtotal).desc())
         )
@@ -117,7 +119,7 @@ async def staff(request: Request, db: AsyncSession = Depends(get_db), user: User
                 func.coalesce(func.sum(Order.grand_total), 0),
             )
             .outerjoin(User, Order.waiter_id == User.id)
-            .where(Order.cafe_id == user.cafe_id, Order.status == OrderStatus.completed)
+            .where(Order.cafe_id == user.cafe_id, Order.status.in_(PAID_STATUSES))
             .group_by(Order.waiter_id, User.name)
             .order_by(func.count(Order.id).desc())
         )
@@ -128,7 +130,7 @@ async def staff(request: Request, db: AsyncSession = Depends(get_db), user: User
 @router.get("/hourly-heatmap")
 @limiter.limit("30/minute")
 async def hourly_heatmap(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> list[dict]:
-    rows = (await db.execute(select(func.extract("hour", Order.created_at), func.count(Order.id)).where(Order.cafe_id == user.cafe_id, Order.status == OrderStatus.completed).group_by(func.extract("hour", Order.created_at)))).all()
+    rows = (await db.execute(select(func.extract("hour", Order.created_at), func.count(Order.id)).where(Order.cafe_id == user.cafe_id, Order.status.in_(PAID_STATUSES)).group_by(func.extract("hour", Order.created_at)))).all()
     return [{"hour": int(hour), "orders": count} for hour, count in rows]
 
 
@@ -148,7 +150,7 @@ async def daily_trend(
                 func.count(Order.id).label("orders"),
                 func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
             )
-            .where(Order.cafe_id == user.cafe_id, Order.created_at >= cutoff, Order.status == OrderStatus.completed)
+            .where(Order.cafe_id == user.cafe_id, Order.created_at >= cutoff, Order.status.in_(PAID_STATUSES))
             .group_by(cast(Order.created_at, Date))
             .order_by(cast(Order.created_at, Date))
         )

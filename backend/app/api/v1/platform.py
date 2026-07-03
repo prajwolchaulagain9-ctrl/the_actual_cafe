@@ -31,6 +31,8 @@ from app.models.domain import (
     User,
     UserRole,
 )
+
+PAID_STATUSES = [OrderStatus.completed, OrderStatus.billed]
 from app.schemas.cafes import CafeApproveRequest, CafeRejectRequest, CafeRegisterResponse, CafeRequestResponse
 from app.services.email import send_cafe_approval_email, send_cafe_rejection_email
 from app.utils.audit import write_audit_log
@@ -249,7 +251,7 @@ async def platform_analytics(
                 func.count(Order.id).label("orders"),
                 func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
             )
-            .where(Order.created_at >= cutoff, Order.status == OrderStatus.completed)
+            .where(Order.created_at >= cutoff, Order.status.in_(PAID_STATUSES))
             .group_by(cast(Order.created_at, Date))
             .order_by(cast(Order.created_at, Date))
         )
@@ -262,7 +264,7 @@ async def platform_analytics(
                 func.coalesce(func.sum(Order.grand_total), 0),
                 func.count(Order.id),
                 func.coalesce(func.avg(Order.grand_total), 0),
-            ).where(Order.status == OrderStatus.completed)
+            ).where(Order.status.in_(PAID_STATUSES))
         )
     ).one()
 
