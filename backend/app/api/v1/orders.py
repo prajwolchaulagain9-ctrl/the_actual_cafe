@@ -540,18 +540,42 @@ async def pay_order(
                     customer.total_spent += order.grand_total
                 else:
                     order_user = (await db.execute(select(User).where(User.id == order.customer_user_id))).scalar_one_or_none()
-                    customer = Customer(
-                        cafe_id=order.cafe_id,
-                        user_id=order.customer_user_id,
-                        name=order_user.name if order_user else "Unknown",
-                        phone=order_user.phone if order_user else "",
-                        email=order_user.email if order_user else None,
-                        total_visits=1,
-                        total_spent=order.grand_total,
-                        khata_balance=Decimal("0.00"),
-                        created_at=utc_now(),
-                    )
-                    db.add(customer)
+                    phone = order_user.phone if order_user else ""
+                    if phone:
+                        existing = (await db.execute(select(Customer).where(Customer.phone == phone))).scalar_one_or_none()
+                        if existing:
+                            existing.user_id = order.customer_user_id
+                            existing.name = order_user.name if order_user else existing.name
+                            existing.email = order_user.email if order_user else existing.email
+                            existing.total_visits += 1
+                            existing.total_spent += order.grand_total
+                            customer = existing
+                        else:
+                            customer = Customer(
+                                cafe_id=order.cafe_id,
+                                user_id=order.customer_user_id,
+                                name=order_user.name if order_user else "Unknown",
+                                phone=phone,
+                                email=order_user.email if order_user else None,
+                                total_visits=1,
+                                total_spent=order.grand_total,
+                                khata_balance=Decimal("0.00"),
+                                created_at=utc_now(),
+                            )
+                            db.add(customer)
+                    else:
+                        customer = Customer(
+                            cafe_id=order.cafe_id,
+                            user_id=order.customer_user_id,
+                            name=order_user.name if order_user else "Unknown",
+                            phone="",
+                            email=order_user.email if order_user else None,
+                            total_visits=1,
+                            total_spent=order.grand_total,
+                            khata_balance=Decimal("0.00"),
+                            created_at=utc_now(),
+                        )
+                        db.add(customer)
         await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
         notifications = await create_order_event_notifications(db, order, "order.completed")
         try:
