@@ -1,3 +1,4 @@
+import type { CustomerTheme } from '@/lib/customerTheme';
 import api from '@/lib/api';
 import type { CategoryResponse, MenuItemResponse } from '@/lib/services/menuService';
 
@@ -9,6 +10,7 @@ export interface CafePublic {
   image_url: string | null;
   logo_url?: string | null;
   vat_number?: string | null;
+  customer_theme?: CustomerTheme | null;
 }
 
 export interface CafeProfile extends CafePublic {
@@ -46,6 +48,7 @@ export interface CafeProfilePayload {
   image_public_id?: string | null;
   logo_url?: string | null;
   vat_number?: string | null;
+  customer_theme?: CustomerTheme | null;
 }
 
 export async function getCafeProfile(): Promise<CafeProfile> {

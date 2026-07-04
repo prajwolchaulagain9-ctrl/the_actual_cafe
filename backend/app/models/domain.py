@@ -454,6 +454,17 @@ class MenuItemInventory(Base):
     __table_args__ = (CheckConstraint("quantity_used > 0", name="ck_menu_item_inventory_quantity_positive"),)
 
 
+def default_customer_theme() -> dict:
+    return {
+        "preset": "classic",
+        "font": "fraunces-satoshi",
+        "layout": "hero-grid",
+        "primary": "#92400E",
+        "accent": "#F59E0B",
+        "background": "#FFFBF3",
+    }
+
+
 class CafeSettings(Base):
     __tablename__ = "cafe_settings"
 
@@ -474,6 +485,7 @@ class CafeSettings(Base):
     logo_url: Mapped[str | None] = mapped_column(String(500))
     image_url: Mapped[str | None] = mapped_column(String(500))
     image_public_id: Mapped[str | None] = mapped_column(String(255))
+    customer_theme: Mapped[dict] = mapped_column(JSONB, nullable=False, default=default_customer_theme)
     timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="Asia/Kathmandu")
     esewa_id: Mapped[str | None] = mapped_column(Text)
     khalti_public_key: Mapped[str | None] = mapped_column(Text)

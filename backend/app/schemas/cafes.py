@@ -2,12 +2,72 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
 from app.utils.validation import SafeName, sanitize_plain_text
 
+CUSTOMER_THEME_PRESETS = {"classic", "modern", "bold"}
+CUSTOMER_THEME_FONTS = {"fraunces-satoshi", "sora", "inter"}
+CUSTOMER_THEME_LAYOUTS = {"hero-grid", "compact-list", "visual-cards"}
+HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
+DEFAULT_CUSTOMER_THEME = {
+    "preset": "classic",
+    "font": "fraunces-satoshi",
+    "layout": "hero-grid",
+    "primary": "#92400E",
+    "accent": "#F59E0B",
+    "background": "#FFFBF3",
+}
+
+
+class CustomerTheme(BaseModel):
+    preset: str = Field(default=DEFAULT_CUSTOMER_THEME["preset"])
+    font: str = Field(default=DEFAULT_CUSTOMER_THEME["font"])
+    layout: str = Field(default=DEFAULT_CUSTOMER_THEME["layout"])
+    primary: str = Field(default=DEFAULT_CUSTOMER_THEME["primary"], pattern=HEX_COLOR_PATTERN)
+    accent: str = Field(default=DEFAULT_CUSTOMER_THEME["accent"], pattern=HEX_COLOR_PATTERN)
+    background: str = Field(default=DEFAULT_CUSTOMER_THEME["background"], pattern=HEX_COLOR_PATTERN)
+
+    @field_validator("preset")
+    @classmethod
+    def validate_preset(cls, value: str) -> str:
+        if value not in CUSTOMER_THEME_PRESETS:
+            raise ValueError("Invalid customer theme preset")
+        return value
+
+    @field_validator("font")
+    @classmethod
+    def validate_font(cls, value: str) -> str:
+        if value not in CUSTOMER_THEME_FONTS:
+            raise ValueError("Invalid customer theme font")
+        return value
+
+    @field_validator("layout")
+    @classmethod
+    def validate_layout(cls, value: str) -> str:
+        if value not in CUSTOMER_THEME_LAYOUTS:
+            raise ValueError("Invalid customer theme layout")
+        return value
+
+    @field_validator("primary", "accent", "background")
+    @classmethod
+    def normalize_hex(cls, value: str) -> str:
+        return value.upper()
+
+    @model_validator(mode="before")
+    @classmethod
+    def apply_defaults(cls, value):
+        if value is None:
+            return DEFAULT_CUSTOMER_THEME.copy()
+        if isinstance(value, dict):
+            return {**DEFAULT_CUSTOMER_THEME, **value}
+        return value
+
+
+def normalize_customer_theme(value: dict | CustomerTheme | None) -> dict:
+    return CustomerTheme.model_validate(value or DEFAULT_CUSTOMER_THEME).model_dump()
 
 class CafeRegisterRequest(BaseModel):
     cafe_name: SafeName = Field(max_length=100)
@@ -102,6 +162,7 @@ class CafeProfileUpdate(BaseModel):
     image_url: str | None = Field(default=None, max_length=500)
     image_public_id: str | None = Field(default=None, max_length=255)
     logo_url: str | None = Field(default=None, max_length=500)
+    customer_theme: CustomerTheme | None = None
 
     @field_validator("description", "address")
     @classmethod
@@ -119,6 +180,7 @@ class CafeProfileResponse(BaseModel):
     image_url: str | None = None
     image_public_id: str | None = None
     logo_url: str | None = None
+    customer_theme: CustomerTheme = Field(default_factory=CustomerTheme)
     plan_tier: str = "trial"
     plan_expires_at: datetime | None = None
     days_remaining: int | None = None
@@ -134,6 +196,7 @@ class CafePublicResponse(BaseModel):
     phone: str | None = None
     image_url: str | None = None
     logo_url: str | None = None
+    customer_theme: CustomerTheme = Field(default_factory=CustomerTheme)
 
     model_config = {"from_attributes": True}
 

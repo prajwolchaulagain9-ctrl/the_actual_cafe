@@ -13,7 +13,7 @@ PLAN_TIERS = {"trial", "starter", "growth", "business"}
 TIER_FEATURES: dict[str, set[str]] = {
     "starter":  {"menu", "qr", "analytics_basic", "reports"},
     "growth":   {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "reports"},
-    "business": {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "inventory", "loyalty", "streaks", "coupons", "reports"},
+    "business": {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "inventory", "loyalty", "streaks", "coupons", "reports", "customer_theme"},
     "trial":    {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "reports"},
 }
 

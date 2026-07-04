@@ -131,3 +131,37 @@ body {
     color: #000; background: #fff;
   }
 }
+
+/* Cafe-owned customer theme overrides */
+.customer-theme {
+  background: var(--customer-background);
+}
+.customer-theme .bg-saffron,
+.customer-theme .active\:bg-saffron-dark:active {
+  background-color: var(--customer-primary);
+  color: var(--customer-on-primary);
+}
+.customer-theme .bg-saffron-light {
+  background-color: var(--customer-primary-soft);
+}
+.customer-theme .text-saffron,
+.customer-theme .text-saffron-dark,
+.customer-theme .text-forest {
+  color: var(--customer-primary);
+}
+.customer-theme .bg-forest {
+  background-color: var(--customer-accent);
+  color: #fff;
+}
+.customer-theme .bg-forest-light {
+  background-color: var(--customer-accent-soft);
+}
+.customer-theme .border-saffron,
+.customer-theme .focus\:border-saffron:focus {
+  border-color: var(--customer-primary);
+}
+.customer-theme .fill-turmeric,
+.customer-theme .text-turmeric {
+  color: var(--customer-accent);
+  fill: var(--customer-accent);
+}

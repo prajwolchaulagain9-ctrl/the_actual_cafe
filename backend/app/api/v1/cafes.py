@@ -48,6 +48,7 @@ from app.schemas.cafes import (
     CafeRegisterResponse,
     CafeRequestCreate,
     PublicMenuResponse,
+    normalize_customer_theme,
 )
 from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
@@ -57,7 +58,7 @@ from app.services.email import (
 )
 from app.utils.audit import write_audit_log
 from app.utils.background import fire_and_forget
-from app.utils.plans import days_remaining, sync_plan_status, trial_expires_at
+from app.utils.plans import can_use_feature, days_remaining, sync_plan_status, trial_expires_at
 
 router = APIRouter(prefix="/cafe", tags=["cafe"])
 
@@ -82,6 +83,7 @@ def _profile_from_settings(settings: CafeSettings, cafe: Cafe | None = None) -> 
         image_url=settings.image_url,
         image_public_id=settings.image_public_id,
         logo_url=settings.logo_url,
+        customer_theme=normalize_customer_theme(settings.customer_theme),
         plan_tier=cafe.plan_tier if cafe else "trial",
         plan_expires_at=cafe.plan_expires_at if cafe else None,
         days_remaining=days_remaining(cafe.plan_expires_at) if cafe else None,
@@ -127,8 +129,15 @@ async def update_cafe_profile(
         "image_url": "image_url",
         "image_public_id": "image_public_id",
         "logo_url": "logo_url",
+        "customer_theme": "customer_theme",
     }
     values = payload.model_dump(exclude_unset=True)
+    if "customer_theme" in values:
+        if cafe:
+            sync_plan_status(cafe)
+        if not cafe or not cafe.is_active or not can_use_feature(cafe.plan_tier, "customer_theme"):
+            raise HTTPException(status_code=403, detail={"code": "FEATURE_LOCKED", "message": "Customer theme customization requires the Business plan."})
+        values["customer_theme"] = normalize_customer_theme(values["customer_theme"])
     for key, value in values.items():
         setattr(settings, field_map[key], value)
     await write_audit_log(
@@ -257,6 +266,10 @@ async def get_public_menu(
     settings = await get_cafe_settings(db, cafe_id)
     if cafe_id is None and settings is not None:
         cafe_id = settings.cafe_id
+    cafe = await db.get(Cafe, cafe_id) if cafe_id is not None else None
+    if cafe:
+        sync_plan_status(cafe)
+    public_theme = normalize_customer_theme(settings.customer_theme if settings and cafe and cafe.is_active and can_use_feature(cafe.plan_tier, "customer_theme") else None)
 
     categories_query = (
         select(Category)
@@ -300,6 +313,7 @@ async def get_public_menu(
             phone=settings.phone,
             image_url=settings.image_url,
             logo_url=settings.logo_url,
+            customer_theme=public_theme,
         ) if settings else None,
         table=PublicTableResponse.model_validate(table) if table else None,
         categories=[CategoryResponse.model_validate(category) for category in categories],

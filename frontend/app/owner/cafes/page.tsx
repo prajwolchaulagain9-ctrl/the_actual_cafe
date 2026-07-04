@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  Lock,
   Globe,
   Loader2,
   Mail,
@@ -19,6 +20,19 @@ import {
   type CafeProfilePayload,
 } from '@/lib/services/cafeService';
 import { ImageUploadField } from '@/components/shared';
+import { canUseFeature } from '@/lib/planFeatures';
+import { usePlanContext } from '@/contexts/PlanContext';
+import {
+  CUSTOMER_THEME_FONTS,
+  CUSTOMER_THEME_LAYOUTS,
+  CUSTOMER_THEME_PRESETS,
+  DEFAULT_CUSTOMER_THEME,
+  customerThemeFontClass,
+  customerThemeStyle,
+  normalizeCustomerTheme,
+  presetTheme,
+  type CustomerTheme,
+} from '@/lib/customerTheme';
 
 /* ─────────────────────────────────────────────────────────
    Small helper: field label
@@ -52,14 +66,15 @@ function PageSkeleton() {
    Preview card shown in right column
 ───────────────────────────────────────────────────────── */
 function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
+  const theme = normalizeCustomerTheme(form.customer_theme);
   const hasImage = Boolean(form.image_url);
   const hasName = Boolean(form.name);
 
   return (
-    <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
+    <div className={`bg-paper rounded-2xl border border-border shadow-card overflow-hidden ${customerThemeFontClass(theme.font)}`} style={customerThemeStyle(theme)}>
       {/* Card header */}
       <div className="p-5 border-b border-border flex items-center gap-2">
-        <Store size={16} className="text-ink-soft" />
+        <Store size={16} style={{ color: 'var(--customer-primary)' }} />
         <span className="font-semibold text-ink text-sm">Customer preview</span>
       </div>
 
@@ -83,7 +98,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
         {/* Logo badge overlay */}
         {form.logo_url && (
-          <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl border-2 border-white shadow-card overflow-hidden bg-paper">
+          <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl border-2 border-white shadow-card overflow-hidden" style={{ backgroundColor: 'var(--customer-background)' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={form.logo_url}
@@ -97,7 +112,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
       {/* Details */}
       <div className="p-5 space-y-3">
         {hasName ? (
-          <h2 className="font-fraunces text-xl font-bold text-ink leading-tight">
+          <h2 className="font-fraunces text-xl font-bold leading-tight" style={{ color: 'var(--customer-primary)' }}>
             {form.name}
           </h2>
         ) : (
@@ -113,7 +128,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
         <div className="pt-1 space-y-2">
           {form.address ? (
             <div className="flex items-start gap-2 text-sm text-ink-soft">
-              <MapPin size={14} className="mt-0.5 shrink-0 text-saffron" />
+              <MapPin size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--customer-accent)' }} />
               <span>{form.address}</span>
             </div>
           ) : (
@@ -125,7 +140,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
           {form.phone ? (
             <div className="flex items-center gap-2 text-sm text-ink-soft">
-              <Phone size={14} className="shrink-0 text-saffron" />
+              <Phone size={14} className="shrink-0" style={{ color: 'var(--customer-accent)' }} />
               <span>{form.phone}</span>
             </div>
           ) : (
@@ -137,7 +152,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
           {form.email ? (
             <div className="flex items-center gap-2 text-sm text-ink-soft">
-              <Mail size={14} className="shrink-0 text-saffron" />
+              <Mail size={14} className="shrink-0" style={{ color: 'var(--customer-accent)' }} />
               <span>{form.email}</span>
             </div>
           ) : (
@@ -152,6 +167,98 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
   );
 }
 
+
+
+function CustomerThemeEditor({ theme, onChange }: { theme: CustomerTheme; onChange: (theme: CustomerTheme) => void }) {
+  const update = (patch: Partial<CustomerTheme>) => onChange(normalizeCustomerTheme({ ...theme, ...patch }));
+
+  return (
+    <section className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
+      <div className="p-5 border-b border-border">
+        <h2 className="font-semibold text-ink text-sm">Customer Theme</h2>
+        <p className="text-ink-soft text-xs mt-0.5">Controls the QR menu, cart, checkout, and order confirmation.</p>
+      </div>
+      <div className="p-5 space-y-5">
+        <div>
+          <Label>Preset</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {CUSTOMER_THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => onChange(presetTheme(preset.value))}
+                className={`text-left rounded-xl border p-3 transition-colors ${theme.preset === preset.value ? 'border-saffron bg-saffron-light' : 'border-border hover:bg-paper-dark'}`}
+              >
+                <span className="block text-sm font-semibold text-ink">{preset.label}</span>
+                <span className="block text-xs text-ink-soft mt-1 leading-snug">{preset.description}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block">
+            <Label>Font</Label>
+            <select
+              value={theme.font}
+              onChange={(event) => update({ font: event.target.value as CustomerTheme['font'] })}
+              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
+            >
+              {CUSTOMER_THEME_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <Label>Layout</Label>
+            <select
+              value={theme.layout}
+              onChange={(event) => update({ layout: event.target.value as CustomerTheme['layout'] })}
+              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
+            >
+              {CUSTOMER_THEME_LAYOUTS.map((layout) => <option key={layout.value} value={layout.value}>{layout.label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {(['primary', 'accent', 'background'] as const).map((key) => (
+            <label key={key} className="block">
+              <Label>{key.charAt(0).toUpperCase() + key.slice(1)}</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={theme[key]}
+                  onChange={(event) => update({ [key]: event.target.value } as Partial<CustomerTheme>)}
+                  className="h-11 w-12 rounded-xl border border-border bg-paper p-1"
+                />
+                <input
+                  value={theme[key]}
+                  onChange={(event) => update({ [key]: event.target.value } as Partial<CustomerTheme>)}
+                  className="h-11 min-w-0 flex-1 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm font-mono uppercase"
+                />
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LockedCustomerThemeCard() {
+  return (
+    <section className="bg-paper rounded-2xl border border-border shadow-card p-5 flex items-start gap-3">
+      <div className="w-10 h-10 rounded-xl bg-paper-dark flex items-center justify-center shrink-0">
+        <Lock size={17} className="text-ink-soft" />
+      </div>
+      <div>
+        <h2 className="font-semibold text-ink text-sm">Customer Theme</h2>
+        <p className="text-ink-soft text-xs mt-1 leading-relaxed">Custom customer UI is available on the Business plan. Your customer menu will use the default Swad Link theme until this cafe is upgraded.</p>
+      </div>
+    </section>
+  );
+}
+
+
 /* ─────────────────────────────────────────────────────────
    Main page
 ───────────────────────────────────────────────────────── */
@@ -159,12 +266,15 @@ export default function OwnerCafeProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const { tier } = usePlanContext();
+  const canCustomizeTheme = canUseFeature(tier, 'customer_theme');
   const [form, setForm] = useState<CafeProfilePayload>({
     name: '',
     address: '',
     phone: '',
     email: '',
     description: '',
+    customer_theme: DEFAULT_CUSTOMER_THEME,
   });
 
   useEffect(() => {
@@ -179,6 +289,7 @@ export default function OwnerCafeProfilePage() {
           image_url: profile.image_url || undefined,
           image_public_id: profile.image_public_id || undefined,
           logo_url: profile.logo_url || undefined,
+          customer_theme: normalizeCustomerTheme(profile.customer_theme),
         });
       })
       .catch(() => undefined)
@@ -190,7 +301,8 @@ export default function OwnerCafeProfilePage() {
     setSaving(true);
     setSaved(false);
     try {
-      const updated = await updateCafeProfile(form);
+      const payload = canCustomizeTheme ? form : { ...form, customer_theme: undefined };
+      const updated = await updateCafeProfile(payload);
       setSaved(true);
       setForm((prev) => ({ ...prev, image_url: updated.image_url || undefined }));
       // Auto-clear the "Saved!" state after 3 seconds
@@ -385,6 +497,15 @@ export default function OwnerCafeProfilePage() {
                 </div>
               </div>
             </section>
+
+            {canCustomizeTheme ? (
+              <CustomerThemeEditor
+                theme={normalizeCustomerTheme(form.customer_theme)}
+                onChange={(customer_theme) => setForm({ ...form, customer_theme })}
+              />
+            ) : (
+              <LockedCustomerThemeCard />
+            )}
 
             {/* ── Desktop save button (inside left column) ── */}
             <div className="hidden lg:flex items-center justify-end gap-3">

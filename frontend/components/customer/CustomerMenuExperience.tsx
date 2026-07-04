@@ -15,6 +15,7 @@ import { createReview, listReviews, type Review } from '@/lib/services/reviewSer
 import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
 import { useCartStore } from '@/store/cartStore';
 import type { Item } from '@/components/shared/ItemCard';
+import { customerThemeFontClass, customerThemeStyle, normalizeCustomerTheme } from '@/lib/customerTheme';
 
 type Props = {
   tableId?: string;
@@ -202,9 +203,25 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return <EmptyState icon="SL" title="Menu unavailable" subtitle="This cafe menu could not be loaded." />;
   }
 
+  const theme = normalizeCustomerTheme(data.cafe?.customer_theme);
+  const layout = theme.layout;
+  const heroClass = layout === 'compact-list' ? 'relative h-32 md:h-44 rounded-lg overflow-hidden mb-4' : 'relative h-44 md:h-64 rounded-lg overflow-hidden mb-4';
+  const menuGridClass = layout === 'visual-cards'
+    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+    : layout === 'compact-list'
+      ? 'grid grid-cols-1 gap-2 max-w-3xl mx-auto'
+      : 'grid grid-cols-1 md:grid-cols-2 gap-3';
+  const itemCardClass = layout === 'visual-cards'
+    ? 'bg-paper border rounded-lg overflow-hidden flex flex-col min-h-[320px] shadow-card'
+    : layout === 'compact-list'
+      ? 'bg-paper border rounded-lg overflow-hidden flex min-h-[112px] shadow-card'
+      : 'bg-paper border rounded-lg overflow-hidden flex min-h-[132px] shadow-card';
+  const itemImageClass = layout === 'visual-cards' ? 'relative h-44 w-full shrink-0' : 'relative w-32 shrink-0';
+  const itemContentClass = layout === 'visual-cards' ? 'p-3 flex-1 min-w-0 flex flex-col' : 'p-3 flex-1 min-w-0 flex flex-col';
+
   return (
-    <main className="min-h-screen bg-paper pb-28">
-      <header className="sticky top-0 z-30 bg-white border-b border-border">
+    <main className={`customer-theme min-h-screen pb-28 ${customerThemeFontClass(theme.font)}`} style={customerThemeStyle(theme)}>
+      <header className="sticky top-0 z-30 border-b border-border" style={{ backgroundColor: 'var(--customer-background)' }}>
         <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
           {tableId && (
             <button
@@ -256,7 +273,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       )}
 
       <section className="max-w-5xl mx-auto px-4 py-5">
-        <div className="relative h-44 md:h-64 rounded-lg overflow-hidden mb-4">
+        <div className={heroClass}>
           <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-overlay/80 to-transparent" />
           <div className="absolute left-4 bottom-4 text-white">
@@ -326,14 +343,14 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={menuGridClass}>
           {filteredItems.map((item) => {
             const cartItem = items.find((row) => row.id === item.id);
             const qty = cartItem?.qty || 0;
             const rawItem = data.items.find((d) => d.id === item.id);
             return (
-              <div key={item.id} className={`bg-paper border rounded-lg overflow-hidden flex min-h-[132px] shadow-card ${rawItem?.is_todays_special ? 'border-orange-200' : 'border-border'}`}>
-                <div className="relative w-32 shrink-0">
+              <div key={item.id} className={`${itemCardClass} ${rawItem?.is_todays_special ? 'border-orange-200' : 'border-border'}`}>
+                <div className={itemImageClass}>
                   <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
                   {rawItem?.is_todays_special && (
                     <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
@@ -341,7 +358,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     </div>
                   )}
                 </div>
-                <div className="p-3 flex-1 min-w-0 flex flex-col">
+                <div className={itemContentClass}>
                   <p className="text-[11px] font-semibold text-forest">{item.category}</p>
                   <h3 className="font-fraunces text-lg font-semibold text-ink truncate">{item.name}</h3>
                   <p className="text-xs text-ink-soft line-clamp-2 mt-1">{item.description}</p>

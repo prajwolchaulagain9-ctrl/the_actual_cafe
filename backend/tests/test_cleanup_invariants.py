@@ -21,7 +21,8 @@ from app.core.security import (
     utc_now,
 )
 from app.models.domain import Cafe, UserRole
-from app.utils.plans import TIER_FEATURES
+from app.schemas.cafes import CustomerTheme, normalize_customer_theme
+from app.utils.plans import TIER_FEATURES, can_use_feature
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -110,6 +111,16 @@ def _frontend_tier_features() -> dict[str, set[str]]:
 
 def test_frontend_backend_plan_feature_sets_match():
     assert _frontend_tier_features() == TIER_FEATURES
+
+
+def test_customer_theme_contract_is_business_only_and_validated():
+    assert can_use_feature('business', 'customer_theme')
+    assert not can_use_feature('growth', 'customer_theme')
+    assert not can_use_feature('trial', 'customer_theme')
+    assert normalize_customer_theme(None)['layout'] == 'hero-grid'
+    assert CustomerTheme(primary='#ffffff').primary == '#FFFFFF'
+    with pytest.raises(ValueError):
+        CustomerTheme(primary='red')
 
 
 @pytest.mark.asyncio
