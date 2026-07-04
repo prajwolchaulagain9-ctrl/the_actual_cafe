@@ -5,7 +5,13 @@ import { Scan } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
-const NAV = ['Features', 'How it works', 'Pricing', 'Dashboard', 'Contact'];
+const NAV = [
+  { label: 'Features', href: '/features' },
+  { label: 'How it works', href: '/how-it-works' },
+  { label: 'Pricing', href: '/pricing' },
+  { label: 'System map', href: '/#system-map' },
+  { label: 'Contact', href: '/#contact' },
+];
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -30,35 +36,32 @@ export default function Navbar() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
-          {/* Logo */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <div className="w-8 h-8 rounded-xl bg-[#92400E] flex items-center justify-center text-white font-bold text-xs shadow-md shadow-[#92400E]/20 font-satoshi">
-              SS
+              SL
             </div>
             <span className="font-satoshi font-bold text-[#44260F] text-lg tracking-tight">Swad Link</span>
-          </div>
+          </Link>
 
-          {/* Center nav — desktop */}
           <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
             {NAV.map((item) => (
-              <a
-                key={item}
-                href={`#${item.toLowerCase().replace(/\s+/g, '-')}`}
+              <Link
+                key={item.label}
+                href={item.href}
                 className="px-4 py-2 text-sm font-medium text-[#6B4220] hover:text-[#44260F] rounded-lg hover:bg-[#FBEAD7]/50 transition-all duration-200 font-satoshi"
               >
-                {item}
-              </a>
+                {item.label}
+              </Link>
             ))}
           </nav>
 
-          {/* Right CTAs */}
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/qr-gate"
               className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#92400E]/20 bg-[#FBEAD7]/50 text-[#92400E] text-sm font-semibold hover:bg-[#FBEAD7] transition-all duration-200 font-satoshi"
             >
               <Scan size={14} />
-              I&apos;m at a Café
+              I&apos;m at a cafe
             </Link>
             <motion.a
               href="/request-cafe"
@@ -66,9 +69,8 @@ export default function Navbar() {
               whileTap={{ scale: 0.97 }}
               className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#44260F] text-white text-sm font-semibold hover:bg-[#2A1A0E] transition-colors font-satoshi shadow-md shadow-[#44260F]/20"
             >
-              Get Started
+              Request cafe
             </motion.a>
-            {/* Hamburger */}
             <button
               onClick={() => setOpen(!open)}
               className="md:hidden p-2 rounded-lg hover:bg-[#FBEAD7]/50 text-[#44260F] transition-colors"
@@ -85,7 +87,6 @@ export default function Navbar() {
         </div>
       </motion.header>
 
-      {/* Mobile menu */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -96,24 +97,24 @@ export default function Navbar() {
             className="fixed top-16 left-0 right-0 z-40 bg-[#FFFBF3]/95 backdrop-blur-xl border-b border-[#F0E3CC] shadow-xl px-5 py-4 flex flex-col gap-1 md:hidden"
           >
             {NAV.map((item) => (
-              <a
-                key={item}
-                href={`#${item.toLowerCase().replace(/\s+/g, '-')}`}
+              <Link
+                key={item.label}
+                href={item.href}
                 onClick={() => setOpen(false)}
                 className="px-4 py-3 text-sm font-medium text-[#6B4220] hover:text-[#44260F] hover:bg-[#FBEAD7]/50 rounded-lg transition-all font-satoshi"
               >
-                {item}
-              </a>
+                {item.label}
+              </Link>
             ))}
             <div className="pt-3 border-t border-[#F0E3CC] flex flex-col gap-2 mt-1">
               <Link href="/qr-gate" onClick={() => setOpen(false)}
                 className="flex items-center gap-2 px-4 py-3 rounded-full border border-[#92400E]/30 bg-[#FBEAD7]/50 text-[#92400E] text-sm font-semibold font-satoshi">
-                <Scan size={14} />I&apos;m at a Café
+                <Scan size={14} />I&apos;m at a cafe
               </Link>
-              <a href="/request-cafe"
+              <Link href="/request-cafe" onClick={() => setOpen(false)}
                 className="flex items-center justify-center px-4 py-3 rounded-full bg-[#44260F] text-white text-sm font-semibold font-satoshi shadow-md">
-                Get Started
-              </a>
+                Request cafe
+              </Link>
             </div>
           </motion.div>
         )}

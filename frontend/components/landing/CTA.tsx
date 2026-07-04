@@ -45,7 +45,7 @@ export default function CTA() {
               transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
               className="text-4xl md:text-6xl font-satoshi font-bold text-[#111111] tracking-tight mb-5"
             >
-              Ready to modernise<br className="hidden sm:block" /> your café?
+              Ready to run your cafe<br className="hidden sm:block" /> through Swad Link?
             </motion.h2>
 
             <motion.p
@@ -54,7 +54,7 @@ export default function CTA() {
               transition={{ duration: 0.8, ease: EASE, delay: 0.25 }}
               className="text-[#6B4220] font-satoshi max-w-lg mb-10 leading-relaxed"
             >
-              Request an account today. We&apos;ll review and activate your cafe within 24 hours — and your 14-day free trial with full Growth features starts immediately.
+              Request an account, get reviewed by the platform team, then configure your menu, tables, staff, branding, and customer ordering flow from the owner portal.
             </motion.p>
 
             <motion.div
@@ -70,7 +70,7 @@ export default function CTA() {
                 className="flex items-center gap-2 px-8 py-3.5 rounded-full bg-[#92400E] text-white font-satoshi font-semibold shadow-xl shadow-[#92400E]/20 hover:shadow-[#92400E]/40 transition-shadow"
               >
                 <Coffee size={16} />
-                Request a cafe — it&apos;s free
+                Request cafe account
               </motion.a>
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
                 <Link
@@ -78,7 +78,7 @@ export default function CTA() {
                   className="flex items-center gap-2 px-8 py-3.5 rounded-full border border-[#E0CBA3] bg-white text-[#44260F] font-satoshi font-semibold hover:bg-[#FBEAD7]/50 transition-colors shadow-sm"
                 >
                   <Scan size={16} />
-                  I&apos;m at a Café
+                  I&apos;m at a cafe
                 </Link>
               </motion.div>
             </motion.div>

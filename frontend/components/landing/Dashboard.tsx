@@ -57,10 +57,10 @@ export default function Dashboard() {
           className="max-w-xl mb-12"
         >
           <span className="inline-block text-xs font-satoshi font-bold uppercase tracking-[0.15em] text-[#92400E] mb-4">
-            Live dashboard
+            System preview
           </span>
           <h2 className="text-4xl md:text-5xl font-satoshi font-bold text-[#111111] tracking-tight mb-4">
-            Your entire café,<br />visible at a glance.
+            Owner, staff, customer,<br />and platform views.
           </h2>
           <p className="text-[#6B4220] font-satoshi leading-relaxed">
             Today&apos;s revenue, best-selling items, peak hours, and payment breakdown — updated live. No spreadsheets, no exports.
@@ -79,7 +79,7 @@ export default function Dashboard() {
             <span className="w-3 h-3 rounded-full bg-red-500/70" />
             <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
             <span className="w-3 h-3 rounded-full bg-green-500/70" />
-            <span className="ml-3 text-xs font-satoshi text-[#6B4220]">Swad Link — Owner Dashboard</span>
+            <span className="ml-3 text-xs font-satoshi text-[#6B4220]">Swad Link — Connected portals</span>
             <span className="ml-auto flex items-center gap-1.5 text-xs font-satoshi text-[#15803D]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] animate-pulse" />
               Live
@@ -92,10 +92,10 @@ export default function Dashboard() {
               {/* Stat tiles */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { icon: TrendingUp, label: "Today's Revenue", value: 'NRS 24,850', change: '+18%', color: '#92400E' },
-                  { icon: ShoppingBag, label: 'Total Orders',   value: '89',        change: '+12%', color: '#3B82F6' },
-                  { icon: Users,       label: 'Active Tables',  value: '11 / 16',   change: null,   color: '#15803D' },
-                  { icon: CreditCard,  label: 'Avg Order',      value: 'NRS 279',   change: '+4%',  color: '#8B5CF6' },
+                  { icon: TrendingUp, label: "Owner revenue", value: 'NRS 24,850', change: '+18%', color: '#92400E' },
+                  { icon: ShoppingBag, label: 'Staff order queue',   value: '89',        change: '+12%', color: '#3B82F6' },
+                  { icon: Users,       label: 'QR tables',  value: '11 / 16',   change: null,   color: '#15803D' },
+                  { icon: CreditCard,  label: 'Avg bill',      value: 'NRS 279',   change: '+4%',  color: '#8B5CF6' },
                 ].map((stat) => {
                   const Icon = stat.icon;
                   return (
@@ -126,7 +126,7 @@ export default function Dashboard() {
 
             {/* Right — live orders */}
             <div className="flex flex-col gap-3">
-              <p className="text-xs font-satoshi font-semibold text-[#6B4220] uppercase tracking-widest">Live orders</p>
+              <p className="text-xs font-satoshi font-semibold text-[#6B4220] uppercase tracking-widest">Staff order queue</p>
               {ORDERS.map((o, i) => (
                 <motion.div
                   key={i}
@@ -145,7 +145,7 @@ export default function Dashboard() {
 
               {/* Payment breakdown */}
               <div className="bg-[#FBF1DF]/40 border border-[#F0E3CC] rounded-2xl p-4 mt-auto">
-                <p className="text-[10px] font-satoshi text-[#6B4220] uppercase tracking-widest mb-3">Payment mix</p>
+                <p className="text-[10px] font-satoshi text-[#6B4220] uppercase tracking-widest mb-3">Operations mix</p>
                 {[
                   { label: 'Cash', pct: 45, color: '#92400E' },
                   { label: 'eSewa', pct: 35, color: '#15803D' },

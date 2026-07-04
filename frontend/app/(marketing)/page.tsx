@@ -3,6 +3,7 @@ import Hero        from '@/components/landing/Hero';
 import Features    from '@/components/landing/Features';
 import HowItWorks  from '@/components/landing/HowItWorks';
 import Dashboard   from '@/components/landing/Dashboard';
+import SystemMap   from '@/components/landing/SystemMap';
 import Pricing     from '@/components/landing/Pricing';
 import CTA         from '@/components/landing/CTA';
 import Footer      from '@/components/landing/Footer';
@@ -10,7 +11,7 @@ import Footer      from '@/components/landing/Footer';
 export const metadata = {
   title: 'Swad Link — The complete café management system for Nepal',
   description:
-    'Swad Link gives your café QR ordering, loyalty rewards, kitchen display, POS, inventory and analytics — in one platform, ready in minutes.',
+    'Swad Link connects QR ordering, customer accounts, owner/admin operations, staff workflows, subscriptions, customer themes, and platform administration in one web system.',
 };
 
 const jsonLd = {
@@ -19,7 +20,7 @@ const jsonLd = {
   name: 'Swad Link',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
-  description: 'Complete cafe management system for Nepal — QR ordering, loyalty, POS, kitchen display, and analytics.',
+  description: 'Multi-page cafe operations system for Nepal: QR ordering, owner/admin portals, staff workflows, customer accounts, subscriptions, themes, and platform administration.',
   offers: {
     '@type': 'Offer',
     priceCurrency: 'NPR',
@@ -36,9 +37,10 @@ export default function SwadLinkLanding() {
       <Navbar />
       <Hero />
       <Features />
+      <SystemMap />
       <HowItWorks />
-      <Pricing />
       <Dashboard />
+      <Pricing />
       <CTA />
       <Footer />
     </main>
