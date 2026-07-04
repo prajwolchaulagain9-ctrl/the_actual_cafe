@@ -263,7 +263,7 @@ async def upload_signature(
 ) -> dict[str, str | int]:
     configure_cloudinary(settings)
     timestamp = int(utc_now().timestamp())
-    params = {"timestamp": timestamp, "folder": "swadlink/menu", "resource_type": "image"}
+    params = {"timestamp": timestamp, "folder": "swadlink/menu"}
     signature = api_sign_request(params, settings.cloudinary_api_secret)
     return {
         "cloud_name": settings.cloudinary_cloud_name,
