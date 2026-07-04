@@ -12,8 +12,6 @@ import {
 
   Lock,
 
-  Globe,
-
   Loader2,
 
   Mail,
@@ -946,83 +944,31 @@ export default function OwnerCafeProfilePage() {
 
                   previewAlt={form.name || 'Cafe cover image'}
 
+                  helperText="Shown as the large customer menu hero image. Wide photos work best."
+
+                  minHeightClass="min-h-40"
+
                 />
 
 
 
-                {/* Logo URL */}
+                <ImageUploadField
 
-                <div>
+                  label="Cafe logo"
 
-                  <Label>Logo URL</Label>
+                  value={form.logo_url || null}
 
-                  <div className="relative">
+                  onChange={(url) => setForm({ ...form, logo_url: url || undefined })}
 
-                    <Globe
+                  previewAlt={form.name ? `${form.name} logo` : 'Cafe logo'}
 
-                      size={15}
+                  helperText="Shown as the small badge on the customer menu hero and in the live preview. Square images work best."
 
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none"
+                  minHeightClass="min-h-28"
 
-                    />
+                  imageClassName="object-contain p-3 bg-white"
 
-                    <input
-
-                      type="url"
-
-                      value={form.logo_url || ''}
-
-                      onChange={(e) =>
-
-                        setForm({ ...form, logo_url: e.target.value || undefined })
-
-                      }
-
-                      placeholder="https://..."
-
-                      className="h-11 pl-9 pr-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
-
-                    />
-
-                  </div>
-
-                  <p className="text-xs text-ink-soft mt-1.5">
-
-                    Paste a public image URL for your cafe&apos;s logo badge.
-
-                  </p>
-
-
-
-                  {/* Logo preview */}
-
-                  {form.logo_url && (
-
-                    <div className="mt-3 flex items-center gap-3">
-
-                      <div className="w-12 h-12 rounded-xl border border-border overflow-hidden bg-paper-dark shrink-0">
-
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-
-                        <img
-
-                          src={form.logo_url}
-
-                          alt="Logo preview"
-
-                          className="w-full h-full object-cover"
-
-                        />
-
-                      </div>
-
-                      <span className="text-xs text-ink-soft">Logo preview</span>
-
-                    </div>
-
-                  )}
-
-                </div>
+                />
 
               </div>
 

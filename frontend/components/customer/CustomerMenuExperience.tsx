@@ -300,6 +300,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         <div className={heroClass}>
           <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-overlay/80 to-transparent" />
+          {data.cafe?.logo_url && (
+            <div className={`absolute top-4 left-4 h-12 w-12 overflow-hidden border-2 border-white bg-white shadow-card ${radiusClass}`}>
+              <Image src={data.cafe.logo_url} alt={`${data.cafe?.name || 'Cafe'} logo`} fill sizes="48px" className="object-contain p-1" />
+            </div>
+          )}
           <div className="absolute left-4 bottom-4 text-white">
             <h2 className="font-fraunces text-2xl font-semibold">{data.cafe?.name || 'Menu'}</h2>
             <p className="text-sm text-white/85">{data.average_rating ? `${data.average_rating} stars from ${data.review_count} reviews` : 'No reviews yet'}</p>
