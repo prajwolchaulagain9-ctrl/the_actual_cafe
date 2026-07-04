@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
-from app.core.security import ACCESS_COOKIE, decode_token
+from app.core.security import ACCESS_COOKIE, ADMIN_ROLES, CAFE_STAFF_ROLES, KITCHEN_ROLES as USER_KITCHEN_ROLES, SERVICE_ROLES, decode_token, user_has_role, user_is_customer
 from app.models.domain import AuditStatus, Table, User, UserRole
 from app.utils.audit import write_audit_log
 
@@ -34,8 +34,9 @@ class WaiterCallPayload(BaseModel):
 
 
 GLOBAL_SOCKET_ROOMS = {"admin", "kitchen", "waiters"}
-KITCHEN_ROLES = {"admin", "platform_admin", "cafe_owner", "staff", "kitchen_staff"}
-WAITER_ROLES = {"admin", "platform_admin", "cafe_owner", "staff", "waiter"}
+KITCHEN_ROOM_ROLES = {role.value for role in USER_KITCHEN_ROLES}
+WAITER_ROOM_ROLES = {role.value for role in (SERVICE_ROLES - {UserRole.cashier})}
+SOCKET_USER_ROLES = CAFE_STAFF_ROLES | {UserRole.platform_admin, UserRole.customer}
 
 
 def check_event_rate(sid: str) -> bool:
@@ -91,18 +92,18 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                 if payload.get("typ") != "access":
                     return False
                 user = await db.get(User, uuid.UUID(str(payload["sub"])))
-                if not user or user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.customer}:
+                if not user or not user_has_role(user, SOCKET_USER_ROLES):
                     return False
-                if user.role == UserRole.customer:
+                if user_is_customer(user):
                     await sio.save_session(sid, {"kind": "customer_user", "user_id": str(user.id), "role": user.role.value})
                     await sio.enter_room(sid, f"customer:{user.id}")
                     return True
                 await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value})
-                if user.role in {UserRole.admin, UserRole.platform_admin}:
+                if user_has_role(user, ADMIN_ROLES):
                     await sio.enter_room(sid, "admin")
-                if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.kitchen_staff}:
+                if user_has_role(user, USER_KITCHEN_ROLES):
                     await sio.enter_room(sid, "kitchen")
-                if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter}:
+                if user_has_role(user, SERVICE_ROLES - {UserRole.cashier}):
                     await sio.enter_room(sid, "waiters")
                 return True
             except Exception:
@@ -148,10 +149,10 @@ async def join_room(sid: str, data: dict) -> None:
         if payload.room == "admin" and session.get("role") not in {"admin", "platform_admin"}:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
-        if payload.room == "kitchen" and session.get("role") not in KITCHEN_ROLES:
+        if payload.room == "kitchen" and session.get("role") not in KITCHEN_ROOM_ROLES:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
-        if payload.room == "waiters" and session.get("role") not in WAITER_ROLES:
+        if payload.room == "waiters" and session.get("role") not in WAITER_ROOM_ROLES:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
         await sio.enter_room(sid, payload.room)

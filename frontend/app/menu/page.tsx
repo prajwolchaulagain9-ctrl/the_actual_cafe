@@ -45,10 +45,10 @@ export default function LandingPage() {
 
         <div className="absolute bottom-10 left-0 right-0 px-6 flex flex-col items-center text-center">
           <div className="w-16 h-16 bg-saffron rounded-full border-2 border-white flex items-center justify-center mb-3 shadow-lg">
-            <span className="text-white font-fraunces text-2xl font-bold">CP</span>
+            <span className="text-white font-fraunces text-2xl font-bold">SL</span>
           </div>
-          <h1 className="text-white font-fraunces text-3xl font-semibold tracking-wide shadow-black/50 drop-shadow-md">SwadSync</h1>
-          <p className="text-white/90 text-[16px] mt-1 shadow-black/50 drop-shadow-md">SwadSync</p>
+          <h1 className="text-white font-fraunces text-3xl font-semibold tracking-wide shadow-black/50 drop-shadow-md">Swad Link</h1>
+          <p className="text-white/90 text-[16px] mt-1 shadow-black/50 drop-shadow-md">Swad Link</p>
         </div>
       </motion.div>
 

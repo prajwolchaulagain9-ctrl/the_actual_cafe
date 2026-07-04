@@ -212,7 +212,7 @@ export default function RequestCafePage() {
     <main className="min-h-screen bg-paper px-4 py-10 flex items-center justify-center">
       <div className="w-full max-w-xl">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-ink-soft hover:text-ink mb-6">
-          <Coffee size={18} /> SwadSync
+          <Coffee size={18} /> Swad Link
         </Link>
 
         {submitted ? (

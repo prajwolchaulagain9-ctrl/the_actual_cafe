@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # Brevo (transactional email — brevo.com, free tier: 300 emails/day, no domain needed)
     sendgrid_api_key: str | None = Field(default=None, alias="BREVO_API_KEY")
     smtp_username: str | None = Field(default=None, alias="SMTP_USERNAME")
-    smtp_from_name: str = Field(default="SwadSync", alias="SMTP_FROM_NAME")
+    smtp_from_name: str = Field(default="Swad Link", alias="SMTP_FROM_NAME")
     smtp_from_email: str | None = Field(default=None, alias="SMTP_FROM_EMAIL")
 
     google_oauth_client_id: str | None = Field(default=None, alias="GOOGLE_OAUTH_CLIENT_ID")

@@ -79,7 +79,7 @@ export default function Dashboard() {
             <span className="w-3 h-3 rounded-full bg-red-500/70" />
             <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
             <span className="w-3 h-3 rounded-full bg-green-500/70" />
-            <span className="ml-3 text-xs font-satoshi text-[#6B4220]">SwadSync — Owner Dashboard</span>
+            <span className="ml-3 text-xs font-satoshi text-[#6B4220]">Swad Link — Owner Dashboard</span>
             <span className="ml-auto flex items-center gap-1.5 text-xs font-satoshi text-[#15803D]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] animate-pulse" />
               Live

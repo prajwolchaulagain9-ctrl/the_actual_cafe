@@ -1,10 +1,10 @@
-# Swad-Sync App Features
+# Swad Link App Features
 
 This file explains the app features from a product and workflow point of view. For lower-level architecture, route maps, schemas, and endpoint details, see `HOW_IT_WORKS.md`.
 
 ## Overview
 
-Swad-Sync is a single-cafe ordering and operations product. It supports four main dashboard experiences, all serving the one cafe:
+Swad Link is a single-cafe ordering and operations product. It supports four main dashboard experiences, all serving the one cafe:
 
 - Admin dashboard: system-wide management of the cafe.
 - Cafe owner dashboard: management of the cafe.
@@ -187,9 +187,9 @@ Failed login protection:
 - 10 failed attempts in 24 hours: permanent lock until admin unlock.
 - Login errors stay generic to avoid leaking account details.
 
-## Cafe Profile
+## CafeProfile
 
-The cafe's identity is a singleton `CafeSettings` row (the Cafe Profile), edited at `/admin/cafes` (the Cafe Profile editor, nav label "Cafe Profile").
+The cafe's identity is a singleton `CafeSettings` row (the Cafe Profile), edited at `/admin/cafes` (the Cafe Profile editor, nav label "CafeProfile").
 
 Main API routes:
 

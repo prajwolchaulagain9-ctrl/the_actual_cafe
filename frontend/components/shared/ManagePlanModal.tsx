@@ -3,45 +3,8 @@
 import { useState } from 'react';
 import { Loader2, WalletCards, X, Zap } from 'lucide-react';
 import { rechargeCafe, type CafeListItem } from '@/lib/services/cafeService';
+import { PLAN_DAY_PRESETS, PLAN_SELECTOR_TIERS, apiErrorMessage, planLabel } from '@/lib/display';
 
-type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
-
-const TIERS = [
-  {
-    key: 'trial',
-    label: 'Trial',
-    description: '14-day growth access',
-    idle: 'border-turmeric/40 bg-turmeric-light text-turmeric',
-    active: 'border-turmeric bg-turmeric text-white',
-    dot: 'bg-turmeric',
-  },
-  {
-    key: 'starter',
-    label: 'Starter',
-    description: 'Menu, QR & basic analytics',
-    idle: 'border-blue-200 bg-blue-50 text-blue-700',
-    active: 'border-blue-600 bg-blue-600 text-white',
-    dot: 'bg-blue-500',
-  },
-  {
-    key: 'growth',
-    label: 'Growth',
-    description: 'Orders, kitchen, staff & more',
-    idle: 'border-forest/40 bg-forest/5 text-forest',
-    active: 'border-forest bg-forest text-white',
-    dot: 'bg-forest',
-  },
-  {
-    key: 'business',
-    label: 'Business',
-    description: 'Inventory, loyalty & full suite',
-    idle: 'border-saffron/40 bg-saffron/5 text-saffron',
-    active: 'border-saffron bg-saffron text-white',
-    dot: 'bg-saffron',
-  },
-] as const;
-
-const DAY_PRESETS = [30, 60, 90];
 
 interface Props {
   cafe: CafeListItem;
@@ -82,12 +45,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
       });
       onSaved(updated);
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(
-        typed.response?.data?.error?.message ||
-        typed.response?.data?.detail?.message ||
-        'Failed to update plan.',
-      );
+      setError(apiErrorMessage(err, 'Failed to update plan.'));
     } finally {
       setLoading(false);
     }
@@ -104,7 +62,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
       })()
     : null;
 
-  const currentTierMeta = TIERS.find((t) => t.key === cafe.plan_tier) ?? TIERS[0];
+  const currentTierMeta = PLAN_SELECTOR_TIERS.find((t) => t.key === cafe.plan_tier) ?? PLAN_SELECTOR_TIERS[0];
 
   return (
     <div className="fixed inset-0 z-50 bg-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -137,7 +95,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-ink-soft uppercase tracking-wide">Current Plan</p>
               <p className="text-sm font-bold text-ink capitalize mt-0.5">
-                {cafe.plan_tier || 'Trial'}
+                {planLabel(cafe.plan_tier)}
                 {(cafe.days_remaining ?? 0) > 0
                   ? <span className="font-normal text-ink-soft"> · {cafe.days_remaining} days remaining</span>
                   : <span className="font-normal text-crimson"> · Expired</span>
@@ -150,7 +108,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
           <div>
             <p className="text-xs font-bold text-ink-soft uppercase tracking-widest mb-3">Plan Tier</p>
             <div className="grid grid-cols-2 gap-2">
-              {TIERS.map((tier) => {
+              {PLAN_SELECTOR_TIERS.map((tier) => {
                 const isSelected = selectedTier === tier.key;
                 return (
                   <button
@@ -177,7 +135,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
               Add Days <span className="font-normal normal-case tracking-normal">(optional)</span>
             </p>
             <div className="grid grid-cols-3 gap-2 mb-3">
-              {DAY_PRESETS.map((d) => (
+              {PLAN_DAY_PRESETS.map((d) => (
                 <button
                   key={d}
                   onClick={() => handlePreset(d)}

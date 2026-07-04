@@ -1,6 +1,6 @@
-﻿# SwadSync
+﻿# Swad Link
 
-SwadSync is a single-cafe QR-gated ordering and operations platform built with Next.js 14, FastAPI, PostgreSQL, Redis, Socket.io, and Cloudinary.
+Swad Link is a single-cafe QR-gated ordering and operations platform built with Next.js 14, FastAPI, PostgreSQL, Redis, Socket.io, and Cloudinary.
 
 Use this README for setup, demo deployment, and verification. Use [HOW_IT_WORKS.md](./HOW_IT_WORKS.md) for architecture and endpoint context. Use [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for a quick handoff before coding.
 
@@ -49,19 +49,19 @@ Three completely separate, role-isolated portals exist with distinct, obfuscated
 All passwords: `demo1234`
 
 ```text
-Platform Admin:  admin@swad-sync.com           â†’ /suhfaksfndjsafkja
-Cafe Owner:      owner@swad-sync.com            â†’ /himalayan-admin-x8f9a
-Admin:           system@swad-sync.com           â†’ /himalayan-admin-x8f9a
-Waiter:          waiter@swad-sync.com           â†’ /himalayan-admin-x8f9a
-Kitchen Staff:   kitchen@swad-sync.com          â†’ /himalayan-admin-x8f9a
-Customer:        customer.riya@swad-sync.com    â†’ /auth/login (after QR scan)
+Platform Admin:  admin@swadlink.com           â†’ /suhfaksfndjsafkja
+Cafe Owner:      owner@swadlink.com            â†’ /himalayan-admin-x8f9a
+Admin:           system@swadlink.com           â†’ /himalayan-admin-x8f9a
+Waiter:          waiter@swadlink.com           â†’ /himalayan-admin-x8f9a
+Kitchen Staff:   kitchen@swadlink.com          â†’ /himalayan-admin-x8f9a
+Customer:        customer.riya@swadlink.com    â†’ /auth/login (after QR scan)
 ```
 
 ---
 
 ## Key Frontend Routes
 
-### Customer Portal (QR-gated â€” requires `swadsync_scan_session` cookie)
+### Customer Portal (QR-gated â€” requires `swadlink_scan_session` cookie)
 
 | Route | Purpose |
 |---|---|
@@ -263,7 +263,7 @@ JWT_SECRET_KEY=same-value-as-backend-for-next-middleware
 Generate a Fernet key:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\backend
+cd D:\actual_product\swadlink\backend
 .\venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
@@ -274,14 +274,14 @@ cd D:\actual_product\cafepro-nepal\backend
 Docker:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal
+cd D:\actual_product\swadlink
 docker compose up --build
 ```
 
 Backend manually:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\backend
+cd D:\actual_product\swadlink\backend
 py -3.11 -m venv venv
 .\venv\Scripts\python.exe -m pip install --upgrade pip
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -295,7 +295,7 @@ The demo seed is idempotent for core cafe/users/menu rows and creates realistic 
 Frontend manually:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\frontend
+cd D:\actual_product\swadlink\frontend
 npm install
 npm run dev
 ```
@@ -312,7 +312,7 @@ Open:
 Backend:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\backend
+cd D:\actual_product\swadlink\backend
 .\venv\Scripts\python.exe -B -c "import ast, pathlib; files=list(pathlib.Path('app').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in files]; print('parsed', len(files))"
 .\venv\Scripts\python.exe -B -c "from sqlalchemy.orm import configure_mappers; from app.models.domain import Base; configure_mappers(); print('mappers ok', len(Base.metadata.tables)); from app.main import app; print('routes', len(app.routes))"
 .\venv\Scripts\python.exe -m alembic upgrade head
@@ -321,7 +321,7 @@ cd D:\actual_product\cafepro-nepal\backend
 Frontend:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\frontend
+cd D:\actual_product\swadlink\frontend
 npm run typecheck
 npm run build
 ```

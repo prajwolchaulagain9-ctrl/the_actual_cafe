@@ -1,7 +1,7 @@
 'use client';
 
 export function getGuestSessionId(): string {
-  const key = 'swad-sync-guest-session';
+  const key = 'swadlink-guest-session';
   const existing = sessionStorage.getItem(key);
   if (existing) return existing;
   const id = `guest:${crypto.randomUUID()}`;
@@ -10,15 +10,15 @@ export function getGuestSessionId(): string {
 }
 
 export function getExistingGuestSessionId(): string | null {
-  return sessionStorage.getItem('swad-sync-guest-session');
+  return sessionStorage.getItem('swadlink-guest-session');
 }
 
 export function setQrContext(tableId: string, qrToken: string): void {
-  sessionStorage.setItem('swad-sync-qr-context', JSON.stringify({ tableId, qrToken }));
+  sessionStorage.setItem('swadlink-qr-context', JSON.stringify({ tableId, qrToken }));
 }
 
 export function getQrContext(): { tableId: string; qrToken: string } | null {
-  const raw = sessionStorage.getItem('swad-sync-qr-context');
+  const raw = sessionStorage.getItem('swadlink-qr-context');
   if (!raw) return null;
   try {
     return JSON.parse(raw);

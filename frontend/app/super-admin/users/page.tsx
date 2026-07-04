@@ -3,32 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Loader2, RefreshCw, Search, Users, XCircle } from 'lucide-react';
 import { getPlatformUsers, type PlatformUser } from '@/lib/services/reportService';
+import { ALL_PLATFORM_ROLES, ROLE_CHIP_COLORS, formatDate, roleLabel } from '@/lib/display';
 
-const ROLE_LABELS: Record<string, string> = {
-  platform_admin: 'Platform Admin',
-  cafe_owner: 'Cafe Owner',
-  admin: 'Admin',
-  staff: 'Staff',
-  waiter: 'Waiter',
-  kitchen_staff: 'Kitchen',
-  customer: 'Customer',
-};
-
-const ROLE_COLORS: Record<string, string> = {
-  platform_admin: 'bg-saffron/10 text-saffron border-saffron/20',
-  cafe_owner: 'bg-forest/10 text-forest border-forest/20',
-  admin: 'bg-blue-50 text-blue-700 border-blue-200',
-  staff: 'bg-purple-50 text-purple-700 border-purple-200',
-  waiter: 'bg-pink-50 text-pink-700 border-pink-200',
-  kitchen_staff: 'bg-orange-50 text-orange-700 border-orange-200',
-  customer: 'bg-paper-dark text-ink-soft border-border',
-};
-
-const ALL_ROLES = ['platform_admin', 'cafe_owner', 'admin', 'staff', 'waiter', 'kitchen_staff', 'customer'];
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 function formatRelative(iso: string | null) {
   if (!iso) return 'Never';
@@ -89,7 +65,7 @@ export default function SuperAdminUsersPage() {
             </div>
             <div>
               <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">User Management</h1>
-              <p className="text-ink-soft text-sm mt-0.5 font-jakarta">All users across the SwadSync platform</p>
+              <p className="text-ink-soft text-sm mt-0.5 font-jakarta">All users across the Swad Link platform</p>
             </div>
           </div>
           <button
@@ -111,13 +87,13 @@ export default function SuperAdminUsersPage() {
           >
             All ({users.length})
           </button>
-          {ALL_ROLES.filter((r) => roleCounts[r]).map((role) => (
+          {ALL_PLATFORM_ROLES.filter((r) => roleCounts[r]).map((role) => (
             <button
               key={role}
               onClick={() => setRoleFilter(roleFilter === role ? '' : role)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${roleFilter === role ? 'bg-saffron text-white border-saffron' : 'border-border text-ink-soft hover:bg-paper-dark'}`}
             >
-              {ROLE_LABELS[role]} ({roleCounts[role]})
+              {roleLabel(role)} ({roleCounts[role]})
             </button>
           ))}
         </div>
@@ -182,8 +158,8 @@ export default function SuperAdminUsersPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${ROLE_COLORS[user.role] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
-                          {ROLE_LABELS[user.role] ?? user.role}
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${ROLE_CHIP_COLORS[user.role] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
+                          {roleLabel(user.role)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-ink-soft">

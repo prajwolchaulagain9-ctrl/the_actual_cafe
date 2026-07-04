@@ -64,7 +64,7 @@ body {
   --border-strong:  #5A4326;
 }
 
-/* ── SwadSync landing — marquee animation ──────────────────────── */
+/* ── Swad Link landing — marquee animation ──────────────────────── */
 @keyframes marquee {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }

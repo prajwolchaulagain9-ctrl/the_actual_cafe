@@ -1,9 +1,10 @@
 import uuid
-from datetime import UTC, datetime
+
 
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CAFE_MANAGER_ROLES, user_has_role, user_is_customer, utc_now
 from app.models.domain import Notification, NotificationRecipientRole, NotificationStatus, Order, User, UserRole
 
 
@@ -75,25 +76,25 @@ async def create_notification(
 
 def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
-    if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
+    if user_has_role(user, CAFE_MANAGER_ROLES):
         return query
-    if user.role in {UserRole.waiter, UserRole.staff}:
+    if user_has_role(user, frozenset({UserRole.waiter, UserRole.staff})):
         return query.where(Notification.recipient_role == NotificationRecipientRole.waiter)
     if user.role == UserRole.kitchen_staff:
         return query.where(Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
-    if user.role == UserRole.customer:
+    if user_is_customer(user):
         return query.where(Notification.recipient_user_id == user.id)
     return query.where(Notification.id.is_(None))
 
 
 def visible_notification_filter(user: User):
-    if user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
+    if user_has_role(user, CAFE_MANAGER_ROLES):
         return True
-    if user.role in {UserRole.waiter, UserRole.staff}:
+    if user_has_role(user, frozenset({UserRole.waiter, UserRole.staff})):
         return Notification.recipient_role == NotificationRecipientRole.waiter
     if user.role == UserRole.kitchen_staff:
         return Notification.recipient_role == NotificationRecipientRole.kitchen_staff
-    if user.role == UserRole.customer:
+    if user_is_customer(user):
         return Notification.recipient_user_id == user.id
     return Notification.id.is_(None)
 
@@ -190,13 +191,13 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
 
 
 def mark_read(notification: Notification) -> None:
-    notification.read_at = datetime.now(UTC)
+    notification.read_at = utc_now()
 
 
 def mark_delivered(notification: Notification) -> None:
     if notification.acknowledged_at:
         return
-    now = datetime.now(UTC)
+    now = utc_now()
     notification.status = NotificationStatus.delivered
     notification.delivered_at = notification.delivered_at or now
     notification.last_delivery_attempt_at = now
@@ -204,7 +205,7 @@ def mark_delivered(notification: Notification) -> None:
 
 
 def mark_acknowledged(notification: Notification) -> None:
-    now = datetime.now(UTC)
+    now = utc_now()
     notification.status = NotificationStatus.acknowledged
     notification.acknowledged_at = now
     notification.delivered_at = notification.delivered_at or now
@@ -214,7 +215,7 @@ def mark_acknowledged(notification: Notification) -> None:
 
 def mark_escalated(notification: Notification) -> None:
     notification.escalated = True
-    notification.last_delivery_attempt_at = datetime.now(UTC)
+    notification.last_delivery_attempt_at = utc_now()
     notification.delivery_attempts = (notification.delivery_attempts or 0) + 1
 
 

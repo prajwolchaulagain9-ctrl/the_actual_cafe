@@ -1,10 +1,10 @@
-# How Swad-Sync Works
+# How Swad Link Works
 
 This document is the implementation map for future coding work. It describes the current architecture, role rules, endpoint contracts, and the files most likely to matter.
 
 ## High-Level Architecture
 
-Swad-Sync is a single-cafe product with one backend API and one Next.js frontend.
+Swad Link is a single-cafe product with one backend API and one Next.js frontend.
 
 - Frontend: Next.js 14 App Router in `frontend/`
 - Backend: FastAPI in `backend/app/`
@@ -44,7 +44,7 @@ Backend role helpers:
 
 ## Single Cafe
 
-The app serves one cafe. There is no cafe scoping and no `cafe_id` on any table. The cafe identity/profile lives in a singleton `cafe_settings` row (`CafeSettings`), exposed as the "Cafe Profile". Former per-cafe unique constraints are now global (e.g. categories unique on `name_en`, tables unique on `name`, customers unique on `phone` and `user_id`).
+The app serves one cafe. There is no cafe scoping and no `cafe_id` on any table. The cafe identity/profile lives in a singleton `cafe_settings` row (`CafeSettings`), exposed as the "CafeProfile". Former per-cafe unique constraints are now global (e.g. categories unique on `name_en`, tables unique on `name`, customers unique on `phone` and `user_id`).
 
 ## Database And Migrations
 
@@ -292,7 +292,7 @@ Admin layout:
 Admin pages:
 
 - `dashboard`: single-cafe dashboard with revenue, total orders, average order value, paid revenue, reviews, and an orders-by-hour chart.
-- `cafes`: Cafe Profile editor (name, name_ne, address, phone, email, description, image) backed by `GET/PUT /cafe/profile`, with Cloudinary-backed cafe image upload. Sidebar nav label is "Cafe Profile".
+- `cafes`: Cafe Profile editor (name, name_ne, address, phone, email, description, image) backed by `GET/PUT /cafe/profile`, with Cloudinary-backed cafe image upload. Sidebar nav label is "CafeProfile".
 
 Owner layout:
 
@@ -337,7 +337,7 @@ Routers are registered in `backend/app/main.py`.
 Backend syntax/import/mapping:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\backend
+cd D:\actual_product\swadlink\backend
 .\venv\Scripts\python.exe -B -c "import ast, pathlib; files=list(pathlib.Path('app').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in files]; print('parsed', len(files))"
 .\venv\Scripts\python.exe -B -c "from sqlalchemy.orm import configure_mappers; from app.models.domain import Base; configure_mappers(); print('mappers ok', len(Base.metadata.tables)); from app.main import app; print('routes', len(app.routes))"
 ```
@@ -345,7 +345,7 @@ cd D:\actual_product\cafepro-nepal\backend
 Frontend:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\frontend
+cd D:\actual_product\swadlink\frontend
 npm run typecheck
 npm run build
 ```

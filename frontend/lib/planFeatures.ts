@@ -1,8 +1,8 @@
 export const TIER_FEATURES: Record<string, Set<string>> = {
-  starter:  new Set(['menu', 'qr', 'analytics_basic']),
-  growth:   new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers']),
+  starter:  new Set(['menu', 'qr', 'analytics_basic', 'reports']),
+  growth:   new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'reports']),
   business: new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'inventory', 'loyalty', 'streaks', 'coupons', 'reports']),
-  trial:    new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers']),
+  trial:    new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'reports']),
 };
 
 export function canUseFeature(tier: string | null | undefined, feature: string): boolean {

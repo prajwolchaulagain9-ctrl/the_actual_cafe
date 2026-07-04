@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'Browse Menu',
   description: 'Browse the full menu and place your order directly from your table. No app needed.',
   openGraph: {
-    title: 'Browse Menu — SwadSync',
+    title: 'Browse Menu — Swad Link',
     description: 'Browse the full menu and place your order directly from your table.',
     type: 'website',
   },

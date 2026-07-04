@@ -35,6 +35,7 @@ from app.core.security import (
     remember_password,
     set_auth_cookies,
     store_refresh_token,
+    utc_now,
     verify_password,
 )
 from app.models.domain import AuditStatus, OtpCode, PasswordHistory, User, UserRole
@@ -65,8 +66,6 @@ GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 OAUTH_TICKET_TTL_SECONDS = 90
 
 
-def now_utc() -> datetime:
-    return datetime.now(UTC)
 
 
 def with_query_param(url: str, key: str, value: str) -> str:
@@ -88,7 +87,7 @@ async def _record_failed_login(db: AsyncSession, redis: Redis, request: Request,
             await redis.set(f"account-lock:{sanitize_redis_value(str(user.id))}", "permanent", ex=24 * 60 * 60)
             await write_audit_log(db, request=request, action="auth.account_locked", status=AuditStatus.failure, actor_id=user.id)
         elif user.failed_login_attempts >= 5:
-            user.locked_until = now_utc() + timedelta(minutes=15)
+            user.locked_until = utc_now() + timedelta(minutes=15)
             await redis.set(
                 f"account-lock:{sanitize_redis_value(str(user.id))}",
                 user.locked_until.isoformat(),
@@ -126,7 +125,7 @@ async def login(
     for candidate in results:
         if not candidate.is_active:
             continue
-        if candidate.locked_until and candidate.locked_until > now_utc():
+        if candidate.locked_until and candidate.locked_until > utc_now():
             locked_known = candidate
             continue
         if verify_password(payload.password, candidate.password_hash):
@@ -173,7 +172,7 @@ async def login(
     previous_login = user.last_login_at
     user.failed_login_attempts = 0
     user.locked_until = None
-    user.last_login_at = now_utc()
+    user.last_login_at = utc_now()
     await write_audit_log(
         db,
         request=request,
@@ -212,7 +211,7 @@ async def register_customer(
         role=UserRole.customer,
         password_hash=hash_password(payload.password),
         is_active=True,
-        last_login_at=now_utc(),
+        last_login_at=utc_now(),
     )
     db.add(user)
     await db.flush()
@@ -324,7 +323,7 @@ async def google_oauth_callback(
     await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
     user.failed_login_attempts = 0
     user.locked_until = None
-    user.last_login_at = now_utc()
+    user.last_login_at = utc_now()
     await db.commit()
 
     ticket = token_urlsafe(48)
@@ -492,7 +491,7 @@ async def change_password(
     await enforce_password_policy(db, current_user, payload.new_password)
     new_hash = hash_password(payload.new_password)
     current_user.password_hash = new_hash
-    current_user.password_changed_at = now_utc()
+    current_user.password_changed_at = utc_now()
     await remember_password(db, current_user, new_hash)
     await invalidate_all_user_sessions(redis, str(current_user.id))
     await write_audit_log(db, request=request, action="auth.password_changed", status=AuditStatus.success, actor=current_user)
@@ -520,7 +519,7 @@ async def setup_password(
     await enforce_password_policy(db, user, payload.new_password)
     new_hash = hash_password(payload.new_password)
     user.password_hash = new_hash
-    user.password_changed_at = now_utc()
+    user.password_changed_at = utc_now()
     await remember_password(db, user, new_hash)
     await redis.delete(redis_key)
     await write_audit_log(db, request=request, action="auth.setup_token_used", status=AuditStatus.success, actor=user)
@@ -566,7 +565,7 @@ async def send_otp(
             return AuthMessageResponse(message="If that email exists, a code has been sent.")
     await _expire_previous_otps(db, email, payload.purpose)
     code = _generate_otp()
-    db.add(OtpCode(email=email, code=code, purpose=payload.purpose, expires_at=now_utc() + timedelta(minutes=10)))
+    db.add(OtpCode(email=email, code=code, purpose=payload.purpose, expires_at=utc_now() + timedelta(minutes=10)))
     await db.commit()
     sent = await _send_otp_email(email, code, payload.purpose)
     if not sent:
@@ -590,7 +589,7 @@ async def verify_otp(
                     OtpCode.email == email,
                     OtpCode.purpose == payload.purpose,
                     OtpCode.used.is_(False),
-                    OtpCode.expires_at > now_utc(),
+                    OtpCode.expires_at > utc_now(),
                 )
             ).order_by(OtpCode.created_at.desc()).limit(1)
         )
@@ -615,7 +614,7 @@ async def forgot_password(
     if user:
         await _expire_previous_otps(db, email, "password_reset")
         code = _generate_otp()
-        db.add(OtpCode(email=email, code=code, purpose="password_reset", expires_at=now_utc() + timedelta(minutes=10)))
+        db.add(OtpCode(email=email, code=code, purpose="password_reset", expires_at=utc_now() + timedelta(minutes=10)))
         await db.commit()
         sent = await _send_otp_email(email, code, "password_reset")
         if not sent:
@@ -640,7 +639,7 @@ async def reset_password_otp(
                     OtpCode.email == email,
                     OtpCode.purpose == "password_reset",
                     OtpCode.used.is_(False),
-                    OtpCode.expires_at > now_utc(),
+                    OtpCode.expires_at > utc_now(),
                 )
             ).order_by(OtpCode.created_at.desc()).limit(1)
         )
@@ -653,7 +652,7 @@ async def reset_password_otp(
     await enforce_password_policy(db, user, payload.new_password)
     new_hash = hash_password(payload.new_password)
     user.password_hash = new_hash
-    user.password_changed_at = now_utc()
+    user.password_changed_at = utc_now()
     # A successful reset must also clear any lockout, otherwise a locked-out user
     # (especially a customer, who has no admin to call) stays locked forever.
     user.failed_login_attempts = 0

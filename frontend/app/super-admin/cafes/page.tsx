@@ -9,8 +9,8 @@ import { useRouter } from 'next/navigation';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
 import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
+import { apiErrorMessage } from '@/lib/display';
 
-type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
 
 function statusClass(status: CafeRequestStatus) {
   if (status === 'approved') return 'bg-forest/10 text-forest border-forest/20';
@@ -62,8 +62,7 @@ export default function SuperAdminCafesPage() {
       setRequests(reqs);
       setCafes(cafeList);
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Failed to load data.');
+      setError(apiErrorMessage(err, 'Failed to load data.'));
     } finally {
       setLoading(false);
     }
@@ -100,8 +99,7 @@ export default function SuperAdminCafesPage() {
       setApproveMessage('');
       await load();
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Approval failed.');
+      setError(apiErrorMessage(err, 'Approval failed.'));
     } finally {
       setActionLoading(null);
     }
@@ -117,8 +115,7 @@ export default function SuperAdminCafesPage() {
       setRejectMessage('');
       await load();
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Reject failed.');
+      setError(apiErrorMessage(err, 'Reject failed.'));
     } finally {
       setActionLoading(null);
     }
@@ -133,8 +130,7 @@ export default function SuperAdminCafesPage() {
       setDeleteTarget(null);
       await load();
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Delete failed.');
+      setError(apiErrorMessage(err, 'Delete failed.'));
     } finally {
       setActionLoading(null);
     }
@@ -147,8 +143,7 @@ export default function SuperAdminCafesPage() {
       const { is_active } = await toggleCafeActive(cafe.id);
       setCafes((prev) => prev.map((c) => c.id === cafe.id ? { ...c, is_active } : c));
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Toggle failed.');
+      setError(apiErrorMessage(err, 'Toggle failed.'));
     } finally {
       setActionLoading(null);
     }
@@ -159,8 +154,7 @@ export default function SuperAdminCafesPage() {
     try {
       await resendWelcomeEmail(cafe.id);
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Could not resend email.');
+      setError(apiErrorMessage(err, 'Could not resend email.'));
     } finally {
       setActionLoading(null);
     }

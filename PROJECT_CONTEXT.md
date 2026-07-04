@@ -1,4 +1,4 @@
-# Swad-Sync Project Context
+# Swad Link Project Context
 
 Read this first when starting work on the repo. It is intentionally compact and points to the files that matter most.
 
@@ -106,7 +106,7 @@ Backend:
 Backend:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\backend
+cd D:\actual_product\swadlink\backend
 .\venv\Scripts\python.exe -B -c "import ast, pathlib; files=list(pathlib.Path('app').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in files]; print('parsed', len(files))"
 .\venv\Scripts\python.exe -B -c "from sqlalchemy.orm import configure_mappers; from app.models.domain import Base; configure_mappers(); print('mappers ok', len(Base.metadata.tables)); from app.main import app; print('routes', len(app.routes))"
 .\venv\Scripts\python.exe -m alembic upgrade head
@@ -115,7 +115,7 @@ cd D:\actual_product\cafepro-nepal\backend
 Frontend:
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\frontend
+cd D:\actual_product\swadlink\frontend
 npm run typecheck
 npm run build
 ```

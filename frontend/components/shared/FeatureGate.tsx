@@ -7,6 +7,7 @@ import {
   UserCog, Users,
 } from 'lucide-react';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
+import { TIER_INCLUDES, TIER_STYLE } from '@/lib/display';
 import { usePlanContext } from '@/contexts/PlanContext';
 
 // ─── Feature metadata ────────────────────────────────────────────────────────
@@ -95,40 +96,6 @@ const FEATURE_META: Record<string, FeatureMeta> = {
   },
 };
 
-// ─── What each tier includes (shown in the gate card) ───────────────────────
-
-const TIER_INCLUDES: Record<string, string[]> = {
-  starter: [
-    'Menu management & item photos',
-    'QR code generation for tables',
-    'Basic daily overview',
-  ],
-  growth: [
-    'Everything in Starter',
-    'Table ordering & QR scanning',
-    'Kitchen display system',
-    'POS & cashier mode',
-    'Staff management & roles',
-    'Customer tracking & Khata',
-    'Customer reviews & moderation',
-  ],
-  business: [
-    'Everything in Growth',
-    'Inventory management & alerts',
-    'Loyalty points program',
-    'Daily streak milestones',
-    'Coupons & discount campaigns',
-    'Advanced analytics reports',
-  ],
-};
-
-// ─── Tier accent config ──────────────────────────────────────────────────────
-
-const TIER_STYLE: Record<string, { bar: string; btn: string; text: string }> = {
-  starter: { bar: 'bg-blue-600',   btn: 'bg-blue-600 hover:bg-blue-700',   text: 'text-blue-600' },
-  growth:  { bar: 'bg-forest',     btn: 'bg-forest hover:bg-forest-dark',  text: 'text-forest' },
-  business:{ bar: 'bg-saffron',    btn: 'bg-saffron hover:bg-saffron-dark', text: 'text-saffron' },
-};
 
 // ─── Gate page ───────────────────────────────────────────────────────────────
 
@@ -207,7 +174,7 @@ function GatePage({ feature, currentTier }: GatePageProps) {
             <button
               onClick={() =>
                 window.open(
-                  'mailto:admin@swadsync.com?subject=Plan Upgrade Request&body=Hi, I would like to upgrade my cafe plan.',
+                  'mailto:admin@swadlink.com?subject=Plan Upgrade Request&body=Hi, I would like to upgrade my cafe plan.',
                   '_blank'
                 )
               }

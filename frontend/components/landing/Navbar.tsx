@@ -35,7 +35,7 @@ export default function Navbar() {
             <div className="w-8 h-8 rounded-xl bg-[#92400E] flex items-center justify-center text-white font-bold text-xs shadow-md shadow-[#92400E]/20 font-satoshi">
               SS
             </div>
-            <span className="font-satoshi font-bold text-[#44260F] text-lg tracking-tight">SwadSync</span>
+            <span className="font-satoshi font-bold text-[#44260F] text-lg tracking-tight">Swad Link</span>
           </div>
 
           {/* Center nav — desktop */}

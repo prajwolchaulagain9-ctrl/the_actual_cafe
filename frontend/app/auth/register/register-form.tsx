@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { getMe, registerCustomer, type UserResponse } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
+import { apiOrigin } from '@/lib/url';
 
 type AuthError = {
   response?: {
@@ -23,13 +24,6 @@ function normalizeRole(role: UserResponse['role']): AppRole {
   return role.toUpperCase() as AppRole;
 }
 
-function apiOrigin(): string {
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    return '';
-  }
-  const raw = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-  return raw.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-}
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -68,7 +62,7 @@ export default function RegisterForm() {
     <>
       <div className="w-full flex flex-col items-center mb-8">
         <div className="w-20 h-20 bg-saffron rounded-full flex items-center justify-center mb-4 shadow-elevated overflow-hidden border-4 border-white">
-          <span className="text-white font-fraunces text-2xl font-bold">CP</span>
+          <span className="text-white font-fraunces text-2xl font-bold">SL</span>
         </div>
         <h1 className="font-fraunces text-[28px] text-ink font-semibold">Create account</h1>
       </div>

@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager, require_staff, user_is_platform_admin
-from app.models.domain import AuditStatus, Order, Review, ReviewStatus, User, UserRole, now_utc
+from app.core.security import CAFE_STAFF_ROLES, get_current_user, get_optional_current_user, require_cafe_manager, require_staff, user_has_role, user_is_customer, utc_now, user_is_platform_admin
+from app.models.domain import AuditStatus, Order, Review, ReviewStatus, User
 from app.schemas.reviews import ReviewCreate, ReviewModerationUpdate, ReviewReplyCreate, ReviewResponse
 from app.utils.audit import write_audit_log
 
@@ -27,10 +27,10 @@ async def list_reviews(
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    is_manager = bool(user and user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+    is_manager = user_has_role(user, CAFE_STAFF_ROLES)
     if user and user.cafe_id:
         query = query.where(Review.cafe_id == user.cafe_id)
-    elif user and user.role == UserRole.customer:
+    elif user_is_customer(user):
         query = query.where(Review.customer_user_id == user.id)
     if status:
         query = query.where(Review.status == status)
@@ -46,7 +46,7 @@ async def create_review(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ReviewResponse:
-    if user.role != UserRole.customer:
+    if not user_is_customer(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only customers can submit reviews."})
     cafe_id = user.cafe_id
     if payload.order_id:
@@ -124,7 +124,7 @@ async def reply_to_review(
     old_value = {"owner_reply": review.owner_reply}
     review.owner_reply = payload.owner_reply
     review.replied_by_id = staff.id
-    review.replied_at = now_utc()
+    review.replied_at = utc_now()
     await write_audit_log(
         db,
         request=request,

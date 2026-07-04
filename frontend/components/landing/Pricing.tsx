@@ -184,7 +184,7 @@ export default function Pricing() {
           className="mt-8 text-center text-sm text-[#6B4220] font-satoshi"
         >
           All plans are billed monthly. No setup fees. Cancel anytime. Contact{' '}
-          <a href="mailto:hello@swadsync.com" className="underline hover:text-[#92400E]">hello@swadsync.com</a>
+          <a href="mailto:hello@swadlink.com" className="underline hover:text-[#92400E]">hello@swadlink.com</a>
           {' '}for annual discounts.
         </motion.p>
       </div>

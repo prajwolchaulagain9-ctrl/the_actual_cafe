@@ -144,7 +144,7 @@ export default function Hero() {
           </span>
         </motion.div>
 
-        {/* Headline — "SwadSync" in font-fraunces text-6xl md:text-8xl */}
+        {/* Headline — "Swad Link" in font-fraunces text-6xl md:text-8xl */}
         <div className="overflow-hidden mb-3">
           <motion.h1
             initial={{ opacity: 0, y: 60 }}
@@ -152,7 +152,7 @@ export default function Hero() {
             transition={{ duration: 1, ease: EASE, delay: 0.2 }}
             className="text-6xl sm:text-7xl md:text-8xl font-fraunces font-bold text-white leading-[1.0] tracking-[-0.02em]"
           >
-            SwadSync
+            Swad Link
           </motion.h1>
         </div>
 
@@ -170,7 +170,7 @@ export default function Hero() {
 
         {/* Subtext */}
         <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/65 font-jakarta leading-relaxed mb-10">
-          SwadSync gives your café QR ordering, loyalty rewards, real-time kitchen display, staff POS, cashier, inventory, and analytics — all in one platform, ready in minutes.
+          Swad Link gives your café QR ordering, loyalty rewards, real-time kitchen display, staff POS, cashier, inventory, and analytics — all in one platform, ready in minutes.
         </motion.p>
 
         {/* CTA buttons */}

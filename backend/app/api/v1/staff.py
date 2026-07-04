@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import hash_password, hash_token, require_cafe_manager, require_cafe_owner, user_is_platform_admin
+from app.core.security import CAFE_STAFF_ROLES, STAFF_MANAGED_ROLES, hash_password, hash_token, require_cafe_manager, require_cafe_owner, user_has_role, user_is_platform_admin
 from app.models.domain import AuditStatus, User, UserRole
 from app.schemas.admin import StaffAnalyticsPermission, StaffCreate, StaffCreateResponse, StaffResponse, StaffUpdate
 from app.utils.audit import write_audit_log
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/staff", tags=["staff"])
 async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
     query = select(User).where(User.role != UserRole.customer, User.cafe_id == user.cafe_id).order_by(User.name)
     if not user_is_platform_admin(user):
-        query = query.where(User.role.in_([UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff]))
+        query = query.where(User.role.in_(list(CAFE_STAFF_ROLES)))
     return (await db.execute(query)).scalars().all()
 
 
@@ -41,7 +41,7 @@ async def create_staff(
     elif payload.role == UserRole.admin:
         if admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    elif payload.role not in {UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+    elif payload.role not in STAFF_MANAGED_ROLES:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})
     staff = User(name=payload.name, email=payload.email, phone=payload.phone, role=payload.role, password_hash=hash_password(payload.password), is_active=True, cafe_id=admin.cafe_id)
     db.add(staff)
@@ -61,7 +61,7 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
     # and platform admins can. Self-edits are always allowed.
     if (
         staff.id != admin.id
-        and staff.role in {UserRole.cafe_owner, UserRole.admin}
+        and user_has_role(staff, frozenset({UserRole.cafe_owner, UserRole.admin}))
         and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}
     ):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})

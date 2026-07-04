@@ -77,7 +77,7 @@ export const useCartStore = create<CartState>()(
       getTotalPrice: () => get().items.reduce((total, item) => total + item.price * item.qty, 0),
     }),
     {
-      name: 'swad-sync-cart-storage',
+      name: 'swadlink-cart-storage',
       // localStorage keeps the cart in sync across browser tabs and
       // survives page refreshes. Cart is cleared explicitly on order placement.
       storage: createJSONStorage(() =>

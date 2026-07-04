@@ -8,15 +8,15 @@ import CTA         from '@/components/landing/CTA';
 import Footer      from '@/components/landing/Footer';
 
 export const metadata = {
-  title: 'SwadSync — The complete café management system for Nepal',
+  title: 'Swad Link — The complete café management system for Nepal',
   description:
-    'SwadSync gives your café QR ordering, loyalty rewards, kitchen display, POS, inventory and analytics — in one platform, ready in minutes.',
+    'Swad Link gives your café QR ordering, loyalty rewards, kitchen display, POS, inventory and analytics — in one platform, ready in minutes.',
 };
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'SwadSync',
+  name: 'Swad Link',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
   description: 'Complete cafe management system for Nepal — QR ordering, loyalty, POS, kitchen display, and analytics.',
@@ -26,10 +26,10 @@ const jsonLd = {
     price: '999',
     description: 'Starting from Rs. 999/month',
   },
-  url: 'https://swadsync.com',
+  url: 'https://swadlink.com',
 };
 
-export default function SwadSyncLanding() {
+export default function SwadLinkLanding() {
   return (
     <main className="landing-page font-satoshi">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

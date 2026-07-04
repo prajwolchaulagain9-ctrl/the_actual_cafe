@@ -12,39 +12,8 @@ import { logoutRouteForRole } from '@/lib/routes';
 import PlanBanner from '@/components/shared/PlanBanner';
 import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
+import { PLAN_SIDEBAR_CHIP, TIER_INCLUDES, TIER_PRICES, TIER_STYLE } from '@/lib/display';
 import { PlanContext } from '@/contexts/PlanContext';
-
-// ─── Upgrade modal constants ──────────────────────────────────────────────────
-
-const TIER_FEATURE_LIST: Record<string, string[]> = {
-  starter:  ['Menu management', 'QR code generation', 'Basic dashboard'],
-  growth:   ['Everything in Starter', 'Table & QR ordering', 'Kitchen display', 'POS & Cashier', 'Staff management', 'Customer tracking', 'Reviews'],
-  business: ['Everything in Growth', 'Inventory management', 'Loyalty programs', 'Streak rewards', 'Coupons & discounts', 'Advanced reports'],
-};
-
-const TIER_PRICES: Record<string, string> = {
-  starter:  'Rs. 999/mo',
-  growth:   'Rs. 2,499/mo',
-  business: 'Rs. 4,999/mo',
-};
-
-const TIER_ACCENT: Record<string, string> = {
-  starter:  'text-blue-600',
-  growth:   'text-forest',
-  business: 'text-saffron',
-};
-
-const TIER_BTN: Record<string, string> = {
-  starter:  'bg-blue-600 hover:bg-blue-700',
-  growth:   'bg-forest hover:bg-forest-dark',
-  business: 'bg-saffron hover:bg-saffron-dark',
-};
-
-const TIER_BG_LIGHT: Record<string, string> = {
-  starter:  'bg-blue-50',
-  growth:   'bg-forest/10',
-  business: 'bg-saffron/10',
-};
 
 // ─── Upgrade modal ────────────────────────────────────────────────────────────
 
@@ -56,17 +25,18 @@ interface UpgradeModalProps {
 }
 
 function UpgradeModal({ featureLabel, requiredTier, currentTier, onClose }: UpgradeModalProps) {
-  const accentColor = TIER_ACCENT[requiredTier] ?? 'text-saffron';
-  const btnClass   = TIER_BTN[requiredTier] ?? 'bg-saffron hover:bg-saffron-dark';
-  const bgLight    = TIER_BG_LIGHT[requiredTier] ?? 'bg-saffron/10';
-  const features   = TIER_FEATURE_LIST[requiredTier] ?? [];
-  const price      = TIER_PRICES[requiredTier];
+  const tierStyle = TIER_STYLE[requiredTier] ?? TIER_STYLE.business;
+  const accentColor = tierStyle.text;
+  const btnClass = tierStyle.btn;
+  const bgLight = tierStyle.bgLight;
+  const features = TIER_INCLUDES[requiredTier] ?? [];
+  const price = TIER_PRICES[requiredTier];
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center p-4">
       <div className="w-full max-w-sm bg-paper rounded-2xl shadow-2xl border border-border overflow-hidden animate-in slide-in-from-bottom-4 duration-200">
         {/* Top accent bar */}
-        <div className={`h-1.5 w-full ${btnClass.split(' ')[0]}`} />
+        <div className={`h-1.5 w-full ${tierStyle.bar}`} />
 
         <div className="p-6">
           {/* Icon + title */}
@@ -116,7 +86,7 @@ function UpgradeModal({ featureLabel, requiredTier, currentTier, onClose }: Upgr
               Maybe later
             </button>
             <button
-              onClick={() => window.open('mailto:admin@swadsync.com?subject=Plan Upgrade Request', '_blank')}
+              onClick={() => window.open('mailto:admin@swadlink.com?subject=Plan Upgrade Request', '_blank')}
               className={`flex-1 h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity ${btnClass}`}
             >
               Contact Admin <ArrowRight size={14} />
@@ -160,15 +130,6 @@ const navSections = [
   },
 ];
 
-// ─── Plan tier chip config ────────────────────────────────────────────────────
-
-const PLAN_CHIP: Record<string, { bg: string; text: string; dot: string }> = {
-  trial:    { bg: 'bg-paper-dark border border-border', text: 'text-ink-soft', dot: 'bg-ink-soft/40' },
-  starter:  { bg: 'bg-blue-50 border border-blue-200',  text: 'text-blue-700', dot: 'bg-blue-500' },
-  growth:   { bg: 'bg-forest/10 border border-forest/20', text: 'text-forest-dark', dot: 'bg-forest' },
-  business: { bg: 'bg-saffron/10 border border-saffron/20', text: 'text-saffron',  dot: 'bg-saffron' },
-};
-
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
 type PlanState = Pick<CafeProfile, 'plan_tier' | 'plan_expires_at' | 'days_remaining'> & { name?: string };
@@ -208,7 +169,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   }), [plan, planLoading]);
 
   const planTier = plan?.plan_tier ?? 'trial';
-  const chipStyle = PLAN_CHIP[planTier] ?? PLAN_CHIP.trial;
+  const chipStyle = PLAN_SIDEBAR_CHIP[planTier] ?? PLAN_SIDEBAR_CHIP.trial;
 
   const handleLogout = () => {
     const role = user?.role;
@@ -238,7 +199,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       </div>
       <div className="flex flex-col leading-none">
         <span className="font-fraunces font-bold text-ink text-[15px] leading-none">
-          {plan?.name ?? 'SwadSync'}
+          {plan?.name ?? 'Swad Link'}
         </span>
         <span className="text-[10px] text-saffron font-bold uppercase tracking-widest leading-none mt-1">
           Owner Portal

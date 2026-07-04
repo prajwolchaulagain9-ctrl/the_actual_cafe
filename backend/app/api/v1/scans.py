@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import get_optional_current_user, require_cafe_manager, require_platform_admin
+from app.core.security import get_optional_current_user, require_cafe_manager, require_platform_admin, utc_now
 from app.models.domain import CustomerStreak, LoyaltyLedger, LoyaltyLedgerType, QrScanEvent, StreakMilestone, Table, User
 from app.utils.validation import money
 from decimal import Decimal
@@ -41,7 +41,7 @@ class MilestoneRequest(BaseModel):
 
 
 def _today_utc() -> datetime:
-    return datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def _same_day(a: datetime, b: datetime) -> bool:
@@ -125,7 +125,7 @@ async def record_scan(
         table_id=table_id,
         session_id=request_body.session_id,
         qr_token=request_body.qr_token,
-        scanned_at=datetime.now(UTC),
+        scanned_at=utc_now(),
     )
     db.add(event)
 
@@ -212,7 +212,7 @@ async def scan_analytics(
     user: User = Depends(require_cafe_manager),
 ) -> dict:
     """Admin: scan counts per table and peak hours."""
-    since = datetime.now(UTC) - timedelta(days=days)
+    since = utc_now() - timedelta(days=days)
 
     # Scans per table
     per_table = (await db.execute(

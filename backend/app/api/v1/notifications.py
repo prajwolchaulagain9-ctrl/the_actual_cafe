@@ -1,12 +1,12 @@
 import uuid
-from datetime import UTC, datetime
+
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import get_current_user, utc_now
 from app.models.domain import Notification, User
 from app.schemas.notifications import NotificationResponse
 from app.socket.server import sio
@@ -109,7 +109,7 @@ async def read_all_notifications(
     result = await db.execute(
         update(Notification)
         .where(visible_notification_filter(user), Notification.read_at.is_(None))
-        .values(read_at=datetime.now(UTC))
+        .values(read_at=utc_now())
     )
     await db.commit()
     return {"updated": int(result.rowcount or 0)}

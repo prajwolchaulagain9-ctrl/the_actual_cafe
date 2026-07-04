@@ -34,26 +34,26 @@ const devanagari = Noto_Sans_Devanagari({
   display: 'swap',
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://swadsync.com';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://swadlink.com';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'SwadSync — Cafe Management for Nepal',
-    template: '%s | SwadSync',
+    default: 'Swad Link — Cafe Management for Nepal',
+    template: '%s | Swad Link',
   },
-  description: 'SwadSync gives your café QR ordering, loyalty rewards, kitchen display, POS, inventory and analytics — in one platform, ready in minutes.',
+  description: 'Swad Link gives your café QR ordering, loyalty rewards, kitchen display, POS, inventory and analytics — in one platform, ready in minutes.',
   keywords: ['cafe management', 'QR ordering', 'Nepal cafe', 'restaurant POS', 'loyalty rewards', 'kitchen display'],
   openGraph: {
     type: 'website',
-    siteName: 'SwadSync',
-    title: 'SwadSync — Cafe Management for Nepal',
+    siteName: 'Swad Link',
+    title: 'Swad Link — Cafe Management for Nepal',
     description: 'QR ordering, loyalty, kitchen display, POS, and analytics — built for Nepal cafes.',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'SwadSync cafe management' }],
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Swad Link cafe management' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SwadSync — Cafe Management for Nepal',
+    title: 'Swad Link — Cafe Management for Nepal',
     description: 'QR ordering, loyalty, kitchen display, POS, and analytics — built for Nepal cafes.',
     images: ['/og-image.png'],
   },

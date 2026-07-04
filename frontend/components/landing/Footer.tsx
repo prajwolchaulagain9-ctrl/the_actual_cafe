@@ -9,7 +9,7 @@ export default function Footer() {
           <div className="w-7 h-7 rounded-lg bg-[#92400E] flex items-center justify-center text-white font-bold text-[10px] font-satoshi shadow-md shadow-[#92400E]/20">
             SS
           </div>
-          <span className="font-satoshi font-bold text-[#44260F] text-sm tracking-tight">SwadSync</span>
+          <span className="font-satoshi font-bold text-[#44260F] text-sm tracking-tight">Swad Link</span>
         </div>
 
         {/* Nav links */}
@@ -18,12 +18,12 @@ export default function Footer() {
           <a href="#how-it-works" className="hover:text-[#92400E] transition-colors">How it works</a>
           <a href="#pricing"      className="hover:text-[#92400E] transition-colors">Pricing</a>
           <a href="/request-cafe" className="hover:text-[#92400E] transition-colors">Get started</a>
-          <a href="mailto:hello@swadsync.com" className="hover:text-[#92400E] transition-colors">
-            hello@swadsync.com
+          <a href="mailto:hello@swadlink.com" className="hover:text-[#92400E] transition-colors">
+            hello@swadlink.com
           </a>
         </div>
 
-        <p className="text-xs font-satoshi text-[#6B4220]/70">© 2026 SwadSync. All rights reserved.</p>
+        <p className="text-xs font-satoshi text-[#6B4220]/70">© 2026 Swad Link. All rights reserved.</p>
       </div>
     </footer>
   );

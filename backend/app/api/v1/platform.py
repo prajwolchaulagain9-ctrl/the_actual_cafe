@@ -1,7 +1,7 @@
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.cafes import _generate_slug, create_cafe_owner_account
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.security import hash_password, remember_password, require_platform_admin
+from app.core.security import hash_password, remember_password, require_platform_admin, utc_now
 from app.models.domain import (
     AuditStatus,
     Cafe,
@@ -121,7 +121,7 @@ async def approve_cafe_request(
         )
     cafe_request.status = CafeRequestStatus.approved
     cafe_request.reviewed_by = current_user.id
-    cafe_request.reviewed_at = datetime.now(timezone.utc)
+    cafe_request.reviewed_at = utc_now()
     cafe_request.admin_message = payload.message
     await write_audit_log(
         db,
@@ -176,7 +176,7 @@ async def reject_cafe_request(
         )
     cafe_request.status = CafeRequestStatus.rejected
     cafe_request.reviewed_by = current_user.id
-    cafe_request.reviewed_at = datetime.now(timezone.utc)
+    cafe_request.reviewed_at = utc_now()
     message = payload.message if payload else None
     cafe_request.admin_message = message
     await write_audit_log(
@@ -242,7 +242,7 @@ async def platform_analytics(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_platform_admin),
 ) -> dict:
-    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    cutoff = utc_now() - timedelta(days=30)
 
     daily_rows = (
         await db.execute(

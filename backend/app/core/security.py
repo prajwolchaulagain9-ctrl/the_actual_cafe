@@ -21,6 +21,39 @@ ACCESS_COOKIE = "access_token"
 REFRESH_COOKIE = "refresh_token"
 CSRF_COOKIE = "csrf_token"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+ADMIN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin})
+STAFF_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
+SERVICE_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff, UserRole.cashier})
+KITCHEN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.kitchen_staff, UserRole.staff})
+CAFE_MANAGER_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner})
+ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin})
+CAFE_STAFF_ROLES = frozenset({UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+STAFF_MANAGED_ROLES = frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+CUSTOMER_ROLE = UserRole.customer
+
+
+def user_has_role(user: User | None, roles: frozenset[UserRole]) -> bool:
+    return bool(user and user.role in roles)
+
+
+def user_is_customer(user: User | None) -> bool:
+    return bool(user and user.role == CUSTOMER_ROLE)
+
+
+def user_is_staff(user: User | None) -> bool:
+    return user_has_role(user, STAFF_ROLES)
+
+
+def user_is_service_staff(user: User | None) -> bool:
+    return user_has_role(user, SERVICE_ROLES)
+
+
+def user_is_kitchen_staff(user: User | None) -> bool:
+    return user_has_role(user, KITCHEN_ROLES)
+
+
+def user_is_cafe_manager(user: User | None) -> bool:
+    return user_has_role(user, CAFE_MANAGER_ROLES)
 _BLACKLIST_NEGATIVE_CACHE: dict[str, float] = {}
 _BLACKLIST_NEGATIVE_TTL_SECONDS = 30
 
@@ -278,44 +311,44 @@ async def get_optional_current_user(
 
 
 async def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin}:
+    if not user_has_role(user, ADMIN_ROLES):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 async def require_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier}:
+    if not user_is_staff(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 async def require_waiter(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff, UserRole.cashier}:
+    if not user_is_service_staff(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 async def require_kitchen_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.kitchen_staff, UserRole.staff}:
+    if not user_is_kitchen_staff(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 
 async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}:
+    if not user_is_cafe_manager(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.cafe_owner, UserRole.admin, UserRole.platform_admin}:
+    if not user_is_cafe_manager(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
 async def require_can_view_analytics(user: User = Depends(get_current_user)) -> User:
-    if user.role not in {UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin}:
+    if not user_has_role(user, ANALYTICS_ROLES):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     if user.role == UserRole.admin and not user.can_view_analytics:
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Analytics access not granted. Ask the cafe owner to enable it."})
@@ -329,7 +362,7 @@ async def require_platform_admin(user: User = Depends(get_current_user)) -> User
 
 
 async def require_customer(user: User = Depends(get_current_user)) -> User:
-    if user.role != UserRole.customer:
+    if not user_is_customer(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
@@ -344,13 +377,25 @@ def require_plan_feature(feature: str, base_dep=None):
     _base = base_dep if base_dep is not None else get_current_user
 
     async def _dep(db: AsyncSession = Depends(get_db), user: User = Depends(_base)) -> User:
-        from app.utils.plans import can_use_feature  # avoid circular at module load
-        if user.role == UserRole.platform_admin:
+        from app.utils.plans import can_use_feature, sync_plan_status  # avoid circular at module load
+        if user_is_platform_admin(user):
             return user
         tier = "trial"
         if user.cafe_id:
             cafe = await db.get(Cafe, user.cafe_id)
             if cafe:
+                was_active = cafe.is_active
+                sync_plan_status(cafe)
+                if was_active != cafe.is_active:
+                    await db.commit()
+                if not cafe.is_active:
+                    raise HTTPException(
+                        status_code=402,
+                        detail={
+                            "code": "PLAN_REQUIRED",
+                            "message": "Your cafe plan has expired. Please recharge to continue.",
+                        },
+                    )
                 tier = cafe.plan_tier
         if not can_use_feature(tier, feature):
             raise HTTPException(

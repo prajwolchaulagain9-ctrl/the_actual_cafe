@@ -51,8 +51,8 @@ CAFE = {
     "phone": "9801000001",
     "email": "hello@himalayanjava.demo",
     "image_url": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&q=80&w=1200",
-    "owner": ("Aarav Shrestha", "owner@swad-sync.com"),
-    "staff": [("Maya Gurung", "waiter@swad-sync.com"), ("Nischal Rai", "kitchen@swad-sync.com"), ("Sita Sharma", "waiter2@swad-sync.com")],
+    "owner": ("Aarav Shrestha", "owner@swadlink.com"),
+    "staff": [("Maya Gurung", "waiter@swadlink.com"), ("Nischal Rai", "kitchen@swadlink.com"), ("Sita Sharma", "waiter2@swadlink.com")],
     "categories": [
         ("Mountain Brews", "माउन्टेन ब्रु"),
         ("Himalayan Bites", "हिमाली खाजा"),
@@ -74,12 +74,12 @@ CAFE = {
 }
 
 CUSTOMERS = [
-    ("Riya Karki", "customer.riya@swad-sync.com", "9810000001"),
-    ("Prabin Adhikari", "customer.prabin@swad-sync.com", "9810000002"),
-    ("Nima Sherpa", "customer.nima@swad-sync.com", "9810000003"),
-    ("Anu Thapa", "customer.anu@swad-sync.com", "9810000004"),
-    ("Sujal Basnet", "customer.sujal@swad-sync.com", "9810000005"),
-    ("Mina Rai", "customer.mina@swad-sync.com", "9810000006"),
+    ("Riya Karki", "customer.riya@swadlink.com", "9810000001"),
+    ("Prabin Adhikari", "customer.prabin@swadlink.com", "9810000002"),
+    ("Nima Sherpa", "customer.nima@swadlink.com", "9810000003"),
+    ("Anu Thapa", "customer.anu@swadlink.com", "9810000004"),
+    ("Sujal Basnet", "customer.sujal@swadlink.com", "9810000005"),
+    ("Mina Rai", "customer.mina@swadlink.com", "9810000006"),
 ]
 
 REVIEW_COMMENTS = [
@@ -336,10 +336,10 @@ async def seed_db():
         platform_admin = await get_or_create_user(
             db,
             name="Platform Admin",
-            email="admin@swad-sync.com",
+            email="admin@swadlink.com",
             role=UserRole.platform_admin,
         )
-        system_admin = await get_or_create_user(db, name="System Admin", email="system@swad-sync.com", role=UserRole.admin)
+        system_admin = await get_or_create_user(db, name="System Admin", email="system@swadlink.com", role=UserRole.admin)
 
         cafe = await seed_cafe(db, platform_admin)
         system_admin.cafe_id = cafe.id
@@ -365,7 +365,7 @@ async def seed_db():
         if not (await db.execute(select(LoyaltyRule))).scalar_one_or_none():
             db.add(
                 LoyaltyRule(
-                    name="Swad-Sync Rewards",
+                    name="Swad Link Rewards",
                     earn_rate=Decimal("0.0200"),
                     redeem_rate=Decimal("1.0000"),
                     minimum_points=50,
@@ -383,8 +383,8 @@ async def seed_db():
         await db.commit()
         print("Demo database seeding complete.")
         print("Logins:")
-        print(f"  platform admin: admin@swad-sync.com / {PASSWORD}")
-        print(f"  system admin:   system@swad-sync.com / {PASSWORD}")
+        print(f"  platform admin: admin@swadlink.com / {PASSWORD}")
+        print(f"  system admin:   system@swadlink.com / {PASSWORD}")
         print(f"  cafe owner:     {CAFE['owner'][1]} / {PASSWORD}")
         print(f"  waiter sample:  {CAFE['staff'][0][1]} / {PASSWORD}")
         print(f"  kitchen sample: {CAFE['staff'][1][1]} / {PASSWORD}")

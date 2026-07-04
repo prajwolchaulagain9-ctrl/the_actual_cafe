@@ -1,6 +1,6 @@
-# Swad-Sync Frontend
+# Swad Link Frontend
 
-This is the Next.js 14 App Router frontend for Swad-Sync, a single-cafe product. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
+This is the Next.js 14 App Router frontend for Swad Link, a single-cafe product. It serves customer ordering, QR table ordering, a system admin portal, a separate cafe owner portal, and staff workflows.
 
 Read the root `PROJECT_CONTEXT.md` first for the full product map.
 
@@ -113,7 +113,7 @@ For hosted Vercel deployments, set `BACKEND_API_URL` or `NEXT_PUBLIC_API_URL` to
 ## Commands
 
 ```powershell
-cd D:\actual_product\cafepro-nepal\frontend
+cd D:\actual_product\swadlink\frontend
 npm install
 npm run dev
 npm run typecheck

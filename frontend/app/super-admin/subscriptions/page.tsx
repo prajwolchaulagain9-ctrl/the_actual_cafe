@@ -7,15 +7,8 @@ import {
 } from 'lucide-react';
 import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
+import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel } from '@/lib/display';
 
-type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
-
-const PLAN_COLORS: Record<string, string> = {
-  trial:    'bg-turmeric-light text-turmeric border-turmeric/30',
-  starter:  'bg-blue-50 text-blue-700 border-blue-200',
-  growth:   'bg-forest/10 text-forest border-forest/30',
-  business: 'bg-saffron/10 text-saffron border-saffron/30',
-};
 
 function urgencyLabel(days: number | null): { label: string; cls: string; rowCls: string } {
   const d = days ?? 0;
@@ -26,9 +19,6 @@ function urgencyLabel(days: number | null): { label: string; cls: string; rowCls
   return       { label: `${d}d left`,        cls: 'bg-forest/10 text-forest border-forest/30',           rowCls: '' };
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 export default function SubscriptionsPage() {
   const [cafes, setCafes] = useState<CafeListItem[]>([]);
@@ -44,8 +34,7 @@ export default function SubscriptionsPage() {
     try {
       setCafes(await listCafes());
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Failed to load cafes.');
+      setError(apiErrorMessage(err, 'Failed to load cafes.'));
     } finally { setLoading(false); }
   };
 
@@ -165,7 +154,7 @@ export default function SubscriptionsPage() {
                   filterTier === t ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'
                 }`}
               >
-                {t === '' ? 'All' : t.charAt(0).toUpperCase() + t.slice(1)}
+                {t === '' ? 'All' : planLabel(t)}
               </button>
             ))}
           </div>
@@ -205,8 +194,8 @@ export default function SubscriptionsPage() {
                             <p className="text-xs text-ink-soft">{cafe.owner_email || ''}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${PLAN_COLORS[cafe.plan_tier] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
-                              {cafe.plan_tier.charAt(0).toUpperCase() + cafe.plan_tier.slice(1)}
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${PLAN_CHIP_COLORS[cafe.plan_tier] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
+                              {planLabel(cafe.plan_tier)}
                             </span>
                           </td>
                           <td className="px-4 py-3">
@@ -217,7 +206,7 @@ export default function SubscriptionsPage() {
                           </td>
                           <td className="px-4 py-3 text-xs text-ink-soft">
                             {cafe.plan_expires_at
-                              ? <span className="flex items-center gap-1"><Clock size={12} />{formatDate(cafe.plan_expires_at)}</span>
+                              ? <span className="flex items-center gap-1"><Clock size={12} />{formatShortDate(cafe.plan_expires_at)}</span>
                               : '—'
                             }
                           </td>

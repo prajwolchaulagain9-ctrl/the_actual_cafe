@@ -1,5 +1,4 @@
 import uuid
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -7,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import require_staff
+from app.core.security import require_staff, utc_now
 from app.models.domain import AuditStatus, Customer, KhataTransaction, KhataTransactionType, Order, OrderStatus, PaymentStatus, QrScanEvent, Table, User
 from app.schemas.admin import CustomerCreate, CustomerResponse, KhataTransactionRequest
 from app.utils.audit import write_audit_log
@@ -56,7 +55,7 @@ async def sync_customer_directory(db: AsyncSession, cafe_id: uuid.UUID) -> None:
             total_visits=int(visits or 0),
             total_spent=Decimal(str(spent or "0.00")),
             khata_balance=Decimal("0.00"),
-            created_at=first_seen or order_user.created_at or datetime.now(UTC),
+            created_at=first_seen or order_user.created_at or utc_now(),
         ))
         changed = True
 
@@ -97,7 +96,7 @@ async def sync_customer_directory(db: AsyncSession, cafe_id: uuid.UUID) -> None:
             total_visits=int(visits or 0),
             total_spent=Decimal(str(spent or "0.00")),
             khata_balance=Decimal("0.00"),
-            created_at=first_seen or datetime.now(UTC),
+            created_at=first_seen or utc_now(),
         ))
         changed = True
     scan_users = (
@@ -128,7 +127,7 @@ async def sync_customer_directory(db: AsyncSession, cafe_id: uuid.UUID) -> None:
             total_visits=0,
             total_spent=Decimal("0.00"),
             khata_balance=Decimal("0.00"),
-            created_at=first_seen or scan_user.created_at or datetime.now(UTC),
+            created_at=first_seen or scan_user.created_at or utc_now(),
         ))
         changed = True
 

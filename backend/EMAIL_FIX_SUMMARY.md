@@ -41,7 +41,7 @@ FRONTEND_URL=http://localhost:3000
 - ✅ Users get immediate feedback, emails arrive shortly after
 
 ## Testing
-Run: `python test_email.py` to verify email configuration
+Use the application password reset or welcome-email flow to verify email configuration.
 
 ## Next Steps for Production
 1. Restart the backend server to load new code

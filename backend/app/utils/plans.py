@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import math
 
+from app.core.security import utc_now
 from app.models.domain import Cafe
 
 TRIAL_DAYS = 14
@@ -21,8 +22,6 @@ def can_use_feature(tier: str, feature: str) -> bool:
     return feature in TIER_FEATURES.get(tier, TIER_FEATURES["trial"])
 
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def ensure_aware(value: datetime) -> datetime:

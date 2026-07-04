@@ -84,7 +84,7 @@ def _otp_html(code: str, purpose: str, cafe_name: str) -> str:
   <div class="wrapper">
     <div class="header">
       <h1>{cafe_name}</h1>
-      <p>Powered by SwadSync</p>
+      <p>Powered by Swad Link</p>
     </div>
     <div class="body">
       <p>Hello,</p>
@@ -96,7 +96,7 @@ def _otp_html(code: str, purpose: str, cafe_name: str) -> str:
       <p>If you did not request this, you can safely ignore this email.</p>
     </div>
     <div class="footer">
-      &copy; 2026 {cafe_name} · SwadSync cafe management<br/>
+      &copy; 2026 {cafe_name} · Swad Link cafe management<br/>
       This is an automated email — please do not reply.
     </div>
   </div>
@@ -165,18 +165,18 @@ async def send_cafe_request_acknowledgment(*, to_email: str, owner_name: str, ca
 <!DOCTYPE html>
 <html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
   <div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
-    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">SwadSync</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
+    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">Swad Link</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
     <div style="padding:28px;color:#44260F;line-height:1.6">
       <p>Hi {safe_owner},</p>
-      <p>Thank you for your interest in SwadSync. We received your request for <strong>{safe_cafe}</strong>.</p>
+      <p>Thank you for your interest in Swad Link. We received your request for <strong>{safe_cafe}</strong>.</p>
       <p>Our team will review your details and reach out to you shortly.</p>
       <p>You do not need to do anything right now. We will email you at this address once your account is ready.</p>
     </div>
-    <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Powered by SwadSync</div>
+    <div style="background:#FFFBF3;border-top:1px solid #F0E3CC;padding:18px 28px;color:#6B4220;font-size:12px">Powered by Swad Link</div>
   </div>
 </body></html>
 """
-    text = f"Hi {owner_name},\n\nWe received your request for {cafe_name}. Our team will review your details and reach out shortly.\n\nPowered by SwadSync"
+    text = f"Hi {owner_name},\n\nWe received your request for {cafe_name}. Our team will review your details and reach out shortly.\n\nPowered by Swad Link"
     return await send_email(to_email, subject, html, text)
 
 
@@ -203,7 +203,7 @@ async def send_cafe_approval_email(
   <div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
     <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">Your cafe account is ready</h1><p style="margin:6px 0 0;color:#fff8">{_escape(cafe_name)}</p></div>
     <div style="padding:28px;color:#44260F;line-height:1.6">
-      <p>Hi {_escape(owner_name)}, your SwadSync account for <strong>{_escape(cafe_name)}</strong> has been approved.</p>
+      <p>Hi {_escape(owner_name)}, your Swad Link account for <strong>{_escape(cafe_name)}</strong> has been approved.</p>
       {message_block}
       <h3>Your Login Details</h3>
       <p>Use these credentials to log in as the cafe owner:</p>
@@ -228,14 +228,14 @@ async def send_cafe_approval_email(
 </body></html>
 """
     password_line = f"\nTemporary password: {temporary_password}" if temporary_password else ""
-    text = f"Hi {owner_name},\n\nYour SwadSync account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}{password_line}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
+    text = f"Hi {owner_name},\n\nYour Swad Link account for {cafe_name} is ready.\nLogin URL: {login_url}\nEmail: {login_email}{password_line}\n\nQuick start: add cafe settings, add menu categories/items, create tables and QR codes.\n\nNeed help? Reply to this email."
     if admin_message:
         text += f"\n\nMessage from the team: {admin_message}"
     return await send_email(to_email, subject, html, text)
 
 
 async def send_cafe_rejection_email(*, to_email: str, owner_name: str, cafe_name: str, admin_message: str | None = None) -> bool:
-    subject = f"Update on your SwadSync request — {cafe_name}"
+    subject = f"Update on your Swad Link request — {cafe_name}"
     message_block = (
         f'<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:14px 18px;margin:16px 0;color:#991B1B">'
         f'<p style="margin:0 0 4px;font-weight:700;font-size:13px">Reason:</p>'
@@ -245,10 +245,10 @@ async def send_cafe_rejection_email(*, to_email: str, owner_name: str, cafe_name
 <!DOCTYPE html>
 <html lang="en"><body style="font-family:Arial,sans-serif;background:#FFFBF3;margin:0;padding:24px">
   <div style="max-width:540px;margin:0 auto;background:#fff;border:1px solid #F0E3CC;border-radius:12px;overflow:hidden">
-    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">SwadSync</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
+    <div style="background:#92400E;padding:24px 28px;color:#fff"><h1 style="margin:0;font-size:22px">Swad Link</h1><p style="margin:6px 0 0;color:#fff8">Cafe account request</p></div>
     <div style="padding:28px;color:#44260F;line-height:1.6">
       <p>Hi {_escape(owner_name)},</p>
-      <p>Thank you for applying for a SwadSync account for <strong>{_escape(cafe_name)}</strong>.</p>
+      <p>Thank you for applying for a Swad Link account for <strong>{_escape(cafe_name)}</strong>.</p>
       <p>After reviewing your request, we are unable to approve it at this time.</p>
       {message_block}
       <p>If you believe this is a mistake or have additional information to share, please reply to this email and we will be happy to take another look.</p>

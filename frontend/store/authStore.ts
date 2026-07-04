@@ -41,7 +41,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'cafepro-auth',
+      name: 'swadlink-auth',
       // localStorage so auth state survives page refreshes and is shared
       // across tabs. Actual authority is the HttpOnly access_token cookie;
       // this store is UI state only.

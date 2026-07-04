@@ -98,7 +98,7 @@ export default function CustomerDashboardPage() {
               <UtensilsCrossed size={14} className="text-white" />
             </div>
             <span className="font-fraunces font-bold text-base text-ink truncate">
-              {cafe?.name || 'SwadSync'}
+              {cafe?.name || 'Swad Link'}
             </span>
           </div>
           <button

@@ -6,6 +6,10 @@ function normalizeBaseUrl(url: string): string {
   return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
 }
 
+function shouldAttachCsrf(method?: string): boolean {
+  return Boolean(method && !['get', 'head', 'options'].includes(method.toLowerCase()));
+}
+
 function defaultApiUrl(): string {
   if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
     return '/api/v1';
@@ -31,7 +35,7 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const csrfToken = Cookies.get('csrf_token');
-    if (csrfToken && config.method && !['get', 'head', 'options'].includes(config.method)) {
+    if (csrfToken && shouldAttachCsrf(config.method)) {
       config.headers['X-CSRF-Token'] = csrfToken;
     }
     return config;
@@ -77,7 +81,7 @@ api.interceptors.response.use(
       try {
         await refreshPromise;
         const csrfToken = Cookies.get('csrf_token');
-        if (csrfToken && originalRequest.method && !['get', 'head', 'options'].includes(originalRequest.method)) {
+        if (csrfToken && shouldAttachCsrf(originalRequest.method)) {
           originalRequest.headers = originalRequest.headers || {};
           originalRequest.headers['X-CSRF-Token'] = csrfToken;
         }

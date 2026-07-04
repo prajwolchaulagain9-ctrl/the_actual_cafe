@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC
 from decimal import Decimal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
@@ -14,7 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, decode_token, require_customer, require_staff, require_waiter, user_is_platform_admin
+from app.core.security import ACCESS_COOKIE, CAFE_STAFF_ROLES, KITCHEN_ROLES, SERVICE_ROLES, decode_token, require_customer, require_staff, require_waiter, user_has_role, user_is_customer, user_is_kitchen_staff, user_is_platform_admin, user_is_service_staff, user_is_staff, utc_now
 from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
@@ -73,7 +73,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user.role in {UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff}:
+    if user_has_role(user, CAFE_STAFF_ROLES):
         if order.cafe_id == user.cafe_id:
             return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
@@ -153,7 +153,7 @@ async def describe_unavailable_items(db: AsyncSession, menu_ids: list[uuid.UUID]
 
 async def next_bill_number(db: AsyncSession) -> str:
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('orders.bill_number'))"))
-    year = datetime.now(UTC).year
+    year = utc_now().year
     prefix = f"INV-{year}/{str(year + 1)[-2:]}-"
     
     max_bill = await db.scalar(
@@ -174,19 +174,19 @@ async def next_bill_number(db: AsyncSession) -> str:
 
 
 def is_customer_user(user: User | None) -> bool:
-    return bool(user and user.role == UserRole.customer)
+    return user_is_customer(user)
 
 
 def is_staff_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+    return user_has_role(user, CAFE_STAFF_ROLES)
 
 
 def is_waiter_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter})
+    return user_has_role(user, SERVICE_ROLES - {UserRole.cashier})
 
 
 def is_kitchen_user(user: User | None) -> bool:
-    return bool(user and user.role in {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.kitchen_staff})
+    return user_is_kitchen_staff(user)
 
 
 async def emit_notifications(notifications: list) -> None:
@@ -518,7 +518,7 @@ async def pay_order(
         order.payment_method = payload.payment_method
         order.payment_status = payload.payment_status
         order.status = OrderStatus.completed
-        order.billed_at = datetime.now(UTC)
+        order.billed_at = utc_now()
         
         try:
             await db.flush()
@@ -546,7 +546,7 @@ async def pay_order(
                         total_visits=1,
                         total_spent=order.grand_total,
                         khata_balance=Decimal("0.00"),
-                        created_at=datetime.now(UTC),
+                        created_at=utc_now(),
                     )
                     db.add(customer)
         await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))

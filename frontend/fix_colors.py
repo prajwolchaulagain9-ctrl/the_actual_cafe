@@ -1,7 +1,7 @@
 import os
 import re
 
-directory = r'd:\actual_product\cafepro-nepal\frontend\components\landing'
+directory = r'd:\actual_product\swadlink\frontend\components\landing'
 
 for filename in os.listdir(directory):
     if filename.endswith('.tsx'):

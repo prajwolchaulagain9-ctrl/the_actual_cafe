@@ -71,7 +71,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <Coffee size={18} className="text-white" />
       </div>
       <div className="flex flex-col leading-tight">
-        <span className="font-fraunces font-bold text-ink text-base leading-none">SwadSync</span>
+        <span className="font-fraunces font-bold text-ink text-base leading-none">Swad Link</span>
         <span className="text-[11px] text-forest font-semibold uppercase tracking-widest leading-none mt-0.5">Admin Portal</span>
       </div>
     </div>

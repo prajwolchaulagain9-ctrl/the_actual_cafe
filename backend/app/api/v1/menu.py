@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from datetime import UTC, datetime
+
 
 import cloudinary
 import cloudinary.api
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import require_cafe_owner, require_staff
+from app.core.security import require_cafe_owner, require_staff, utc_now
 from app.models.domain import AuditStatus, Category, MenuItem, User
 from app.schemas.menu import (
     CategoryCreate,
@@ -231,13 +231,13 @@ async def upload_signature(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str | int]:
     configure_cloudinary(settings)
-    timestamp = int(datetime.now(UTC).timestamp())
-    params = {"timestamp": timestamp, "folder": "swadsync/menu", "resource_type": "image"}
+    timestamp = int(utc_now().timestamp())
+    params = {"timestamp": timestamp, "folder": "swadlink/menu", "resource_type": "image"}
     signature = api_sign_request(params, settings.cloudinary_api_secret)
     return {
         "cloud_name": settings.cloudinary_cloud_name,
         "api_key": settings.cloudinary_api_key,
         "timestamp": timestamp,
-        "folder": "swadsync/menu",
+        "folder": "swadlink/menu",
         "signature": signature,
     }

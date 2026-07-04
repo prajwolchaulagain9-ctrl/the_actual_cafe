@@ -10,21 +10,8 @@ import { PriceTag } from '@/components/shared';
 import { getPlatformSummary, type PlatformSummary } from '@/lib/services/reportService';
 import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
 import { listCafeRequests, type CafeRequest } from '@/lib/services/cafeRequestService';
+import { PLAN_CHIP_COLORS, PLAN_PROGRESS_COLORS, formatShortDate, money, planLabel } from '@/lib/display';
 
-function money(v: number | string) {
-  return Number(v || 0);
-}
-
-const PLAN_COLORS: Record<string, string> = {
-  trial: 'bg-turmeric-light text-turmeric border-turmeric/30',
-  starter: 'bg-blue-50 text-blue-700 border-blue-200',
-  growth: 'bg-forest/10 text-forest border-forest/30',
-  business: 'bg-saffron/10 text-saffron border-saffron/30',
-};
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
@@ -108,7 +95,7 @@ export default function SuperAdminDashboard() {
           </div>
           <div>
             <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">Platform Overview</h1>
-            <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Monitor all cafes on SwadSync</p>
+            <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Monitor all cafes on Swad Link</p>
           </div>
         </div>
       </div>
@@ -217,8 +204,8 @@ export default function SuperAdminDashboard() {
                     <div key={tier}>
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${PLAN_COLORS[tier]}`}>
-                            {tier.charAt(0).toUpperCase() + tier.slice(1)}
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${PLAN_CHIP_COLORS[tier]}`}>
+                            {planLabel(tier)}
                           </span>
                           <span className="text-xs text-ink-soft">{count} cafe{count > 1 ? 's' : ''}</span>
                         </div>
@@ -226,7 +213,7 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div className="h-2 rounded-full bg-paper-dark overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all ${tier === 'trial' ? 'bg-turmeric' : tier === 'starter' ? 'bg-blue-400' : tier === 'growth' ? 'bg-forest' : 'bg-saffron'}`}
+                          className={`h-full rounded-full transition-all ${PLAN_PROGRESS_COLORS[tier]}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -299,7 +286,7 @@ export default function SuperAdminDashboard() {
                     </div>
                     <div className="text-xs text-ink-soft flex items-center gap-1 shrink-0">
                       <Clock size={11} />
-                      {formatDate(req.created_at)}
+                      {formatShortDate(req.created_at)}
                     </div>
                   </div>
                 ))}

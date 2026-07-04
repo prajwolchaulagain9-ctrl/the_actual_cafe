@@ -43,7 +43,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="SwadSync", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Swad Link", version="0.1.0", lifespan=lifespan)
 app.state.limiter = limiter
 
 app.add_middleware(SecurityHeadersMiddleware)
@@ -100,7 +100,7 @@ async def unhandled_exception_handler(_: Request, __: Exception) -> JSONResponse
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"service": "SwadSync API", "version": "0.1.0", "status": "running"}
+    return {"service": "Swad Link API", "version": "0.1.0", "status": "running"}
 
 
 @app.get("/health")

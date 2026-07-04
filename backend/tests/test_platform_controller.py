@@ -128,10 +128,10 @@ class TestPlatformUsers:
             assert first_char in u["name"].lower() or first_char in u["email"].lower()
 
     def test_search_by_email_fragment(self, platform_client):
-        results = platform_client.get(BASE + "/platform/users?search=swad-sync").json()
+        results = platform_client.get(BASE + "/platform/users?search=swadlink").json()
         assert isinstance(results, list)
         for u in results:
-            assert "swad-sync" in u["email"].lower()
+            assert "swadlink" in u["email"].lower()
 
     def test_invalid_role_returns_all_users(self, platform_client):
         # invalid role is silently ignored, falls back to all users

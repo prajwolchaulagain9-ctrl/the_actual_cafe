@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rate_limit import limiter
-from app.core.security import require_can_view_analytics, require_plan_feature, require_staff
+from app.core.security import require_can_view_analytics, require_plan_feature, require_staff, utc_now
 from app.models.domain import Customer, MenuItem, Order, OrderItem, OrderStatus, PaymentStatus, Review, User, UserRole
 
 PAID_STATUSES = [OrderStatus.completed, OrderStatus.billed]
@@ -142,7 +142,7 @@ async def daily_trend(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_staff),
 ) -> list[dict]:
-    cutoff = datetime.utcnow() - timedelta(days=max(1, min(days, 365)))
+    cutoff = utc_now() - timedelta(days=max(1, min(days, 365)))
     rows = (
         await db.execute(
             select(

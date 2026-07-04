@@ -15,37 +15,8 @@ import {
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
 import { getPlatformUsers, type PlatformUser } from '@/lib/services/reportService';
 import { PriceTag } from '@/components/shared';
+import { PLAN_CHIP_COLORS, ROLE_CHIP_COLORS, apiErrorMessage, formatDate, planLabel, roleLabel } from '@/lib/display';
 
-type ErrorShape = { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } };
-
-const PLAN_COLORS: Record<string, string> = {
-  trial: 'bg-turmeric-light text-turmeric border-turmeric/30',
-  starter: 'bg-blue-50 text-blue-700 border-blue-200',
-  growth: 'bg-forest/10 text-forest border-forest/30',
-  business: 'bg-saffron/10 text-saffron border-saffron/30',
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  cafe_owner: 'Owner',
-  admin: 'Admin',
-  staff: 'Staff',
-  waiter: 'Waiter',
-  kitchen_staff: 'Kitchen',
-  customer: 'Customer',
-};
-
-const ROLE_COLORS: Record<string, string> = {
-  cafe_owner: 'bg-forest/10 text-forest border-forest/20',
-  admin: 'bg-blue-50 text-blue-700 border-blue-200',
-  staff: 'bg-purple-50 text-purple-700 border-purple-200',
-  waiter: 'bg-pink-50 text-pink-700 border-pink-200',
-  kitchen_staff: 'bg-orange-50 text-orange-700 border-orange-200',
-  customer: 'bg-paper-dark text-ink-soft border-border',
-};
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 function formatRelative(iso: string | null) {
   if (!iso) return 'Never';
@@ -89,8 +60,7 @@ export default function CafeDetailPage() {
       setStats(statsData);
       setUsers(allUsers.filter((u) => u.cafe_name === cafeData.name));
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || typed.response?.data?.detail?.message || 'Failed to load cafe.');
+      setError(apiErrorMessage(err, 'Failed to load cafe.'));
     } finally {
       setLoading(false);
     }
@@ -105,8 +75,7 @@ export default function CafeDetailPage() {
       const { is_active } = await toggleCafeActive(cafe.id);
       setCafe((prev) => prev ? { ...prev, is_active } : prev);
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Toggle failed.');
+      setError(apiErrorMessage(err, 'Toggle failed.'));
     } finally { setActionLoading(null); }
   };
 
@@ -116,8 +85,7 @@ export default function CafeDetailPage() {
     try {
       await resendWelcomeEmail(cafe.id);
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Could not resend email.');
+      setError(apiErrorMessage(err, 'Could not resend email.'));
     } finally { setActionLoading(null); }
   };
 
@@ -129,8 +97,7 @@ export default function CafeDetailPage() {
       await deleteCafe(cafe.id);
       router.push('/super-admin/cafes');
     } catch (err) {
-      const typed = err as ErrorShape;
-      setError(typed.response?.data?.error?.message || 'Delete failed.');
+      setError(apiErrorMessage(err, 'Delete failed.'));
     } finally { setActionLoading(null); }
   };
 
@@ -202,8 +169,8 @@ export default function CafeDetailPage() {
                 <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${cafe.is_active ? 'bg-forest/10 text-forest border-forest/20' : 'bg-crimson-light text-crimson border-crimson/20'}`}>
                   {cafe.is_active ? 'Active' : 'Inactive'}
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${PLAN_COLORS[cafe.plan_tier] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
-                  {cafe.plan_tier.charAt(0).toUpperCase() + cafe.plan_tier.slice(1)}
+                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${PLAN_CHIP_COLORS[cafe.plan_tier] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
+                  {planLabel(cafe.plan_tier)}
                 </span>
               </div>
               <div className="flex items-center gap-3 mt-1.5 flex-wrap text-sm text-ink-soft">
@@ -320,8 +287,8 @@ export default function CafeDetailPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${ROLE_COLORS[user.role] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
-                            {ROLE_LABELS[user.role] ?? user.role}
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${ROLE_CHIP_COLORS[user.role] ?? 'bg-paper-dark text-ink-soft border-border'}`}>
+                            {roleLabel(user.role, true)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -351,7 +318,7 @@ export default function CafeDetailPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">Subscription Details</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Plan Tier', value: cafe.plan_tier.charAt(0).toUpperCase() + cafe.plan_tier.slice(1) },
+              { label: 'Plan Tier', value: planLabel(cafe.plan_tier) },
               { label: 'Status', value: cafe.is_active ? 'Active' : 'Inactive' },
               { label: 'Days Remaining', value: daysLeft <= 0 ? 'Expired' : `${daysLeft} days` },
               { label: 'Expires On', value: cafe.plan_expires_at ? formatDate(cafe.plan_expires_at) : 'N/A' },

@@ -42,7 +42,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
             <Shield size={17} className="text-white" />
           </div>
           <div className="flex flex-col leading-tight">
-            <span className="font-fraunces font-bold text-white text-base leading-none">SwadSync</span>
+            <span className="font-fraunces font-bold text-white text-base leading-none">Swad Link</span>
             <span className="text-[10px] text-saffron/80 font-bold uppercase tracking-widest leading-none mt-0.5">
               Platform Admin
             </span>
@@ -125,7 +125,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
                 <div className="w-8 h-8 rounded-xl bg-saffron flex items-center justify-center">
                   <Shield size={15} className="text-white" />
                 </div>
-                <span className="font-fraunces font-bold text-white text-sm">SwadSync</span>
+                <span className="font-fraunces font-bold text-white text-sm">Swad Link</span>
               </div>
               <button
                 onClick={() => setMobileOpen(false)}
@@ -201,7 +201,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               <div className="w-7 h-7 rounded-lg bg-saffron flex items-center justify-center text-white">
                 <Shield size={13} />
               </div>
-              <span className="font-fraunces font-bold text-white text-sm">SwadSync</span>
+              <span className="font-fraunces font-bold text-white text-sm">Swad Link</span>
             </div>
           </div>
           <button

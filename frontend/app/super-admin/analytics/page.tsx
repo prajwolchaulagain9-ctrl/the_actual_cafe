@@ -27,30 +27,12 @@ import {
   Users,
 } from 'lucide-react';
 import { PriceTag } from '@/components/shared';
+import { ROLE_CHART_COLORS, roleLabel } from '@/lib/display';
 import {
   getPlatformAnalytics,
   type PlatformAnalytics,
 } from '@/lib/services/reportService';
 
-const ROLE_LABELS: Record<string, string> = {
-  platform_admin: 'Platform Admin',
-  cafe_owner: 'Cafe Owner',
-  admin: 'Admin',
-  staff: 'Staff',
-  waiter: 'Waiter',
-  kitchen_staff: 'Kitchen',
-  customer: 'Customer',
-};
-
-const ROLE_COLORS: Record<string, string> = {
-  platform_admin: '#F59E0B',
-  cafe_owner: '#10B981',
-  admin: '#3B82F6',
-  staff: '#8B5CF6',
-  waiter: '#EC4899',
-  kitchen_staff: '#F97316',
-  customer: '#6B7280',
-};
 
 const formatDay = (day: string) => {
   const d = new Date(day);
@@ -81,7 +63,7 @@ export default function SuperAdminAnalyticsPage() {
     if (!analytics) return [];
     return Object.entries(analytics.users_by_role)
       .filter(([, count]) => count > 0)
-      .map(([role, count]) => ({ name: ROLE_LABELS[role] ?? role, value: count, role }))
+      .map(([role, count]) => ({ name: roleLabel(role), value: count, role }))
       .sort((a, b) => b.value - a.value);
   }, [analytics]);
 
@@ -228,7 +210,7 @@ export default function SuperAdminAnalyticsPage() {
                       stroke="none"
                     >
                       {roleChartData.map((entry) => (
-                        <Cell key={entry.role} fill={ROLE_COLORS[entry.role] ?? '#6B7280'} />
+                        <Cell key={entry.role} fill={ROLE_CHART_COLORS[entry.role] ?? '#6B7280'} />
                       ))}
                     </Pie>
                     <Tooltip formatter={(v, n) => [v, n]} />
@@ -240,7 +222,7 @@ export default function SuperAdminAnalyticsPage() {
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: ROLE_COLORS[entry.role] ?? '#6B7280' }}
+                          style={{ backgroundColor: ROLE_CHART_COLORS[entry.role] ?? '#6B7280' }}
                         />
                         <span className="text-sm text-ink font-jakarta truncate">{entry.name}</span>
                       </div>

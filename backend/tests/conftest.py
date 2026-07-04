@@ -16,9 +16,9 @@ import requests
 
 BASE = "http://localhost:8000/api/v1"
 
-PLATFORM_ADMIN = {"email": "admin@swad-sync.com", "password": "demo1234"}
-CAFE_OWNER     = {"email": "owner@swad-sync.com",  "password": "demo1234"}
-WAITER         = {"email": "waiter@swad-sync.com", "password": "demo1234"}
+PLATFORM_ADMIN = {"email": "admin@swadlink.com", "password": "demo1234"}
+CAFE_OWNER     = {"email": "owner@swadlink.com",  "password": "demo1234"}
+WAITER         = {"email": "waiter@swadlink.com", "password": "demo1234"}
 
 _server_proc: subprocess.Popen | None = None
 

@@ -1,7 +1,7 @@
 import re
 import secrets
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -17,6 +17,7 @@ from app.core.security import (
     remember_password,
     require_cafe_manager,
     require_platform_admin,
+    utc_now,
 )
 from app.core.security import require_staff
 from app.models.domain import (
@@ -157,7 +158,7 @@ async def get_dashboard_overview(
     cafe_id = user.cafe_id
     paid_statuses = [OrderStatus.completed, OrderStatus.billed]
 
-    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday_start = today_start - timedelta(days=1)
 
     # Today's stats

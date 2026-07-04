@@ -1,6 +1,6 @@
 'use client';
 
-export const QR_SESSION_KEY = 'swadsync_scan_session';
+export const QR_SESSION_KEY = 'swadlink_scan_session';
 export const SESSION_DURATION_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 export interface QrSession {

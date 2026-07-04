@@ -199,7 +199,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   }
 
   if (!data) {
-    return <EmptyState icon="CP" title="Menu unavailable" subtitle="This cafe menu could not be loaded." />;
+    return <EmptyState icon="SL" title="Menu unavailable" subtitle="This cafe menu could not be loaded." />;
   }
 
   return (

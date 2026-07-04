@@ -19,7 +19,7 @@ export const useFavoriteStore = create<FavoriteStore>()(
       isFavorite: (id) => get().favorites.includes(id)
     }),
     {
-      name: 'swad-sync-favorites',
+      name: 'swadlink-favorites',
     }
   )
 );

@@ -171,7 +171,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
   if (!loading && error && !order) {
     return (
       <div className="min-h-full bg-paper p-6">
-        <EmptyState icon="CP" title="Order unavailable" subtitle={error} actionLabel="Choose a cafe" onAction={() => router.push('/customer/dashboard#cafes')} />
+        <EmptyState icon="SL" title="Order unavailable" subtitle={error} actionLabel="Choose a cafe" onAction={() => router.push('/customer/dashboard#cafes')} />
       </div>
     );
   }
