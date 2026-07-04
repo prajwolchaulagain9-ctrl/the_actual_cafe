@@ -21,11 +21,20 @@ type Props = {
   tableId?: string;
 };
 
+function isActiveSpecial(item: CafePublicMenu['items'][number]): boolean {
+  return Boolean(item.is_special_active ?? item.is_todays_special);
+}
+
+function hasSpecialDiscount(item: CafePublicMenu['items'][number]): boolean {
+  return isActiveSpecial(item) && Number(item.effective_price ?? item.price) < Number(item.price);
+}
+
 function toItem(item: CafePublicMenu['items'][number], category: string): Item {
+  const displayPrice = Number(item.effective_price ?? item.price);
   return {
     id: item.id,
     name: item.name_en,
-    price: Math.round(Number(item.price) / 10) * 10,
+    price: Math.round(displayPrice / 10) * 10,
     image: item.image_url || 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=400',
     description: item.description_en || '',
     category,
@@ -283,14 +292,14 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         </div>
 
         {/* Today's Special strip */}
-        {data.items.some((item) => item.is_todays_special) && (
+        {data.items.some(isActiveSpecial) && (
           <div className="mb-5">
             <div className="flex items-center gap-2 mb-2">
               <Flame size={16} className="text-orange-500 shrink-0" />
               <h2 className="font-fraunces text-base font-bold text-ink">Today&apos;s Special</h2>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
-              {data.items.filter((item) => item.is_todays_special).map((item) => {
+              {data.items.filter(isActiveSpecial).map((item) => {
                 const cartItem = items.find((row) => row.id === item.id);
                 const qty = cartItem?.qty || 0;
                 const mapped = toItem(item, categoryById[item.category_id] || 'Menu');
@@ -299,14 +308,17 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     <div className="relative h-28">
                       <Image src={mapped.image} alt={mapped.name} fill sizes="192px" className="object-cover" />
                       <div className="absolute top-2 left-2 flex items-center gap-1 bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                        <Flame size={10} /> Special
+                        <Flame size={10} /> {item.special_event_name || 'Special'}
                       </div>
                     </div>
                     <div className="p-2.5">
                       <p className="font-fraunces text-sm font-semibold text-ink truncate">{mapped.name}</p>
                       {item.special_note && <p className="text-[11px] text-ink-soft line-clamp-1 mt-0.5">{item.special_note}</p>}
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs font-bold text-saffron-dark">Rs. {mapped.price}</span>
+                        <div className="flex flex-col leading-tight">
+                          <span className="text-xs font-bold text-saffron-dark">Rs. {mapped.price}</span>
+                          {hasSpecialDiscount(item) && <span className="text-[10px] text-ink-soft line-through">Rs. {Math.round(Number(item.price) / 10) * 10}</span>}
+                        </div>
                         {qty === 0 ? (
                           <button onClick={() => addItem(mapped)} className="h-8 w-8 rounded-lg bg-saffron text-white flex items-center justify-center" aria-label={`Add ${mapped.name}`}>
                             <Plus size={14} />
@@ -349,12 +361,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             const qty = cartItem?.qty || 0;
             const rawItem = data.items.find((d) => d.id === item.id);
             return (
-              <div key={item.id} className={`${itemCardClass} ${rawItem?.is_todays_special ? 'border-orange-200' : 'border-border'}`}>
+              <div key={item.id} className={`${itemCardClass} ${rawItem && isActiveSpecial(rawItem) ? 'border-orange-200' : 'border-border'}`}>
                 <div className={itemImageClass}>
                   <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
-                  {rawItem?.is_todays_special && (
+                  {rawItem && isActiveSpecial(rawItem) && (
                     <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
-                      <Flame size={8} /> Special
+                      <Flame size={8} /> {rawItem.special_event_name || 'Special'}
                     </div>
                   )}
                 </div>
@@ -363,7 +375,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   <h3 className="font-fraunces text-lg font-semibold text-ink truncate">{item.name}</h3>
                   <p className="text-xs text-ink-soft line-clamp-2 mt-1">{item.description}</p>
                   <div className="mt-auto flex items-center justify-between">
-                    <PriceTag amount={item.price} />
+                    <div className="flex flex-col leading-tight">
+                      <PriceTag amount={item.price} />
+                      {rawItem && hasSpecialDiscount(rawItem) && (
+                        <span className="text-[11px] text-ink-soft line-through">Rs. {Math.round(Number(rawItem.price) / 10) * 10}</span>
+                      )}
+                    </div>
                     {qty === 0 ? (
                       <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center" aria-label={`Add ${item.name}`}>
                         <Plus size={18} />

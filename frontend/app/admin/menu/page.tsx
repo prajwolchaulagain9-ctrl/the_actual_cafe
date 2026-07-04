@@ -15,10 +15,25 @@ type ApiError = {
   message?: string;
 };
 
+
+function toDateTimeLocal(value?: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function fromDateTimeLocal(value: string): string | null {
+  return value ? new Date(value).toISOString() : null;
+}
+
 const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
   category_id: '', name_en: '', description_en: '',
   price: 0, image_url: null, is_available: true, is_featured: false,
-  is_todays_special: false, special_note: null, preparation_time_mins: 10,
+  is_todays_special: false, special_note: null, special_event_name: null,
+  special_discount_type: null, special_discount_value: null, special_starts_at: null, special_ends_at: null,
+  preparation_time_mins: 10,
 };
 const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', sort_order: 0, is_active: true };
 
@@ -276,7 +291,16 @@ export default function AdminMenuManagementPage() {
                   <h3 className="font-bold text-ink text-sm">{item.name_en}</h3>
                   <p className="text-xs text-ink-soft mt-1 line-clamp-2">{item.description_en || '—'}</p>
                   <div className="mt-auto pt-3 flex items-center justify-between">
-                    <span className="font-bold text-forest">₨ {Number(item.price).toLocaleString()}</span>
+                    <div className="flex flex-col">
+                      {item.is_special_active && Number(item.effective_price ?? item.price) < Number(item.price) ? (
+                        <>
+                          <span className="font-bold text-forest">₨ {Number(item.effective_price).toLocaleString()}</span>
+                          <span className="text-[11px] text-ink-soft line-through">₨ {Number(item.price).toLocaleString()}</span>
+                        </>
+                      ) : (
+                        <span className="font-bold text-forest">₨ {Number(item.price).toLocaleString()}</span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1">
                       <button onClick={() => handleToggleSpecial(item)} title={item.is_todays_special ? 'Remove from Today\'s Special' : 'Mark as Today\'s Special'}
                         className={`p-1.5 rounded-lg transition-colors ${item.is_todays_special ? 'text-saffron bg-saffron/10' : 'text-ink-soft hover:bg-paper-dark'}`}>
@@ -438,11 +462,54 @@ export default function AdminMenuManagementPage() {
                 </label>
               </div>
               {itemForm.is_todays_special && (
-                <div>
-                  <label className="block text-xs font-semibold text-ink-soft mb-1">Special Note (optional)</label>
-                  <input value={itemForm.special_note || ''} onChange={e => setItemForm(f => ({ ...f, special_note: e.target.value || null }))}
-                    placeholder="e.g. Chef's recommendation today!"
-                    className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-3 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Event name</label>
+                      <input value={itemForm.special_event_name || ''} onChange={e => setItemForm(f => ({ ...f, special_event_name: e.target.value || null }))}
+                        placeholder="e.g. Friday Combo"
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Special Note</label>
+                      <input value={itemForm.special_note || ''} onChange={e => setItemForm(f => ({ ...f, special_note: e.target.value || null }))}
+                        placeholder="Chef's recommendation"
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Discount type</label>
+                      <select value={itemForm.special_discount_type || ''} onChange={e => setItemForm(f => ({ ...f, special_discount_type: (e.target.value || null) as MenuItem['special_discount_type'] }))}
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm bg-paper">
+                        <option value="">No discount</option>
+                        <option value="percentage">Percentage</option>
+                        <option value="flat">Flat amount</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Discount value</label>
+                      <input type="number" min="0" step="0.01" value={itemForm.special_discount_value ?? ''}
+                        onChange={e => setItemForm(f => ({ ...f, special_discount_value: e.target.value === '' ? null : Number(e.target.value) }))}
+                        placeholder={itemForm.special_discount_type === 'percentage' ? '10' : '100'}
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Starts</label>
+                      <input type="datetime-local" value={toDateTimeLocal(itemForm.special_starts_at)}
+                        onChange={e => setItemForm(f => ({ ...f, special_starts_at: fromDateTimeLocal(e.target.value) }))}
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink-soft mb-1">Ends</label>
+                      <input type="datetime-local" value={toDateTimeLocal(itemForm.special_ends_at)}
+                        onChange={e => setItemForm(f => ({ ...f, special_ends_at: fromDateTimeLocal(e.target.value) }))}
+                        className="w-full h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none text-sm" />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-ink-soft">Leave dates empty for an always-on special, or set a weekly/event window.</p>
                 </div>
               )}
 

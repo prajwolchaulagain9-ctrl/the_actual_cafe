@@ -260,6 +260,11 @@ class MenuItem(Base):
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_todays_special: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     special_note: Mapped[str | None] = mapped_column(String(200))
+    special_event_name: Mapped[str | None] = mapped_column(String(100))
+    special_discount_type: Mapped[str | None] = mapped_column(String(20))
+    special_discount_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    special_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    special_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     preparation_time_mins: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(
@@ -272,6 +277,8 @@ class MenuItem(Base):
     __table_args__ = (
         CheckConstraint("price >= 0.01 AND price <= 99999.99", name="ck_menu_items_price_range"),
         CheckConstraint("preparation_time_mins >= 0", name="ck_menu_items_prep_nonnegative"),
+        CheckConstraint("special_discount_type IS NULL OR special_discount_type IN ('percentage', 'flat')", name="ck_menu_items_special_discount_type"),
+        CheckConstraint("special_discount_value IS NULL OR special_discount_value > 0", name="ck_menu_items_special_discount_positive"),
     )
 
 

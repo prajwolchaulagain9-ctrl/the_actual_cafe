@@ -19,6 +19,14 @@ export interface MenuItem {
   is_featured: boolean;
   is_todays_special: boolean;
   special_note: string | null;
+  special_event_name?: string | null;
+  special_discount_type?: 'percentage' | 'flat' | null;
+  special_discount_value?: number | string | null;
+  special_starts_at?: string | null;
+  special_ends_at?: string | null;
+  is_special_active?: boolean;
+  special_discount_amount?: number | string;
+  effective_price?: number | string | null;
   preparation_time_mins: number;
 }
 
@@ -77,9 +85,24 @@ export async function toggleMenuItem(id: string, is_available: boolean): Promise
   return res.data;
 }
 
-export async function toggleTodaysSpecial(id: string, is_todays_special: boolean, special_note?: string | null): Promise<MenuItem> {
-  const res = await api.patch(`/menu/items/${id}/special`, { is_todays_special, special_note: special_note ?? null });
+export type MenuItemSpecialPayload = Pick<
+  MenuItem,
+  | 'is_todays_special'
+  | 'special_note'
+  | 'special_event_name'
+  | 'special_discount_type'
+  | 'special_discount_value'
+  | 'special_starts_at'
+  | 'special_ends_at'
+>;
+
+export async function updateItemSpecial(id: string, payload: MenuItemSpecialPayload): Promise<MenuItem> {
+  const res = await api.patch(`/menu/items/${id}/special`, payload);
   return res.data;
+}
+
+export async function toggleTodaysSpecial(id: string, is_todays_special: boolean, special_note?: string | null): Promise<MenuItem> {
+  return updateItemSpecial(id, { is_todays_special, special_note: special_note ?? null });
 }
 
 // ── Cloudinary Upload ────────────────────────────────────────────────────────

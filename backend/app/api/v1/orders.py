@@ -35,6 +35,7 @@ from app.schemas.orders import OrderCreate, OrderItemsAdd, OrderPayRequest, Orde
 from app.services.loyalty import apply_redemption_to_order, award_order_points, reverse_order_redemption
 from app.services.notifications import create_order_event_notifications, customer_room, guest_room, notification_payload, room_for_role
 from app.utils.audit import write_audit_log
+from app.utils.menu_specials import menu_effective_price
 from app.utils.validation import money
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -309,13 +310,14 @@ async def create_order(
     await db.flush()
     for payload_item in payload.items:
         menu_item = menu_by_id[payload_item.menu_item_id]
-        item_subtotal = money(Decimal(menu_item.price) * payload_item.quantity)
+        unit_price = menu_effective_price(menu_item)
+        item_subtotal = money(unit_price * payload_item.quantity)
         db.add(
             OrderItem(
                 order_id=order.id,
                 menu_item_id=menu_item.id,
                 quantity=payload_item.quantity,
-                unit_price=menu_item.price,
+                unit_price=unit_price,
                 subtotal=item_subtotal,
                 special_instructions=payload_item.special_instructions,
             )
@@ -472,13 +474,14 @@ async def add_order_item(
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": await describe_unavailable_items(db, menu_ids, menu_by_id)})
     for payload_item in payload.items:
         menu_item = menu_by_id[payload_item.menu_item_id]
+        unit_price = menu_effective_price(menu_item)
         db.add(
             OrderItem(
                 order_id=order.id,
                 menu_item_id=menu_item.id,
                 quantity=payload_item.quantity,
-                unit_price=menu_item.price,
-                subtotal=money(Decimal(menu_item.price) * payload_item.quantity),
+                unit_price=unit_price,
+                subtotal=money(unit_price * payload_item.quantity),
                 special_instructions=payload_item.special_instructions,
             )
         )

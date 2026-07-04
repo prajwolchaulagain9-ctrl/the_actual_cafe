@@ -27,6 +27,26 @@ from app.schemas.menu import (
 )
 from app.utils.audit import write_audit_log
 
+SPECIAL_FIELDS = (
+    "special_note",
+    "special_event_name",
+    "special_discount_type",
+    "special_discount_value",
+    "special_starts_at",
+    "special_ends_at",
+)
+
+
+def ensure_special_discount_fits_price(item: MenuItem) -> None:
+    if item.is_todays_special and item.special_discount_type == "flat" and item.special_discount_value is not None:
+        if item.special_discount_value > item.price:
+            raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Flat special discount cannot exceed item price."})
+
+
+def clear_special_fields(item: MenuItem) -> None:
+    for field in SPECIAL_FIELDS:
+        setattr(item, field, None)
+
 router = APIRouter(prefix="/menu", tags=["menu"])
 
 
@@ -134,6 +154,9 @@ async def create_menu_item(
     if not category or category.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Category not found."})
     item = MenuItem(**payload.model_dump(), created_by=admin.id, cafe_id=admin.cafe_id)
+    if not item.is_todays_special:
+        clear_special_fields(item)
+    ensure_special_discount_fits_price(item)
     db.add(item)
     await write_audit_log(db, request=request, action="menu_item.created", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), new_value=payload.model_dump(mode="json"))
     await db.commit()
@@ -159,6 +182,9 @@ async def update_menu_item(
     old_value = MenuItemResponse.model_validate(item).model_dump(mode="json")
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
+    if item.is_todays_special is False:
+        clear_special_fields(item)
+    ensure_special_discount_fits_price(item)
     await write_audit_log(db, request=request, action="menu_item.updated", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), old_value=old_value, new_value=payload.model_dump(exclude_unset=True, mode="json"))
     await db.commit()
     await db.refresh(item)
@@ -217,7 +243,12 @@ async def toggle_todays_special(
     if not item or item.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     item.is_todays_special = payload.is_todays_special
-    item.special_note = payload.special_note if payload.is_todays_special else None
+    if payload.is_todays_special:
+        for field in SPECIAL_FIELDS:
+            setattr(item, field, getattr(payload, field))
+    else:
+        clear_special_fields(item)
+    ensure_special_discount_fits_price(item)
     await write_audit_log(db, request=request, action="menu_item.special_toggled", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), new_value=payload.model_dump())
     await db.commit()
     await db.refresh(item)
