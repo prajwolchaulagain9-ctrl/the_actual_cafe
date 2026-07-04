@@ -8,9 +8,11 @@ from app.schemas.menu import CategoryResponse, MenuItemResponse
 from app.schemas.tables import PublicTableResponse
 from app.utils.validation import SafeName, sanitize_plain_text
 
-CUSTOMER_THEME_PRESETS = {"classic", "modern", "bold"}
+CUSTOMER_THEME_PRESETS = {"custom", "classic", "modern", "bold", "himalayan", "newari", "matcha", "espresso", "midnight", "rose", "mint", "sunset", "royal", "minimal", "candy", "forest", "ocean", "lavender", "copper", "paper", "neon", "terracotta", "mono-luxe", "bubble"}
 CUSTOMER_THEME_FONTS = {"fraunces-satoshi", "sora", "inter"}
 CUSTOMER_THEME_LAYOUTS = {"hero-grid", "compact-list", "visual-cards"}
+CUSTOMER_THEME_RADII = {"soft", "rounded", "square"}
+CUSTOMER_THEME_DENSITIES = {"comfortable", "compact", "spacious"}
 HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
 DEFAULT_CUSTOMER_THEME = {
     "preset": "classic",
@@ -19,6 +21,10 @@ DEFAULT_CUSTOMER_THEME = {
     "primary": "#92400E",
     "accent": "#F59E0B",
     "background": "#FFFBF3",
+    "surface": "#FFFFFF",
+    "text": "#1C1208",
+    "radius": "rounded",
+    "density": "comfortable",
 }
 
 
@@ -29,6 +35,10 @@ class CustomerTheme(BaseModel):
     primary: str = Field(default=DEFAULT_CUSTOMER_THEME["primary"], pattern=HEX_COLOR_PATTERN)
     accent: str = Field(default=DEFAULT_CUSTOMER_THEME["accent"], pattern=HEX_COLOR_PATTERN)
     background: str = Field(default=DEFAULT_CUSTOMER_THEME["background"], pattern=HEX_COLOR_PATTERN)
+    surface: str = Field(default=DEFAULT_CUSTOMER_THEME["surface"], pattern=HEX_COLOR_PATTERN)
+    text: str = Field(default=DEFAULT_CUSTOMER_THEME["text"], pattern=HEX_COLOR_PATTERN)
+    radius: str = Field(default=DEFAULT_CUSTOMER_THEME["radius"])
+    density: str = Field(default=DEFAULT_CUSTOMER_THEME["density"])
 
     @field_validator("preset")
     @classmethod
@@ -51,7 +61,21 @@ class CustomerTheme(BaseModel):
             raise ValueError("Invalid customer theme layout")
         return value
 
-    @field_validator("primary", "accent", "background")
+    @field_validator("radius")
+    @classmethod
+    def validate_radius(cls, value: str) -> str:
+        if value not in CUSTOMER_THEME_RADII:
+            raise ValueError("Invalid customer theme radius")
+        return value
+
+    @field_validator("density")
+    @classmethod
+    def validate_density(cls, value: str) -> str:
+        if value not in CUSTOMER_THEME_DENSITIES:
+            raise ValueError("Invalid customer theme density")
+        return value
+
+    @field_validator("primary", "accent", "background", "surface", "text")
     @classmethod
     def normalize_hex(cls, value: str) -> str:
         return value.upper()

@@ -94,8 +94,13 @@ REVIEW_COMMENTS = [
 async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone: str | None = None, cafe_id=None) -> User:
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user:
+        user.name = name
         user.role = role
+        user.phone = phone or user.phone
+        user.password_hash = hash_password(PASSWORD)
         user.is_active = True
+        user.failed_login_attempts = 0
+        user.locked_until = None
         if cafe_id is not None:
             user.cafe_id = cafe_id
         return user
@@ -219,9 +224,12 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
 
 
 async def seed_activity(db) -> None:
+    cafe = (await db.execute(select(Cafe).where(Cafe.slug == DEMO_CAFE_SLUG))).scalar_one_or_none()
+    if not cafe:
+        return
     users = []
     for name, email, phone in CUSTOMERS:
-        user = await get_or_create_user(db, name=name, email=email, role=UserRole.customer, phone=phone)
+        user = await get_or_create_user(db, name=name, email=email, role=UserRole.customer, phone=phone, cafe_id=cafe.id)
         users.append((user, phone))
         exists = (
             await db.execute(
@@ -231,6 +239,7 @@ async def seed_activity(db) -> None:
         if not exists:
             db.add(
                 Customer(
+                    cafe_id=cafe.id,
                     user_id=user.id,
                     name=name,
                     phone=phone,
@@ -243,15 +252,16 @@ async def seed_activity(db) -> None:
             exists.user_id = user.id
             exists.name = name
             exists.email = email
+            exists.cafe_id = cafe.id
 
     await db.flush()
     order_count = await db.scalar(select(func.count(Order.id)))
     if order_count and order_count >= 12:
         return
 
-    menu_items = (await db.execute(select(MenuItem))).scalars().all()
-    tables = (await db.execute(select(Table))).scalars().all()
-    staff = (await db.execute(select(User).where(User.role.in_([UserRole.waiter, UserRole.staff])))).scalars().all()
+    menu_items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id))).scalars().all()
+    tables = (await db.execute(select(Table).where(Table.cafe_id == cafe.id))).scalars().all()
+    staff = (await db.execute(select(User).where(User.cafe_id == cafe.id, User.role.in_([UserRole.waiter, UserRole.staff])))).scalars().all()
     if not menu_items:
         return
 
@@ -260,6 +270,7 @@ async def seed_activity(db) -> None:
         selected_items = random.sample(menu_items, k=random.randint(1, min(3, len(menu_items))))
         subtotal = Decimal("0.00")
         order = Order(
+            cafe_id=cafe.id,
             table_id=random.choice(tables).id if tables and random.random() > 0.25 else None,
             waiter_id=random.choice(staff).id if staff and random.random() > 0.2 else None,
             customer_user_id=customer_user.id if random.random() > 0.25 else None,

@@ -15,7 +15,7 @@ import { createReview, listReviews, type Review } from '@/lib/services/reviewSer
 import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
 import { useCartStore } from '@/store/cartStore';
 import type { Item } from '@/components/shared/ItemCard';
-import { customerThemeFontClass, customerThemeStyle, normalizeCustomerTheme } from '@/lib/customerTheme';
+import { customerThemeDensityClass, customerThemeFontClass, customerThemeRadiusClass, customerThemeStyle, normalizeCustomerTheme } from '@/lib/customerTheme';
 
 type Props = {
   tableId?: string;
@@ -45,6 +45,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const qrToken = searchParams.get('qr');
+  const checkoutRequested = searchParams.get('checkout') === '1';
   const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
 
   const [data, setData] = useState<CafePublicMenu | null>(null);
@@ -93,6 +94,18 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return () => { cancelled = true; };
   }, [tableId, qrToken, setContext]);
 
+  useEffect(() => {
+    if (!checkoutRequested || loading || getTotalItems() === 0) return;
+    setCheckoutOpen(true);
+    setSkipLogin(false);
+    setLastOrder(null);
+    setOrderError(null);
+    setPromo(null);
+    setPromoCode('');
+    setPromoError(null);
+    setNotes('');
+  }, [checkoutRequested, getTotalItems, loading]);
+
   // QR session countdown — only relevant when there is a tableId (QR-scanned session)
   useEffect(() => {
     if (!tableId) return;
@@ -120,20 +133,17 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   }, [data, categoryById]);
 
   const filteredItems = menuItems.filter((item) => activeCategory === 'All' || item.category === activeCategory);
-  // Prices on the menu are VAT-inclusive (13%).
-  // Extract the base and VAT from the inclusive total for the bill breakdown.
-  const inclusiveTotal = getTotalPrice();
-  const baseAmount = Math.round(inclusiveTotal / 1.13);
-  const vatAmount = inclusiveTotal - baseAmount;
+  const subtotal = getTotalPrice();
+  const vatAmount = Math.round(subtotal * 0.13);
   const promoDiscount = Number(promo?.discount_amount || 0);
-  const finalTotal = Math.max(0, inclusiveTotal - promoDiscount);
+  const finalTotal = Math.max(0, subtotal + vatAmount - promoDiscount);
 
   const applyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
     if (!code) return;
     setPromoError(null);
     try {
-      const result = await validateDiscount(code, inclusiveTotal);
+      const result = await validateDiscount(code, subtotal);
       setPromo(result);
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
@@ -214,22 +224,27 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
   const theme = normalizeCustomerTheme(data.cafe?.customer_theme);
   const layout = theme.layout;
-  const heroClass = layout === 'compact-list' ? 'relative h-32 md:h-44 rounded-lg overflow-hidden mb-4' : 'relative h-44 md:h-64 rounded-lg overflow-hidden mb-4';
+  const radiusClass = customerThemeRadiusClass(theme.radius);
+  const densityClass = customerThemeDensityClass(theme.density);
+  const heroClass = layout === 'compact-list' ? `relative h-32 md:h-44 ${radiusClass} overflow-hidden mb-4` : `relative h-44 md:h-64 ${radiusClass} overflow-hidden mb-4`;
   const menuGridClass = layout === 'visual-cards'
-    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+    ? `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${densityClass}`
     : layout === 'compact-list'
-      ? 'grid grid-cols-1 gap-2 max-w-3xl mx-auto'
-      : 'grid grid-cols-1 md:grid-cols-2 gap-3';
+      ? `grid grid-cols-1 ${densityClass} max-w-3xl mx-auto`
+      : `grid grid-cols-1 md:grid-cols-2 ${densityClass}`;
   const itemCardClass = layout === 'visual-cards'
-    ? 'bg-paper border rounded-lg overflow-hidden flex flex-col min-h-[320px] shadow-card'
+    ? `border overflow-hidden flex flex-col min-h-[320px] shadow-card ${radiusClass}`
     : layout === 'compact-list'
-      ? 'bg-paper border rounded-lg overflow-hidden flex min-h-[112px] shadow-card'
-      : 'bg-paper border rounded-lg overflow-hidden flex min-h-[132px] shadow-card';
+      ? `border overflow-hidden flex min-h-[112px] shadow-card ${radiusClass}`
+      : `border overflow-hidden flex min-h-[132px] shadow-card ${radiusClass}`;
   const itemImageClass = layout === 'visual-cards' ? 'relative h-44 w-full shrink-0' : 'relative w-32 shrink-0';
   const itemContentClass = layout === 'visual-cards' ? 'p-3 flex-1 min-w-0 flex flex-col' : 'p-3 flex-1 min-w-0 flex flex-col';
+  const primaryButtonStyle = { backgroundColor: 'var(--customer-accent)', color: 'var(--customer-on-accent)' };
+  const primaryTextStyle = { color: 'var(--customer-primary)' };
+  const activePillStyle = { backgroundColor: 'var(--customer-primary)', color: 'var(--customer-on-primary)' };
 
   return (
-    <main className={`customer-theme min-h-screen pb-28 ${customerThemeFontClass(theme.font)}`} style={customerThemeStyle(theme)}>
+    <main className={`customer-theme min-h-screen pb-28 ${customerThemeFontClass(theme.font)}`} style={{ ...customerThemeStyle(theme), backgroundColor: 'var(--customer-background)', color: 'var(--customer-text)' }}>
       <header className="sticky top-0 z-30 border-b border-border" style={{ backgroundColor: 'var(--customer-background)' }}>
         <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
           {tableId && (
@@ -316,11 +331,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       {item.special_note && <p className="text-[11px] text-ink-soft line-clamp-1 mt-0.5">{item.special_note}</p>}
                       <div className="mt-2 flex items-center justify-between">
                         <div className="flex flex-col leading-tight">
-                          <span className="text-xs font-bold text-saffron-dark">Rs. {mapped.price}</span>
+                          <span className="text-xs font-bold" style={primaryTextStyle}>Rs. {mapped.price}</span>
                           {hasSpecialDiscount(item) && <span className="text-[10px] text-ink-soft line-through">Rs. {Math.round(Number(item.price) / 10) * 10}</span>}
                         </div>
                         {qty === 0 ? (
-                          <button onClick={() => addItem(mapped)} className="h-8 w-8 rounded-lg bg-saffron text-white flex items-center justify-center" aria-label={`Add ${mapped.name}`}>
+                          <button onClick={() => addItem(mapped)} className="h-8 w-8 rounded-lg bg-saffron text-white flex items-center justify-center" style={primaryButtonStyle} aria-label={`Add ${mapped.name}`}>
                             <Plus size={14} />
                           </button>
                         ) : (
@@ -348,7 +363,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             <button
               key={category}
               onClick={() => setActiveCategory(category)}
-              className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? 'bg-saffron text-white' : 'bg-paper text-ink-soft border border-border'}`}
+              className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? '' : 'bg-paper text-ink-soft border border-border'}`}
+              style={activeCategory === category ? activePillStyle : undefined}
             >
               {category}
             </button>
@@ -361,7 +377,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             const qty = cartItem?.qty || 0;
             const rawItem = data.items.find((d) => d.id === item.id);
             return (
-              <div key={item.id} className={`${itemCardClass} ${rawItem && isActiveSpecial(rawItem) ? 'border-orange-200' : 'border-border'}`}>
+              <div key={item.id} className={`${itemCardClass} ${rawItem && isActiveSpecial(rawItem) ? 'border-orange-200' : 'border-border'}`} style={{ backgroundColor: 'var(--customer-surface)' }}>
                 <div className={itemImageClass}>
                   <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
                   {rawItem && isActiveSpecial(rawItem) && (
@@ -372,8 +388,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                 </div>
                 <div className={itemContentClass}>
                   <p className="text-[11px] font-semibold text-forest">{item.category}</p>
-                  <h3 className="font-fraunces text-lg font-semibold text-ink truncate">{item.name}</h3>
-                  <p className="text-xs text-ink-soft line-clamp-2 mt-1">{item.description}</p>
+                  <h3 className="font-fraunces text-lg font-semibold truncate" style={{ color: 'var(--customer-text)' }}>{item.name}</h3>
+                  <p className="text-xs line-clamp-2 mt-1" style={{ color: 'var(--customer-muted)' }}>{item.description}</p>
                   <div className="mt-auto flex items-center justify-between">
                     <div className="flex flex-col leading-tight">
                       <PriceTag amount={item.price} />
@@ -382,7 +398,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       )}
                     </div>
                     {qty === 0 ? (
-                      <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center" aria-label={`Add ${item.name}`}>
+                      <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center" style={primaryButtonStyle} aria-label={`Add ${item.name}`}>
                         <Plus size={18} />
                       </button>
                     ) : (
@@ -409,6 +425,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             <span className="text-sm text-ink-soft">{reviews.length}</span>
           </div>
           <div className="grid gap-3">
+            {reviews.length === 0 && (
+              <div className="bg-paper border border-dashed border-border rounded-lg p-4 text-sm text-ink-soft">
+                No reviews yet. Completed guests can leave the first review after ordering.
+              </div>
+            )}
             {reviews.slice(0, 4).map((review) => (
               <div key={review.id} className="bg-paper border border-border rounded-lg p-4">
                 <div className="flex items-center justify-between">
@@ -447,7 +468,21 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         )}
       </section>
 
-      <CartButton itemCount={getTotalItems()} totalPrice={getTotalPrice()} onClick={() => { setCheckoutOpen(true); setSkipLogin(false); setOrderError(null); setPromo(null); setPromoCode(''); setPromoError(null); setNotes(''); }} />
+      <CartButton
+        itemCount={getTotalItems()}
+        totalPrice={getTotalPrice()}
+        style={primaryButtonStyle}
+        onClick={() => {
+          setCheckoutOpen(true);
+          setSkipLogin(false);
+          setLastOrder(null);
+          setOrderError(null);
+          setPromo(null);
+          setPromoCode('');
+          setPromoError(null);
+          setNotes('');
+        }}
+      />
 
       <AnimatePresence>
         {checkoutOpen && (
@@ -484,7 +519,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </div>
                   <a
                     href={`/menu/track/${lastOrder.id}`}
-                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm"
+                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm" style={primaryButtonStyle}
                   >
                     Track Order
                   </a>
@@ -506,7 +541,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </div>
                   <button
                     onClick={() => router.push('/auth/login')}
-                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold text-sm hover:bg-saffron-dark transition-colors"
+                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold text-sm hover:opacity-90 transition-colors" style={primaryButtonStyle}
                   >
                     Log In
                   </button>
@@ -539,7 +574,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                         placeholder="e.g. WELCOME10"
                         className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
                       />
-                      <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Apply</button>
+                      <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold" style={primaryButtonStyle}>Apply</button>
                     </div>
                     {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
                     {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}
@@ -547,7 +582,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   <div className="mt-4 space-y-1.5 text-sm bg-paper-dark rounded-xl p-3">
                     <div className="flex justify-between text-ink-soft">
                       <span>Subtotal (excl. VAT)</span>
-                      <PriceTag amount={baseAmount} />
+                      <PriceTag amount={subtotal} />
                     </div>
                     <div className="flex justify-between text-ink-soft">
                       <span>VAT (13%)</span>
@@ -567,7 +602,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}
                   <div className="mt-3 flex gap-3">
                     <button onClick={() => setCheckoutOpen(false)} className="min-h-12 flex-1 rounded-lg border border-border font-semibold">Cancel</button>
-                    <button onClick={placeOrder} disabled={placing} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60">
+                    <button onClick={placeOrder} disabled={placing} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60" style={primaryButtonStyle}>
                       {placing ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Place order'}
                     </button>
                   </div>

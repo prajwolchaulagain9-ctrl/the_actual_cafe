@@ -2,14 +2,16 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingBag } from 'lucide-react';
 import PriceTag from './PriceTag';
+import type React from 'react';
 
 interface CartButtonProps {
   itemCount: number;
   totalPrice: number;
   onClick: () => void;
+  style?: React.CSSProperties;
 }
 
-export default function CartButton({ itemCount, totalPrice, onClick }: CartButtonProps) {
+export default function CartButton({ itemCount, totalPrice, onClick, style }: CartButtonProps) {
   return (
     <AnimatePresence>
       {itemCount > 0 && (
@@ -22,7 +24,8 @@ export default function CartButton({ itemCount, totalPrice, onClick }: CartButto
         >
           <button 
             onClick={onClick}
-            className="w-full bg-saffron text-white rounded-xl shadow-elevated p-4 flex items-center justify-between active:bg-saffron-dark transition-colors"
+            className="w-full bg-saffron text-white rounded-xl shadow-elevated p-4 flex items-center justify-between active:opacity-90 transition-colors"
+            style={style}
           >
             <div className="flex items-center gap-3">
               <ShoppingBag size={20} />

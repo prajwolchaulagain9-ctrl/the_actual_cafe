@@ -14,7 +14,7 @@ function toItem(item: MenuItemResponse, categoryName: string): Item {
   return {
     id: item.id,
     name: item.name_en,
-    price: Math.round(Number(item.price) / 10) * 10,
+    price: Math.round(Number(item.effective_price ?? item.price)),
     image: item.image_url || fallbackImage,
     description: item.description_en || '',
     category: categoryName,
@@ -25,6 +25,7 @@ function toItem(item: MenuItemResponse, categoryName: string): Item {
 export default function POSPage() {
   const { items, addItem, updateQty, removeItem, getTotalPrice, clearCart } = usePosStore();
   const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [menuItems, setMenuItems] = useState<MenuItemResponse[]>([]);
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
@@ -50,6 +51,15 @@ export default function POSPage() {
   }, [categories]);
 
   const posItems = useMemo(() => menuItems.map((item) => toItem(item, categoryById[item.category_id] || 'Other')), [menuItems, categoryById]);
+  const categoryLabels = useMemo(() => ['All', ...categories.map((category) => category.name_en)], [categories]);
+  const filteredPosItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return posItems.filter((item) => {
+      if (activeCategory !== 'All' && item.category !== activeCategory) return false;
+      if (query && !item.name.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [activeCategory, posItems, search]);
 
   const handleCheckout = async () => {
     if (items.length === 0 || submitting) return;
@@ -87,7 +97,7 @@ export default function POSPage() {
   return (
     <div className="flex flex-col md:flex-row h-full absolute inset-0 md:static bg-paper">
       {/* Menu area */}
-      <div className="flex-1 flex flex-col p-3 md:p-4 overflow-auto" style={{ paddingBottom: 'calc(56vh + 56px + env(safe-area-inset-bottom) + 12px)' }}>
+      <div className="flex-1 flex flex-col p-3 md:p-4 overflow-auto" style={{ paddingBottom: cartItemCount > 0 ? 'calc(56vh + 56px + env(safe-area-inset-bottom) + 12px)' : 'calc(180px + 56px + env(safe-area-inset-bottom) + 12px)' }}>
         <div className="relative mb-3 shrink-0">
           <input
             type="text"
@@ -99,16 +109,28 @@ export default function POSPage() {
           <Search className="absolute left-3 top-3 text-ink-soft" size={18} />
         </div>
 
+        <div className="flex gap-2 overflow-x-auto pb-3 -mx-3 px-3 md:mx-0 md:px-0">
+          {categoryLabels.map((category) => (
+            <button
+              key={category}
+              onClick={() => setActiveCategory(category)}
+              className={`h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors ${activeCategory === category ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink-soft border-border hover:bg-paper-dark'}`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {loading && (
             <div className="col-span-full text-ink-soft text-sm py-8 text-center">Loading menu…</div>
           )}
-          {!loading && posItems.filter((m) => m.name.toLowerCase().includes(search.toLowerCase())).map(item => (
+          {!loading && filteredPosItems.map(item => (
             <div key={item.id} onClick={() => addItem(item, 1)} className="cursor-pointer active:scale-95 transition-transform">
               <ItemCard variant="staff" item={item} cartQty={items.find(i => i.id === item.id)?.qty || 0} />
             </div>
           ))}
-          {!loading && posItems.filter((m) => m.name.toLowerCase().includes(search.toLowerCase())).length === 0 && (
+          {!loading && filteredPosItems.length === 0 && (
             <div className="col-span-full text-center text-ink-soft text-sm py-8">No matching items.</div>
           )}
         </div>
@@ -119,7 +141,7 @@ export default function POSPage() {
         className="w-full md:w-80 lg:w-[400px] bg-paper border-t md:border-t-0 md:border-l border-border flex flex-col fixed md:static z-30 md:h-full"
         style={{
           bottom: 'calc(56px + env(safe-area-inset-bottom))',
-          height: '56vh',
+          height: cartItemCount > 0 ? '56vh' : 180,
         }}
       >
         {/* Panel header with item count */}

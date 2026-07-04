@@ -44,6 +44,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuthStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [plan, setPlan] = useState<Pick<CafeProfile, 'plan_tier' | 'plan_expires_at' | 'days_remaining'> | null>(null);
+  const [upgradeModal, setUpgradeModal] = useState<{ label: string; tier: string } | null>(null);
 
   useEffect(() => {
     getCafeProfile()
@@ -91,14 +92,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 if (locked) {
                   const needsTier = UPGRADE_TIER[item.feature];
                   return (
-                    <div key={item.label} title={`Upgrade to ${TIER_LABELS[needsTier ?? 'growth']} to unlock`}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft/40 cursor-not-allowed select-none">
+                    <button key={item.label} title={`Upgrade to ${TIER_LABELS[needsTier ?? 'growth']} to unlock`}
+                      onClick={() => { setUpgradeModal({ label: item.label, tier: needsTier ?? 'growth' }); setMobileNavOpen(false); }}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft/50 hover:text-ink-soft hover:bg-paper-dark/70 select-none w-full text-left transition-colors">
                       <item.icon size={16} className="shrink-0" />
                       <span className="flex-1 text-sm font-semibold">{item.label}</span>
                       <span className="text-[9px] font-bold uppercase tracking-wide bg-saffron/15 text-saffron border border-saffron/25 px-1.5 py-0.5 rounded shrink-0">
                         {TIER_LABELS[needsTier ?? 'growth']}
                       </span>
-                    </div>
+                    </button>
                   );
                 }
                 return (
@@ -156,6 +158,25 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {plan && <PlanBanner daysRemaining={plan.days_remaining} tier={plan.plan_tier} expiresAt={plan.plan_expires_at} />}
         {children}
       </main>
+
+      {upgradeModal && (
+        <div className="fixed inset-0 z-[100] bg-overlay flex items-end md:items-center justify-center p-4" onClick={(event) => { if (event.target === event.currentTarget) setUpgradeModal(null); }}>
+          <div className="w-full max-w-sm bg-paper rounded-2xl border border-border shadow-2xl p-5">
+            <h2 className="font-fraunces text-xl font-bold text-ink">Feature locked</h2>
+            <p className="mt-2 text-sm text-ink-soft">
+              {upgradeModal.label} requires the <span className="font-bold text-saffron">{TIER_LABELS[upgradeModal.tier] ?? upgradeModal.tier}</span> plan. Contact your platform admin to unlock it for this cafe.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => setUpgradeModal(null)} className="flex-1 h-11 rounded-xl border border-border text-sm font-semibold text-ink hover:bg-paper-dark transition-colors">
+                Close
+              </button>
+              <button onClick={() => window.open('mailto:admin@swadlink.com?subject=Plan Upgrade Request', '_blank')} className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-bold hover:bg-saffron-dark transition-colors">
+                Contact Admin
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

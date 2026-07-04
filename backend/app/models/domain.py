@@ -469,6 +469,10 @@ def default_customer_theme() -> dict:
         "primary": "#92400E",
         "accent": "#F59E0B",
         "background": "#FFFBF3",
+        "surface": "#FFFFFF",
+        "text": "#1C1208",
+        "radius": "rounded",
+        "density": "comfortable",
     }
 
 

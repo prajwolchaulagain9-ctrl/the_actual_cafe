@@ -29,13 +29,13 @@ function fromDateTimeLocal(value: string): string | null {
 }
 
 const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
-  category_id: '', name_en: '', description_en: '',
+  category_id: '', name_en: '', name_ne: '', description_en: '',
   price: 0, image_url: null, is_available: true, is_featured: false,
   is_todays_special: false, special_note: null, special_event_name: null,
   special_discount_type: null, special_discount_value: null, special_starts_at: null, special_ends_at: null,
   preparation_time_mins: 10,
 };
-const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', sort_order: 0, is_active: true };
+const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', name_ne: '', sort_order: 0, is_active: true };
 
 export default function AdminMenuManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -57,6 +57,7 @@ export default function AdminMenuManagementPage() {
   const [catModal, setCatModal] = useState<{ open: boolean; editing: Category | null }>({ open: false, editing: null });
   const [catForm, setCatForm] = useState(EMPTY_CAT);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'item' | 'category'; id: string; label: string } | null>(null);
 
   const notify = useCallback((msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -118,9 +119,27 @@ export default function AdminMenuManagementPage() {
     if (!itemForm.name_en || !itemForm.category_id || !itemForm.price) {
       notify('Name (EN), category, and price are required', false); return;
     }
+    if (itemForm.is_todays_special) {
+      const discountValue = Number(itemForm.special_discount_value || 0);
+      if (discountValue > 0 && !itemForm.special_discount_type) {
+        notify('Choose a discount type or clear the discount value', false); return;
+      }
+      if (itemForm.special_discount_type && discountValue <= 0) {
+        notify('Enter a discount value greater than zero', false); return;
+      }
+      if (itemForm.special_discount_type === 'percentage' && discountValue > 100) {
+        notify('Percentage discount cannot exceed 100%', false); return;
+      }
+      if (itemForm.special_discount_type === 'flat' && discountValue >= Number(itemForm.price)) {
+        notify('Flat discount must be less than the item price', false); return;
+      }
+      if (itemForm.special_starts_at && itemForm.special_ends_at && new Date(itemForm.special_ends_at) <= new Date(itemForm.special_starts_at)) {
+        notify('Special end time must be after start time', false); return;
+      }
+    }
     setSaving(true);
     try {
-      const finalForm = { ...itemForm };
+      const finalForm = { ...itemForm, name_ne: itemForm.name_ne || itemForm.name_en };
       if (imgFile) {
         const uploaded = await uploadImage();
         if (!uploaded) { setSaving(false); return; }
@@ -144,7 +163,6 @@ export default function AdminMenuManagementPage() {
   };
 
   const removeItem = async (id: string) => {
-    if (!confirm('Delete this item?')) return;
     try {
       await deleteMenuItem(id);
       setItems(prev => prev.filter(i => i.id !== id));
@@ -178,12 +196,13 @@ export default function AdminMenuManagementPage() {
     setSaving(true);
     try {
       if (catModal.editing) {
-        const updated = await updateCategory(catModal.editing.id, catForm);
+        const updated = await updateCategory(catModal.editing.id, { ...catForm, name_ne: catForm.name_ne || catForm.name_en });
         setCategories(prev => prev.map(c => c.id === updated.id ? updated : c));
         notify('Category updated!');
       } else {
         const payload = {
           name_en: catForm.name_en,
+          name_ne: catForm.name_ne || catForm.name_en,
           sort_order: catForm.sort_order,
           is_active: catForm.is_active,
         };
@@ -199,7 +218,6 @@ export default function AdminMenuManagementPage() {
   };
 
   const removeCat = async (id: string) => {
-    if (!confirm('Delete this category? Items in it will be unlinked.')) return;
     try {
       await deleteCategory(id);
       setCategories(prev => prev.filter(c => c.id !== id));
@@ -314,7 +332,7 @@ export default function AdminMenuManagementPage() {
                         className="p-1.5 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft">
                         <Pencil size={16} />
                       </button>
-                      <button onClick={() => removeItem(item.id)}
+                      <button onClick={() => setConfirmDelete({ kind: 'item', id: item.id, label: item.name_en })}
                         className="p-1.5 rounded-lg hover:bg-crimson-light transition-colors text-crimson">
                         <Trash2 size={16} />
                       </button>
@@ -345,7 +363,7 @@ export default function AdminMenuManagementPage() {
                   className="p-2 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft">
                   <Pencil size={16} />
                 </button>
-                <button onClick={() => removeCat(cat.id)}
+                <button onClick={() => setConfirmDelete({ kind: 'category', id: cat.id, label: cat.name_en })}
                   className="p-2 rounded-lg hover:bg-crimson-light transition-colors text-crimson">
                   <Trash2 size={16} />
                 </button>
@@ -417,6 +435,13 @@ export default function AdminMenuManagementPage() {
                     placeholder="e.g. Everest Cappuccino"
                     className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-soft mb-1">Local / Nepali Item Name</label>
+                <input value={itemForm.name_ne || ''} onChange={e => setItemForm(f => ({ ...f, name_ne: e.target.value }))}
+                  placeholder="Defaults to English name"
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
               </div>
 
               {/* Description */}
@@ -514,7 +539,7 @@ export default function AdminMenuManagementPage() {
               )}
 
               {/* Actions */}
-              <div className="flex gap-3 pt-2">
+              <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-4 bg-paper border-t border-border flex gap-3">
                 <button onClick={() => setItemModal({ open: false, editing: null })}
                   className="flex-1 h-11 rounded-xl border border-border text-ink-soft text-sm font-semibold hover:bg-paper-dark transition-colors">
                   Cancel
@@ -547,6 +572,12 @@ export default function AdminMenuManagementPage() {
                   className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
               </div>
               <div>
+                <label className="block text-xs font-semibold text-ink-soft mb-1">Local / Nepali Name</label>
+                <input value={catForm.name_ne || ''} onChange={e => setCatForm(f => ({ ...f, name_ne: e.target.value }))}
+                  placeholder="Defaults to English name"
+                  className="w-full h-11 px-3 rounded-xl border border-border focus:border-forest outline-none text-sm" />
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-ink-soft mb-1">Sort Order</label>
                 <input type="number" min="0" max="9999" value={catForm.sort_order}
                   onChange={e => setCatForm(f => ({ ...f, sort_order: parseInt(e.target.value) || 0 }))}
@@ -571,6 +602,36 @@ export default function AdminMenuManagementPage() {
           </div>
         </div>
       )}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[70] bg-overlay flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setConfirmDelete(null); }}>
+          <div className="bg-paper rounded-2xl shadow-2xl w-full max-w-sm border border-border p-5">
+            <h2 className="font-bold text-ink text-lg">Delete {confirmDelete.kind === 'item' ? 'item' : 'category'}?</h2>
+            <p className="mt-2 text-sm text-ink-soft">
+              {confirmDelete.kind === 'item'
+                ? `This will remove "${confirmDelete.label}" from the customer menu.`
+                : `This will remove "${confirmDelete.label}". Items in this category may become uncategorized.`}
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => setConfirmDelete(null)} className="flex-1 h-11 rounded-xl border border-border text-ink-soft text-sm font-semibold hover:bg-paper-dark transition-colors">
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  const pending = confirmDelete;
+                  setConfirmDelete(null);
+                  if (pending.kind === 'item') await removeItem(pending.id);
+                  else await removeCat(pending.id);
+                }}
+                className="flex-1 h-11 rounded-xl bg-crimson text-white text-sm font-semibold hover:bg-crimson/90 transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
