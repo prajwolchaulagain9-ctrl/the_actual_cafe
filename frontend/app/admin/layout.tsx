@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog } from 'lucide-react';
+import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog, Lock } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logout as logoutRequest } from '@/lib/services/authService';
 import { logoutRouteForRole } from '@/lib/routes';
@@ -34,6 +34,7 @@ const navSections = [
     items: [
       { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes', feature: 'menu' },
       { label: 'Staff', icon: UserCog, path: '/admin/staff', feature: 'staff' },
+      { label: 'Change Password', icon: Lock, path: '/admin/security' },
     ],
   },
 ];
@@ -88,9 +89,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 px-3 mb-1.5">{section.label}</p>
             <div className="flex flex-col gap-0.5">
               {section.items.map((item) => {
-                const locked = !canUseFeature(planTier, item.feature);
+                const locked = item.feature ? !canUseFeature(planTier, item.feature) : false;
                 if (locked) {
-                  const needsTier = UPGRADE_TIER[item.feature];
+                  const needsTier = item.feature ? UPGRADE_TIER[item.feature] : undefined;
                   return (
                     <button key={item.label} title={`Upgrade to ${TIER_LABELS[needsTier ?? 'growth']} to unlock`}
                       onClick={() => { setUpgradeModal({ label: item.label, tier: needsTier ?? 'growth' }); setMobileNavOpen(false); }}

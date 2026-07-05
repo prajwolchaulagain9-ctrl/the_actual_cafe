@@ -25,6 +25,11 @@ export interface CustomerRegisterRequest {
   phone?: string;
 }
 
+export interface PasswordChangeRequest {
+  current_password: string;
+  new_password: string;
+}
+
 // POST /api/v1/auth/login
 // Returns { message: string } and sets HttpOnly cookies (access_token, refresh_token, csrf_token)
 export async function login(payload: LoginRequest): Promise<{ message: string }> {
@@ -45,6 +50,11 @@ export async function completeOAuthSignIn(ticket: string): Promise<{ message: st
 export async function updateMyPhone(phone: string): Promise<UserResponse> {
   const res = await api.patch('/auth/me/phone', { phone });
   return res.data.user;
+}
+
+export async function changePassword(payload: PasswordChangeRequest): Promise<{ message: string }> {
+  const res = await api.post('/auth/change-password', payload);
+  return res.data;
 }
 // POST /api/v1/auth/logout
 export async function logout(): Promise<void> {
