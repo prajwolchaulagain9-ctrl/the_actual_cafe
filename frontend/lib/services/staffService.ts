@@ -26,6 +26,34 @@ export interface StaffCreateResponse {
   setup_link?: string;
 }
 
+export interface StaffShiftOrder {
+  id: string;
+  created_at: string;
+  grand_total: string | number;
+  status: string;
+  payment_status: string;
+  item_count: number;
+}
+
+export interface StaffHandoffNote {
+  actor_name: string | null;
+  actor_role: string | null;
+  note: string;
+  created_at: string;
+}
+
+export interface StaffShiftSummary {
+  today_orders: number;
+  completed_orders: number;
+  pending_orders: number;
+  ready_orders: number;
+  preparing_orders: number;
+  today_revenue: string | number;
+  average_ticket: string | number;
+  latest_orders: StaffShiftOrder[];
+  notes: StaffHandoffNote[];
+}
+
 export async function listStaff(): Promise<StaffMember[]> {
   const res = await api.get('/staff');
   return res.data;
@@ -58,5 +86,15 @@ export async function resetStaffPassword(id: string): Promise<{ setup_link: stri
 
 export async function toggleAnalyticsPermission(id: string, canViewAnalytics: boolean): Promise<StaffMember> {
   const res = await api.patch(`/staff/${id}/analytics-permission`, { can_view_analytics: canViewAnalytics });
+  return res.data;
+}
+
+export async function getShiftSummary(): Promise<StaffShiftSummary> {
+  const res = await api.get('/staff/shift-summary');
+  return res.data;
+}
+
+export async function createHandoffNote(note: string): Promise<StaffShiftSummary> {
+  const res = await api.post('/staff/handoff-notes', { note });
   return res.data;
 }

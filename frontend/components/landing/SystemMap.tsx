@@ -34,14 +34,7 @@ const AREAS = [
     color: '#15803D',
     pages: ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/menu'],
     text: 'Logged-in customers can return, track orders, and use loyalty features.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Platform control',
-    color: '#7C3AED',
-    pages: ['/super-admin/dashboard', '/super-admin/cafes', '/super-admin/subscriptions', '/super-admin/users'],
-    text: 'Platform admins approve cafes, recharge subscriptions, inspect users, and monitor activity.',
-  },
+  }
 ];
 
 export default function SystemMap() {

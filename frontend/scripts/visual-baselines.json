@@ -1,0 +1,9 @@
+{
+  "baseUrl": "http://127.0.0.1:3000",
+  "scenarios": {
+    "home-mobile": "9275961e33e28db1a4f0227ce9fe158e0e264a133875d5cb70518d3301467575",
+    "home-tablet": "9a00d8549648587ceff7a82a918c2530581e77a1511aea624f92a8f2938a6b2c",
+    "home-desktop": "3d8be4a7de8715c139a985d080da5dc9e28d7f71a01a0c202dcb598b285dd195",
+    "home-dark": "a16c12b71435f680cedf47982ddf4a3ffbb894f1b3d19ceaf4a78a4bad4fc3e9"
+  }
+}

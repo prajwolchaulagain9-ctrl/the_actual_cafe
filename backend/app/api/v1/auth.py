@@ -55,7 +55,7 @@ from app.schemas.auth import (
     UserResponse,
     validate_password_policy,
 )
-from app.utils.audit import write_audit_log
+from app.utils.audit import emit_structured_event, write_audit_log
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 GENERIC_LOGIN_ERROR = "Invalid email or password."
@@ -94,6 +94,14 @@ async def _record_failed_login(db: AsyncSession, redis: Redis, request: Request,
                 ex=15 * 60,
             )
             await write_audit_log(db, request=request, action="auth.account_locked", status=AuditStatus.failure, actor_id=user.id)
+    emit_structured_event(
+        "auth.login_failure",
+        level="warning",
+        email=user.email if user else None,
+        actor_id=str(user.id) if user else None,
+        actor_role=user.role.value if user else None,
+        locked_until=user.locked_until.isoformat() if user and user.locked_until else None,
+    )
     await write_audit_log(
         db,
         request=request,
@@ -173,6 +181,13 @@ async def login(
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = utc_now()
+    emit_structured_event(
+        "auth.login_success",
+        email=user.email,
+        actor_id=str(user.id),
+        actor_role=user.role.value,
+        cafe_id=str(user.cafe_id) if user.cafe_id else None,
+    )
     await write_audit_log(
         db,
         request=request,

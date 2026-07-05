@@ -2,7 +2,7 @@ import Navbar      from '@/components/landing/Navbar';
 import Hero        from '@/components/landing/Hero';
 import Features    from '@/components/landing/Features';
 import HowItWorks  from '@/components/landing/HowItWorks';
-import Dashboard   from '@/components/landing/Dashboard';
+import MotionShowcase from '@/components/landing/MotionShowcase';
 import SystemMap   from '@/components/landing/SystemMap';
 import Pricing     from '@/components/landing/Pricing';
 import CTA         from '@/components/landing/CTA';
@@ -39,7 +39,7 @@ export default function SwadLinkLanding() {
       <Features />
       <SystemMap />
       <HowItWorks />
-      <Dashboard />
+      <MotionShowcase />
       <Pricing />
       <CTA />
       <Footer />

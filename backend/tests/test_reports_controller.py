@@ -13,6 +13,11 @@ Focuses on:
 
 from tests.conftest import BASE
 
+FUTURE_WINDOW = {
+    "date_from": "2100-01-01T00:00:00+00:00",
+    "date_to": "2100-01-02T00:00:00+00:00",
+}
+
 
 # ---------------------------------------------------------------------------
 # /reports/platform-summary   (bug-fix: platform admin cafe_id=None scoping)
@@ -243,6 +248,12 @@ class TestExistingReportsRegression:
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
+    def test_items_include_named_fields(self, owner_client):
+        rows = owner_client.get(BASE + "/reports/items").json()
+        for row in rows:
+            assert "name_en" in row, f"missing name_en in {row}"
+            assert "name_ne" in row, f"missing name_ne in {row}"
+
     def test_payments_returns_list(self, owner_client):
         r = owner_client.get(BASE + "/reports/payments")
         assert r.status_code == 200
@@ -262,3 +273,42 @@ class TestExistingReportsRegression:
         """Customers must not reach any /reports endpoint."""
         r = anon_client.get(BASE + "/reports/summary")
         assert r.status_code in (401, 403)
+
+
+# ---------------------------------------------------------------------------
+# Filtered report endpoints — date-range regression coverage
+# ---------------------------------------------------------------------------
+
+class TestFilteredReports:
+
+    def test_summary_future_window_returns_zeroes(self, owner_client):
+        data = owner_client.get(BASE + "/reports/summary", params=FUTURE_WINDOW).json()
+        assert float(data["revenue"]) == 0.0
+        assert data["orders"] == 0
+        assert float(data["avg_order_value"]) == 0.0
+
+    def test_payments_future_window_returns_empty_list(self, owner_client):
+        data = owner_client.get(BASE + "/reports/payments", params=FUTURE_WINDOW).json()
+        assert data == []
+
+    def test_items_future_window_returns_empty_list(self, owner_client):
+        data = owner_client.get(BASE + "/reports/items", params=FUTURE_WINDOW).json()
+        assert data == []
+
+    def test_staff_future_window_returns_empty_list(self, owner_client):
+        data = owner_client.get(BASE + "/reports/staff", params=FUTURE_WINDOW).json()
+        assert data == []
+
+    def test_hourly_heatmap_future_window_returns_empty_list(self, owner_client):
+        data = owner_client.get(BASE + "/reports/hourly-heatmap", params=FUTURE_WINDOW).json()
+        assert data == []
+
+    def test_daily_trend_future_window_returns_empty_list(self, owner_client):
+        data = owner_client.get(BASE + "/reports/daily-trend", params=FUTURE_WINDOW).json()
+        assert data == []
+
+    def test_review_stats_future_window_returns_zero_distribution(self, owner_client):
+        data = owner_client.get(BASE + "/reports/review-stats", params=FUTURE_WINDOW).json()
+        assert data["total"] == 0
+        assert data["avg_rating"] == 0.0
+        assert all(count == 0 for count in data["distribution"].values())

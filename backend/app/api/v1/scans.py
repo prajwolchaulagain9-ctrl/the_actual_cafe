@@ -20,9 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import get_optional_current_user, require_cafe_manager, require_platform_admin, utc_now
-from app.models.domain import CustomerStreak, LoyaltyLedger, LoyaltyLedgerType, QrScanEvent, StreakMilestone, Table, User
+from app.models.domain import AuditStatus, CustomerStreak, LoyaltyLedger, LoyaltyLedgerType, QrScanEvent, StreakMilestone, Table, User
 from app.utils.validation import money
 from decimal import Decimal
+
+from app.utils.audit import emit_structured_event, write_audit_log
 
 router = APIRouter(prefix="/scans", tags=["scans"])
 
@@ -145,6 +147,30 @@ async def record_scan(
         except Exception:
             pass  # Streak savepoint rolled back; scan event still in outer transaction
 
+    emit_structured_event(
+        "qr.scan_recorded",
+        qr_token=request_body.qr_token,
+        table_id=str(table_id) if table_id else None,
+        actor_id=str(user.id) if user else None,
+        actor_role=user.role.value if user else None,
+        milestone_reached=milestone_day,
+        **streak_data,
+    )
+    await write_audit_log(
+        db,
+        request=request,
+        action="qr.scan_recorded",
+        status=AuditStatus.success,
+        actor=user,
+        resource_type="table" if table_id else "qr_token",
+        resource_id=str(table_id) if table_id else (request_body.qr_token or request_body.session_id),
+        new_value={
+            "qr_token": request_body.qr_token,
+            "table_id": str(table_id) if table_id else None,
+            "milestone_reached": milestone_day,
+            **streak_data,
+        },
+    )
     await db.commit()
     return {"ok": True, "milestone_reached": milestone_day, **streak_data}
 

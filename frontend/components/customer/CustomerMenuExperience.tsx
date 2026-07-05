@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -15,6 +15,7 @@ import { createReview, listReviews, type Review } from '@/lib/services/reviewSer
 import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
 import { getMyCoupons, type CustomerCoupon } from '@/lib/services/loyaltyService';
 import { useCartStore } from '@/store/cartStore';
+import { useFavoriteStore } from '@/store/favoriteStore';
 import type { Item } from '@/components/shared/ItemCard';
 import { customerThemeDensityClass, customerThemeFontClass, customerThemeRadiusClass, customerThemeStyle, normalizeCustomerTheme } from '@/lib/customerTheme';
 import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
@@ -47,6 +48,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshSummary } = useCustomerPortal();
+  const favorites = useFavoriteStore((state) => state.favorites);
+  const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
   const qrToken = searchParams.get('qr');
   const checkoutRequested = searchParams.get('checkout') === '1';
   const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
@@ -165,7 +168,10 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return data.items.map((item) => toItem(item, categoryById[item.category_id] || 'Menu'));
   }, [data, categoryById]);
 
-  const filteredItems = menuItems.filter((item) => activeCategory === 'All' || item.category === activeCategory);
+  const filteredItems = menuItems.filter((item) => {
+    if (activeCategory === 'Favorites') return favorites.includes(item.id);
+    return activeCategory === 'All' || item.category === activeCategory;
+  });
   const subtotal = getTotalPrice();
   const vatAmount = Math.round(subtotal * 0.13);
   const promoDiscount = Number(promo?.discount_amount || 0);
@@ -415,7 +421,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         )}
 
         <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
-          {['All', ...data.categories.map((category) => category.name_en)].map((category) => (
+          {['All', 'Favorites', ...data.categories.map((category) => category.name_en)].map((category) => (
             <button
               key={category}
               onClick={() => setActiveCategory(category)}
@@ -441,6 +447,9 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       <Flame size={8} /> {rawItem.special_event_name || 'Special'}
                     </div>
                   )}
+                  <button onClick={() => toggleFavorite(item.id)} className="absolute top-1.5 right-1.5 h-8 w-8 rounded-full bg-white/85 text-saffron flex items-center justify-center" aria-label="Toggle favorite">
+                    <Heart size={14} className={favorites.includes(item.id) ? 'fill-current' : ''} />
+                  </button>
                 </div>
                 <div className={itemContentClass}>
                   <p className="text-[11px] font-semibold text-forest">{item.category}</p>

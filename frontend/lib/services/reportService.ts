@@ -15,8 +15,14 @@ export interface PaymentReportRow {
 export interface ItemReportRow {
   menu_item_id: string;
   name_en: string;
+  name_ne: string;
   quantity: number;
   total: number | string;
+}
+
+export interface ReportWindowParams {
+  date_from?: string;
+  date_to?: string;
 }
 
 export interface StaffReportRow {
@@ -41,6 +47,34 @@ export interface ReviewStats {
   distribution: Record<number, number>;
   total: number;
   avg_rating: number;
+}
+
+export interface InventoryConsumptionRow {
+  menu_item_id: string;
+  name_en: string;
+  quantity_sold: number;
+  estimated_revenue: number;
+  estimated_units_consumed: number;
+  estimated_cost: number;
+}
+
+export interface RestockAlertRow {
+  inventory_id: string;
+  name: string;
+  unit: string;
+  current_stock: number;
+  min_threshold: number;
+  severity: 'low' | 'critical';
+  suggested_restock: number;
+  suggested_action: string;
+  recent_usage_hint: number;
+}
+
+export interface ReportExportPayload {
+  format: 'csv' | 'pdf';
+  filename: string;
+  content_type: string;
+  content: string;
 }
 
 export interface PlatformSummary {
@@ -74,43 +108,58 @@ export interface PlatformUser {
   created_at: string;
 }
 
-export async function getReportSummary(params?: { date_from?: string; date_to?: string }): Promise<ReportSummary> {
+export async function getReportSummary(params?: ReportWindowParams): Promise<ReportSummary> {
   const res = await api.get('/reports/summary', { params });
   return res.data;
 }
 
-export async function getPaymentReport(): Promise<PaymentReportRow[]> {
-  const res = await api.get('/reports/payments');
+export async function getPaymentReport(params?: ReportWindowParams): Promise<PaymentReportRow[]> {
+  const res = await api.get('/reports/payments', { params });
   return res.data;
 }
 
-export async function getItemReport(): Promise<ItemReportRow[]> {
-  const res = await api.get('/reports/items');
+export async function getItemReport(params?: ReportWindowParams): Promise<ItemReportRow[]> {
+  const res = await api.get('/reports/items', { params });
   return res.data;
 }
 
-export async function getStaffReport(): Promise<StaffReportRow[]> {
-  const res = await api.get('/reports/staff');
+export async function getStaffReport(params?: ReportWindowParams): Promise<StaffReportRow[]> {
+  const res = await api.get('/reports/staff', { params });
   return res.data;
 }
 
-export async function getHourlyHeatmap(): Promise<HourlyReportRow[]> {
-  const res = await api.get('/reports/hourly-heatmap');
+export async function getHourlyHeatmap(params?: ReportWindowParams): Promise<HourlyReportRow[]> {
+  const res = await api.get('/reports/hourly-heatmap', { params });
   return res.data;
 }
 
-export async function getDailyTrend(days = 30): Promise<DailyTrendRow[]> {
-  const res = await api.get('/reports/daily-trend', { params: { days } });
+export async function getDailyTrend(days = 30, params?: ReportWindowParams): Promise<DailyTrendRow[]> {
+  const res = await api.get('/reports/daily-trend', { params: { days, ...params } });
   return res.data;
 }
 
-export async function getReviewStats(): Promise<ReviewStats> {
-  const res = await api.get('/reports/review-stats');
+export async function getReviewStats(params?: ReportWindowParams): Promise<ReviewStats> {
+  const res = await api.get('/reports/review-stats', { params });
   return res.data;
 }
 
-export async function getPlatformSummary(): Promise<PlatformSummary> {
-  const res = await api.get('/reports/platform-summary');
+export async function getInventoryConsumptionReport(params?: ReportWindowParams): Promise<InventoryConsumptionRow[]> {
+  const res = await api.get('/reports/inventory-consumption', { params });
+  return res.data;
+}
+
+export async function getRestockAlerts(): Promise<RestockAlertRow[]> {
+  const res = await api.get('/reports/restock-alerts');
+  return res.data;
+}
+
+export async function exportReport(report: string, format: 'csv' | 'pdf', params?: ReportWindowParams): Promise<ReportExportPayload> {
+  const res = await api.get('/reports/export', { params: { report, format, ...params } });
+  return res.data;
+}
+
+export async function getPlatformSummary(params?: ReportWindowParams): Promise<PlatformSummary> {
+  const res = await api.get('/reports/platform-summary', { params });
   return res.data;
 }
 

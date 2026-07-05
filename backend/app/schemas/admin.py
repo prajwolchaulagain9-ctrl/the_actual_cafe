@@ -51,6 +51,35 @@ class StaffCreateResponse(BaseModel):
     setup_link: str = ""
 
 
+class StaffHandoffNoteCreate(BaseModel):
+    note: str = Field(min_length=3, max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def sanitize_note(cls, value: str) -> str:
+        sanitized = sanitize_plain_text(value, 2000)
+        return sanitized or ""
+
+
+class StaffHandoffNoteResponse(BaseModel):
+    actor_name: str | None = None
+    actor_role: str | None = None
+    note: str
+    created_at: datetime
+
+
+class StaffShiftSummaryResponse(BaseModel):
+    today_orders: int
+    completed_orders: int
+    pending_orders: int
+    ready_orders: int
+    preparing_orders: int
+    today_revenue: Decimal
+    average_ticket: Decimal
+    latest_orders: list["CustomerCrmOrderResponse"] = []
+    notes: list[StaffHandoffNoteResponse] = []
+
+
 class CustomerCreate(BaseModel):
     user_id: uuid.UUID | None = None
     name: SafeName | None = Field(default=None, max_length=100)
@@ -70,6 +99,45 @@ class CustomerResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class CustomerNotesUpdate(BaseModel):
+    note: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def sanitize_note(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 2000)
+
+
+class CustomerCrmOrderResponse(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    grand_total: Decimal
+    status: str
+    payment_status: str
+    item_count: int
+
+
+class CustomerKhataTransactionResponse(BaseModel):
+    id: uuid.UUID
+    type: KhataTransactionType
+    amount: Decimal
+    description: str | None
+    created_at: datetime
+    staff_name: str | None = None
+
+
+class CustomerCrmResponse(BaseModel):
+    customer: CustomerResponse
+    note: str | None = None
+    note_updated_at: datetime | None = None
+    note_updated_by: str | None = None
+    last_visit_at: datetime | None = None
+    average_order_value: Decimal = Decimal("0.00")
+    visit_frequency_days: Decimal | None = None
+    recent_orders: list[CustomerCrmOrderResponse] = []
+    khata_transactions: list[CustomerKhataTransactionResponse] = []
 
 
 class KhataTransactionRequest(BaseModel):

@@ -1,9 +1,10 @@
 import uuid
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -24,7 +25,7 @@ from app.models.domain import (
     Table,
     User,
 )
-from app.schemas.admin import CustomerCreate, CustomerResponse, KhataTransactionRequest
+from app.schemas.admin import CustomerCreate, CustomerCrmOrderResponse, CustomerCrmResponse, CustomerKhataTransactionResponse, CustomerNotesUpdate, CustomerResponse, KhataTransactionRequest
 from app.schemas.cafes import CafePublicResponse, normalize_customer_theme
 from app.schemas.customer_portal import CustomerAnalyticsResponse, CustomerOrderAnalyticsPoint, CustomerSummaryResponse, CustomerTopItemAnalytics
 from app.services.loyalty import loyalty_balance
@@ -219,6 +220,117 @@ def _compute_streak_metrics(scan_days: list) -> tuple[int, int, int]:
     return current, longest, total
 
 
+def _customer_note_meta(customer: Customer) -> tuple[str | None, datetime | None, str | None]:
+    note = getattr(customer, "crm_note", None)
+    updated_at = getattr(customer, "crm_note_updated_at", None)
+    updated_by = getattr(customer, "crm_note_updated_by", None)
+    return note, updated_at, updated_by
+
+
+async def _customer_crm_response(db: AsyncSession, customer: Customer) -> CustomerCrmResponse:
+    note, note_updated_at, note_updated_by = _customer_note_meta(customer)
+    order_filters = [Order.cafe_id == customer.cafe_id]
+    if customer.user_id is not None:
+        order_filters.append(Order.customer_user_id == customer.user_id)
+    else:
+        order_filters.append(Order.customer_phone == customer.phone)
+
+    totals_row = (
+        await db.execute(
+            select(
+                func.max(Order.created_at),
+                func.coalesce(func.avg(Order.grand_total), 0),
+                func.min(Order.created_at),
+                func.max(Order.created_at),
+            )
+            .where(
+                *order_filters,
+                Order.status == OrderStatus.completed,
+                Order.payment_status == PaymentStatus.paid,
+            )
+        )
+    ).one()
+
+    last_visit_at = totals_row[0]
+    average_order_value = Decimal(str(totals_row[1] or '0.00'))
+    first_paid_at = totals_row[2]
+    last_paid_at = totals_row[3]
+    visit_frequency_days = None
+    if first_paid_at and last_paid_at and customer.total_visits > 1:
+        span_days = max(1, (last_paid_at - first_paid_at).days)
+        visit_frequency_days = (Decimal(span_days) / Decimal(customer.total_visits - 1)).quantize(Decimal('0.01'))
+
+    recent_order_rows = (
+        await db.execute(
+            select(
+                Order.id,
+                Order.created_at,
+                Order.grand_total,
+                Order.status,
+                Order.payment_status,
+                func.count(OrderItem.id).label('item_count'),
+            )
+            .outerjoin(OrderItem, OrderItem.order_id == Order.id)
+            .where(*order_filters)
+            .group_by(Order.id)
+            .order_by(Order.created_at.desc())
+            .limit(6)
+        )
+    ).all()
+    recent_orders = [
+        CustomerCrmOrderResponse(
+            id=row.id,
+            created_at=row.created_at,
+            grand_total=row.grand_total,
+            status=row.status.value if hasattr(row.status, 'value') else str(row.status),
+            payment_status=row.payment_status.value if hasattr(row.payment_status, 'value') else str(row.payment_status),
+            item_count=int(row.item_count or 0),
+        )
+        for row in recent_order_rows
+    ]
+
+    staff_alias = aliased(User)
+    khata_rows = (
+        await db.execute(
+            select(
+                KhataTransaction.id,
+                KhataTransaction.type,
+                KhataTransaction.amount,
+                KhataTransaction.description,
+                KhataTransaction.created_at,
+                staff_alias.name,
+            )
+            .outerjoin(staff_alias, staff_alias.id == KhataTransaction.staff_id)
+            .where(KhataTransaction.customer_id == customer.id)
+            .order_by(KhataTransaction.created_at.desc())
+            .limit(12)
+        )
+    ).all()
+    khata_transactions = [
+        CustomerKhataTransactionResponse(
+            id=row.id,
+            type=row.type,
+            amount=row.amount,
+            description=row.description,
+            created_at=row.created_at,
+            staff_name=row.name,
+        )
+        for row in khata_rows
+    ]
+
+    return CustomerCrmResponse(
+        customer=CustomerResponse.model_validate(customer),
+        note=note,
+        note_updated_at=note_updated_at,
+        note_updated_by=note_updated_by,
+        last_visit_at=last_visit_at,
+        average_order_value=average_order_value,
+        visit_frequency_days=visit_frequency_days,
+        recent_orders=recent_orders,
+        khata_transactions=khata_transactions,
+    )
+
+
 @router.get("/me/summary", response_model=CustomerSummaryResponse)
 async def customer_summary(
     table_id: uuid.UUID | None = None,
@@ -385,7 +497,38 @@ async def get_customer(customer_id: uuid.UUID, db: AsyncSession = Depends(get_db
     return customer
 
 
-async def _khata(customer_id: uuid.UUID, tx_type: KhataTransactionType, payload: KhataTransactionRequest, request: Request, db: AsyncSession, staff: User) -> Customer:
+@router.get("/{customer_id}/crm", response_model=CustomerCrmResponse)
+async def get_customer_crm(customer_id: uuid.UUID, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> CustomerCrmResponse:
+    customer = await db.get(Customer, customer_id)
+    if not customer or customer.cafe_id != staff.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    return await _customer_crm_response(db, customer)
+
+
+@router.patch("/{customer_id}/note", response_model=CustomerCrmResponse)
+async def update_customer_note(customer_id: uuid.UUID, payload: CustomerNotesUpdate, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> CustomerCrmResponse:
+    customer = await db.get(Customer, customer_id)
+    if not customer or customer.cafe_id != staff.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    customer.crm_note = payload.note
+    customer.crm_note_updated_at = utc_now()
+    customer.crm_note_updated_by = staff.name
+    await write_audit_log(
+        db,
+        request=request,
+        action="customer.note_updated",
+        status=AuditStatus.success,
+        actor=staff,
+        resource_type="customer",
+        resource_id=str(customer.id),
+        new_value={"note": payload.note},
+    )
+    await db.commit()
+    await db.refresh(customer)
+    return await _customer_crm_response(db, customer)
+
+
+async def _khata(customer_id: uuid.UUID, tx_type: KhataTransactionType, payload: KhataTransactionRequest, request: Request, db: AsyncSession, staff: User) -> CustomerCrmResponse:
     customer = await db.get(Customer, customer_id)
     if not customer or customer.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
@@ -402,14 +545,14 @@ async def _khata(customer_id: uuid.UUID, tx_type: KhataTransactionType, payload:
     await write_audit_log(db, request=request, action=action, status=AuditStatus.success, actor=staff, resource_type="customer", resource_id=str(customer.id))
     await db.commit()
     await db.refresh(customer)
-    return customer
+    return await _customer_crm_response(db, customer)
 
 
-@router.post("/{customer_id}/charge", response_model=CustomerResponse)
-async def add_charge(customer_id: uuid.UUID, payload: KhataTransactionRequest, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Customer:
+@router.post("/{customer_id}/charge", response_model=CustomerCrmResponse)
+async def add_charge(customer_id: uuid.UUID, payload: KhataTransactionRequest, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> CustomerCrmResponse:
     return await _khata(customer_id, KhataTransactionType.charge, payload, request, db, staff)
 
 
-@router.post("/{customer_id}/payment", response_model=CustomerResponse)
-async def record_payment(customer_id: uuid.UUID, payload: KhataTransactionRequest, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> Customer:
+@router.post("/{customer_id}/payment", response_model=CustomerCrmResponse)
+async def record_payment(customer_id: uuid.UUID, payload: KhataTransactionRequest, request: Request, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> CustomerCrmResponse:
     return await _khata(customer_id, KhataTransactionType.payment, payload, request, db, staff)

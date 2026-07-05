@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.core.security import require_kitchen_staff
 from app.models.domain import AuditStatus, Kot, Order, OrderItem, User
 from app.schemas.orders import KotItemStatusUpdate, KotResponse
-from app.utils.audit import write_audit_log
+from app.utils.audit import emit_structured_event, write_audit_log
 
 router = APIRouter(prefix="/kot", tags=["kot"])
 
@@ -32,6 +32,15 @@ async def update_kot_item_status(
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = {"status": item.status.value}
     item.status = payload.status
+    emit_structured_event(
+        "kot.item_status_updated",
+        actor_id=str(staff.id),
+        actor_role=staff.role.value,
+        item_id=str(item.id),
+        order_id=str(item.order_id),
+        old_status=old_value["status"],
+        new_status=payload.status.value,
+    )
     await write_audit_log(db, request=request, action="kot.item_status_updated", status=AuditStatus.success, actor=staff, resource_type="order_item", resource_id=str(item.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
     await db.commit()
     return {"message": "Item status updated."}

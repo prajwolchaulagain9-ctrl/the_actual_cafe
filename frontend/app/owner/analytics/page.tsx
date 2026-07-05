@@ -17,7 +17,9 @@ import {
   type DailyTrendRow, type HourlyReportRow, type ItemReportRow,
   type PaymentReportRow, type ReportSummary, type ReviewStats,
   type StaffReportRow,
+  exportReport,
 } from '@/lib/services/reportService';
+import { downloadTextFile, printHtmlDocument } from '@/lib/export';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -105,18 +107,21 @@ function AnalyticsContent() {
     setLoading(true);
     const now = new Date();
     const fromDate = new Date(now); fromDate.setDate(now.getDate() - days);
-    const prevFrom = new Date(now); prevFrom.setDate(now.getDate() - days * 2);
+    const previousTo = new Date(fromDate.getTime() - 1);
+    const prevFrom = new Date(fromDate); prevFrom.setDate(fromDate.getDate() - days);
+    const currentWindow = { date_from: fromDate.toISOString(), date_to: now.toISOString() };
+    const previousWindow = { date_from: prevFrom.toISOString(), date_to: previousTo.toISOString() };
 
     try {
       const [sum, prevSum, daily, pays, itms, hourlyData, staffData, reviews] = await Promise.all([
-        getReportSummary({ date_from: fromDate.toISOString(), date_to: now.toISOString() }),
-        getReportSummary({ date_from: prevFrom.toISOString(), date_to: fromDate.toISOString() }),
-        getDailyTrend(days),
-        getPaymentReport(),
-        getItemReport(),
-        getHourlyHeatmap(),
-        getStaffReport(),
-        getReviewStats().catch(() => null),
+        getReportSummary(currentWindow),
+        getReportSummary(previousWindow),
+        getDailyTrend(days, currentWindow),
+        getPaymentReport(currentWindow),
+        getItemReport(currentWindow),
+        getHourlyHeatmap(currentWindow),
+        getStaffReport(currentWindow),
+        getReviewStats(currentWindow).catch(() => null),
       ]);
       setSummary(sum);
       setPrevSummary(prevSum);
@@ -185,6 +190,22 @@ function AnalyticsContent() {
     return current > prev ? 'text-forest' : 'text-crimson';
   }
 
+  async function handleExport(format: 'csv' | 'pdf') {
+    try {
+      const now = new Date();
+      const fromDate = new Date(now);
+      fromDate.setDate(now.getDate() - rangeDays);
+      const payload = await exportReport('summary', format, { date_from: fromDate.toISOString(), date_to: now.toISOString() });
+      if (format === 'pdf') {
+        printHtmlDocument('Analytics Summary', `<h1>Analytics Summary</h1><p class="meta">Last ${rangeDays} days</p><pre>${payload.content}</pre>`);
+        return;
+      }
+      downloadTextFile(payload.filename, payload.content, payload.content_type);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto pb-20 font-jakarta">
 
@@ -199,7 +220,7 @@ function AnalyticsContent() {
             <p className="text-sm text-ink-soft">Deep-dive into your cafe&apos;s performance</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {/* Range pills */}
           <div className="flex gap-1 bg-paper-dark border border-border rounded-xl p-1">
             {RANGES.map((r) => (
@@ -212,6 +233,8 @@ function AnalyticsContent() {
               </button>
             ))}
           </div>
+          <button onClick={() => handleExport('csv')} className="h-9 px-3 rounded-xl border border-border text-xs font-bold text-ink hover:bg-paper-dark transition-colors">Export CSV</button>
+          <button onClick={() => handleExport('pdf')} className="h-9 px-3 rounded-xl border border-border text-xs font-bold text-ink hover:bg-paper-dark transition-colors">Print / PDF</button>
           <button
             onClick={() => load(rangeDays)}
             disabled={loading}
@@ -337,7 +360,7 @@ function AnalyticsContent() {
               </div>
             </Section>
 
-            <Section title="Payment Mix" sub="Revenue by payment method" icon={DollarSign}>
+            <Section title="Payment Mix" sub="Revenue by payment method in the selected period" icon={DollarSign}>
               {paymentChartData.length > 0 ? (
                 <div className="flex flex-col md:flex-row items-start gap-5">
                   <div className="shrink-0 mx-auto md:mx-0">
@@ -358,7 +381,7 @@ function AnalyticsContent() {
                       return (
                         <div key={entry.name}>
                           <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap justify-end">
                               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: fillColor }} />
                               <span className="text-sm font-semibold text-ink">{entry.name}</span>
                               <span className="text-xs text-ink-soft">{entry.orders} orders</span>
@@ -380,7 +403,7 @@ function AnalyticsContent() {
           </div>
 
           {/* Top Menu Items */}
-          <Section title="Top Menu Items by Revenue" sub="Best-performing items (all-time)" icon={Package}>
+          <Section title="Top Menu Items by Revenue" sub="Best-performing items in the selected period" icon={Package}>
             {topItems.length > 0 ? (
               <div className="space-y-3">
                 {topItems.map((item, idx) => {
@@ -413,7 +436,7 @@ function AnalyticsContent() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
             {/* Staff */}
-            <Section title="Staff Performance" sub="Orders handled by each waiter" icon={ChefHat}>
+            <Section title="Staff Performance" sub="Orders handled by each waiter in the selected period" icon={ChefHat}>
               {staff.filter((s) => s.name).length > 0 ? (
                 <div className="space-y-3">
                   {staff.filter((s) => s.name).slice(0, 8).map((member, idx) => {
@@ -449,7 +472,7 @@ function AnalyticsContent() {
             </Section>
 
             {/* Reviews */}
-            <Section title="Customer Reviews" sub="Rating distribution (all-time)" icon={Star}>
+            <Section title="Customer Reviews" sub="Rating distribution in the selected period" icon={Star}>
               {reviewStats && reviewStats.total > 0 ? (
                 <div className="space-y-3">
                   {/* Avg rating hero */}

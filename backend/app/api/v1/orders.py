@@ -35,7 +35,7 @@ from app.models.domain import (
 from app.schemas.orders import OrderCreate, OrderItemsAdd, OrderPayRequest, OrderResponse, OrderStatusUpdate, OrderUpdate
 from app.services.loyalty import apply_redemption_to_order, award_order_points, reverse_order_redemption
 from app.services.notifications import create_order_event_notifications, customer_room, guest_room, notification_payload, room_for_role
-from app.utils.audit import write_audit_log
+from app.utils.audit import emit_structured_event, write_audit_log
 from app.utils.menu_specials import menu_effective_price
 from app.utils.validation import money
 
@@ -358,6 +358,16 @@ async def create_order(
     if is_customer_user(user) and payload.redeem_points:
         redemption_info = await apply_redemption_to_order(db, order=order, user_id=user.id, points_requested=payload.redeem_points)
     db.add(Kot(order_id=order.id))
+    emit_structured_event(
+        "order.created",
+        actor_id=str(user.id) if user else None,
+        actor_role=user.role.value if user else None,
+        order_id=str(order.id),
+        cafe_id=str(order.cafe_id),
+        order_type=order.order_type.value,
+        item_count=len(payload.items),
+        qr_context=qr_context,
+    )
     await write_audit_log(db, request=request, action="order.created", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id))
     notifications = await create_order_event_notifications(db, order, "order.created")
     await db.commit()
@@ -462,6 +472,15 @@ async def update_order_status(
     if payload.status == OrderStatus.cancelled:
         await reverse_order_redemption(db, order=order)
         await release_discount_use(db, order)
+    emit_structured_event(
+        "order.status_updated",
+        actor_id=str(user.id),
+        actor_role=user.role.value,
+        order_id=str(order.id),
+        cafe_id=str(order.cafe_id),
+        old_status=old_value["status"],
+        new_status=payload.status.value,
+    )
     await write_audit_log(db, request=request, action="order.status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
     event_by_status = {
         OrderStatus.preparing: "order.preparing",
@@ -597,6 +616,16 @@ async def pay_order(
                             created_at=utc_now(),
                         )
                         db.add(customer)
+        emit_structured_event(
+            "order.payment_completed",
+            actor_id=str(user.id),
+            actor_role=user.role.value,
+            order_id=str(order.id),
+            cafe_id=str(order.cafe_id),
+            payment_method=payload.payment_method.value,
+            payment_status=payload.payment_status.value,
+            grand_total=str(order.grand_total),
+        )
         await write_audit_log(db, request=request, action="order.payment_completed", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value=payload.model_dump(mode="json"))
         notifications = await create_order_event_notifications(db, order, "order.completed")
         try:

@@ -1,22 +1,20 @@
-﻿# Swad Link
+# Swad Link
 
-Swad Link is a single-cafe QR-gated ordering and operations platform built with Next.js 14, FastAPI, PostgreSQL, Redis, Socket.io, and Cloudinary.
+Swad Link is a QR-gated cafe ordering and operations platform built with Next.js 14, FastAPI, PostgreSQL, Redis, Socket.io, and Cloudinary.
 
-Use this README for setup, demo deployment, and verification. Use [HOW_IT_WORKS.md](./HOW_IT_WORKS.md) for architecture and endpoint context. Use [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for a quick handoff before coding.
+Use this README for setup, demo deployment, and verification. Use [HOW_IT_WORKS.md](./HOW_IT_WORKS.md) for architecture and endpoint context. Use [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for a quick handoff before coding. Use [userflow.md](./userflow.md) for the current role-by-role product flows.
 
 ## Architecture Overview
 
-The platform uses a **QR-gated access model**: customers must scan a physical table QR code to enter any ordering flow. Direct URL access without a valid scan session is blocked by the `AuthLayout` middleware.
+The platform uses a **QR-gated access model**: customers must scan a physical table QR code to enter the ordering flow. Direct URL access without a valid scan session is blocked by the `AuthLayout` and customer layout guards.
 
-Three completely separate, role-isolated portals exist with distinct, obfuscated login URLs:
+Three role-isolated portals exist with distinct, obfuscated login URLs:
 
 | Portal | Login URL | Who |
 |---|---|---|
 | Customer | `/auth/login` (requires QR session) | Customers who scanned a table QR |
-| Himalayan Admin / Staff | `/himalayan-admin-x8f9a` | Cafe owners, admins, waiters, kitchen staff |
+| Himalayan Admin / Staff | `/himalayan-admin-x8f9a` | Cafe owners, admins, waiters, kitchen staff, cashiers |
 | Super Admin | `/suhfaksfndjsafkja` | Platform administrators only |
-
----
 
 ## Role Hierarchy
 
@@ -24,95 +22,113 @@ Three completely separate, role-isolated portals exist with distinct, obfuscated
 
 | Role | DB Value | Can Create | Portal |
 |---|---|---|---|
-| `CAFE_OWNER` | `cafe_owner` | Admins + all staff types | `/himalayan-admin-x8f9a` â†’ `/owner/*` |
-| `ADMIN` | `admin` | Staff, Waiter, Kitchen Staff (not other Admins) | `/himalayan-admin-x8f9a` â†’ `/admin/*` |
-| `STAFF` | `staff` | â€” | `/himalayan-admin-x8f9a` â†’ `/staff/*` |
-| `WAITER` | `waiter` | â€” | `/himalayan-admin-x8f9a` â†’ `/staff/*` |
-| `KITCHEN_STAFF` | `kitchen_staff` | â€” | `/himalayan-admin-x8f9a` â†’ `/staff/*` |
+| `CAFE_OWNER` | `cafe_owner` | Admins + all staff types | `/himalayan-admin-x8f9a` -> `/owner/*` |
+| `ADMIN` | `admin` | Staff, waiter, kitchen staff (not other admins) | `/himalayan-admin-x8f9a` -> `/admin/*` |
+| `STAFF` | `staff` | None | `/himalayan-admin-x8f9a` -> `/staff/*` |
+| `WAITER` | `waiter` | None | `/himalayan-admin-x8f9a` -> `/staff/*` |
+| `KITCHEN_STAFF` | `kitchen_staff` | None | `/himalayan-admin-x8f9a` -> `/staff/*` |
 
 ### Platform-level Roles
 
 | Role | DB Value | Can Create | Portal |
 |---|---|---|---|
-| `PLATFORM_ADMIN` | `platform_admin` | Anyone (all roles) | `/suhfaksfndjsafkja` â†’ `/super-admin/*` |
+| `PLATFORM_ADMIN` | `platform_admin` | Anyone (all roles) | `/suhfaksfndjsafkja` -> `/super-admin/*` |
 
 ### Customer Role
 
 | Role | DB Value | Access |
 |---|---|---|
-| `CUSTOMER` | `customer` | `/auth/login` (requires QR scan session) â†’ `/customer/*` |
-
----
+| `CUSTOMER` | `customer` | `/auth/login` (requires QR scan session) -> `/customer/*` |
 
 ## Demo Credentials
 
 All passwords: `demo1234`
 
 ```text
-Platform Admin:  admin@swadlink.com           â†’ /suhfaksfndjsafkja
-Cafe Owner:      owner@swadlink.com            â†’ /himalayan-admin-x8f9a
-Admin:           system@swadlink.com           â†’ /himalayan-admin-x8f9a
-Waiter:          waiter@swadlink.com           â†’ /himalayan-admin-x8f9a
-Kitchen Staff:   kitchen@swadlink.com          â†’ /himalayan-admin-x8f9a
-Customer:        customer.riya@swadlink.com    â†’ /auth/login (after QR scan)
+Platform Admin:  admin@swadlink.com         -> /suhfaksfndjsafkja
+Cafe Owner:      owner@swadlink.com         -> /himalayan-admin-x8f9a
+Admin:           system@swadlink.com        -> /himalayan-admin-x8f9a
+Waiter:          waiter@swadlink.com        -> /himalayan-admin-x8f9a
+Kitchen Staff:   kitchen@swadlink.com       -> /himalayan-admin-x8f9a
+Cashier:         cashier@swadlink.com       -> /himalayan-admin-x8f9a
+Customer:        customer.riya@swadlink.com -> /auth/login (after QR scan)
 ```
-
----
 
 ## Key Frontend Routes
 
-### Customer Portal (QR-gated â€” requires `swadlink_scan_session` cookie)
+### Public and Customer Entry
 
 | Route | Purpose |
 |---|---|
-| `/` | Landing page with "I'm at a CafÃ©" entry button |
-| `/qr-gate` | QR scanner page â€” camera-based scan or blocked access message |
+| `/` | Landing page with cafe acquisition, CTA to QR flow, and product overview |
+| `/qr-gate` | QR scanner page and blocked access fallback |
 | `/qr/[token]` | Resolves table QR token, sets session, redirects to login |
-| `/auth/login` | Customer login / register (blocked without QR session) |
-| `/auth/register` | Customer registration |
-| `/customer/dashboard` | Customer home â€” cafe info, order history, loyalty points |
-| `/customer/menu` | Full cafe menu with cart |
-| `/menu/cart` | Cart review before placing order |
-| `/menu/track/[id]` | Live order tracking screen |
+| `/menu` | Public browse entry that redirects into customer menu flow |
+| `/menu/browse` | Public browse shell that redirects into the logged-in menu experience |
 
-### Himalayan Cafe â€” Owner Portal (`/owner/*`)
+### Customer Portal (`/customer/*`)
+
+| Route | Purpose |
+|---|---|
+| `/customer/dashboard` | Customer home with cafe info, order history, loyalty, and entry points |
+| `/customer/menu` | Full cafe menu with cart and custom cafe branding |
+| `/customer/tables/[tableId]/menu` | Table-specific menu entry after QR scan |
+| `/customer/orders` | Customer order history and tracking links |
+| `/customer/track/[id]` | Live order tracking, waiter call, and order status updates |
+| `/customer/loyalty` | Loyalty points and reward history |
+| `/customer/complete-profile` | Profile completion step when required |
+
+### Himalayan Cafe Owner Portal (`/owner/*`)
 
 Accessible only to `CAFE_OWNER` after logging in via `/himalayan-admin-x8f9a`.
 
 | Route | Purpose |
 |---|---|
-| `/owner/dashboard` | Revenue, orders, payment mix, traffic charts |
+| `/owner/dashboard` | Revenue, orders, payment mix, and traffic charts |
+| `/owner/analytics` | Date-ranged reporting with previous-period comparison |
 | `/owner/menu` | Menu categories and items management |
-| `/owner/tables` | Table management with **live QR code display + download** |
-| `/owner/coupons` | Discount/coupon management |
-| `/owner/streaks` | Streak milestone configuration |
-| `/owner/reviews` | Review moderation and replies |
-| `/owner/inventory` | Ingredient inventory tracking |
-| `/owner/customers` | Customer directory and analytics (visits, spend, khata) |
+| `/owner/tables` | Table management with live QR code display, download, and regeneration |
+| `/owner/inventory` | Ingredient inventory, consumption, restock, and export |
+| `/owner/customers` | Customer CRM, khata, notes, and spend analytics |
 | `/owner/staff` | Staff management: create, role change, deactivate, reset password |
+| `/owner/reviews` | Review moderation and replies |
+| `/owner/loyalty` | Loyalty rules configuration |
+| `/owner/streaks` | Streak milestone configuration |
+| `/owner/coupons` | Discount and coupon management |
+| `/owner/cafes` | Cafe profile and branding settings |
+| `/owner/security` | Account and security actions |
 
-### Himalayan Cafe â€” Admin Portal (`/admin/*`)
+### Himalayan Cafe Admin Portal (`/admin/*`)
 
 Accessible to `ADMIN` and `CAFE_OWNER` after logging in via `/himalayan-admin-x8f9a`.
 
 | Route | Purpose |
 |---|---|
 | `/admin/dashboard` | Revenue summary and key metrics |
+| `/admin/analytics` | Reporting and performance overview |
 | `/admin/cafes` | Cafe profile editor |
 | `/admin/reviews` | Review moderation |
 | `/admin/loyalty` | Loyalty rules configuration |
-| `/admin/staff` | Staff management (cannot create other Admins) |
+| `/admin/staff` | Staff management, with admin-limited creation rules |
+| `/admin/menu` | Menu management |
+| `/admin/inventory` | Inventory operations |
+| `/admin/coupons` | Coupon management |
+| `/admin/customers` | Customer list and CRM-lite insights |
+| `/admin/streaks` | Streak configuration |
+| `/admin/tables` | Table operations |
+| `/admin/security` | Account and security actions |
 
 ### Staff Portal (`/staff/*`)
 
-Accessible to `STAFF`, `WAITER`, `KITCHEN_STAFF`, `ADMIN`, `CAFE_OWNER` after logging in via `/himalayan-admin-x8f9a`.
+Accessible to `STAFF`, `WAITER`, `KITCHEN_STAFF`, `ADMIN`, and `CAFE_OWNER` after logging in via `/himalayan-admin-x8f9a`.
 
 | Route | Purpose |
 |---|---|
-| `/staff/dashboard` | Staff shift overview |
+| `/staff/dashboard` | Shift overview and handoff notes |
 | `/staff/pos` | Point-of-sale order entry |
 | `/staff/orders` | Live order queue management |
-| `/staff/kitchen` | Kitchen order display system (KDS) |
+| `/staff/kitchen` | Kitchen display system |
+| `/staff/cashier` | Cashier workflow |
 
 ### Super Admin Portal (`/super-admin/*`)
 
@@ -121,11 +137,12 @@ Accessible only to `PLATFORM_ADMIN` after logging in via `/suhfaksfndjsafkja`.
 | Route | Purpose |
 |---|---|
 | `/super-admin/dashboard` | Platform-wide overview |
-| `/super-admin/cafes` | Multi-cafe management (future) |
-| `/super-admin/users` | Platform user management (future) |
-| `/super-admin/analytics` | Cross-cafe analytics (future) |
-
----
+| `/super-admin/cafes` | Cafe management |
+| `/super-admin/cafes/[id]` | Cafe detail and control page |
+| `/super-admin/users` | Platform user management |
+| `/super-admin/analytics` | Cross-cafe analytics |
+| `/super-admin/activity` | Platform audit log |
+| `/super-admin/subscriptions` | Platform subscription management |
 
 ## Backend API Summary
 
@@ -135,7 +152,7 @@ Core auth:
 - `POST /api/v1/auth/register-customer`
 - `POST /api/v1/auth/refresh`
 - `POST /api/v1/auth/logout`
-- `GET  /api/v1/auth/me`
+- `GET /api/v1/auth/me`
 
 Cafe and menu:
 
@@ -164,20 +181,26 @@ Loyalty and reviews:
 - `PATCH /api/v1/reviews/{id}/moderation`
 - `POST /api/v1/reviews/{id}/reply`
 
-Staff management (role-restricted):
+Staff management:
 
-- `GET /api/v1/staff` â€” list staff
-- `POST /api/v1/staff` â€” create (OWNER can create ADMIN; ADMIN cannot create ADMIN)
-- `PUT /api/v1/staff/{id}` â€” update role/details
-- `PATCH /api/v1/staff/{id}/deactivate` â€” deactivate account
-- `PATCH /api/v1/staff/{id}/unlock` â€” unlock locked account
-- `POST /api/v1/staff/{id}/reset-password` â€” generate setup link
+- `GET /api/v1/staff`
+- `POST /api/v1/staff`
+- `PUT /api/v1/staff/{id}`
+- `PATCH /api/v1/staff/{id}/deactivate`
+- `PATCH /api/v1/staff/{id}/unlock`
+- `POST /api/v1/staff/{id}/reset-password`
+- `GET /api/v1/staff/shift-summary`
+- `POST /api/v1/staff/handoff-notes`
 
 Customers and reports:
 
 - `GET/POST /api/v1/customers`
+- `GET /api/v1/customers/{id}/crm`
+- `PATCH /api/v1/customers/{id}/note`
+- `POST /api/v1/customers/{id}/charge`
+- `POST /api/v1/customers/{id}/payment`
 - `GET/POST/PUT/PATCH /api/v1/inventory`
-- `GET/PUT /api/v1/settings`
+- `GET /api/v1/inventory/export`
 - `GET /api/v1/reports/summary`
 - `GET /api/v1/reports/platform-summary`
 - `GET /api/v1/reports/payments`
@@ -192,40 +215,36 @@ Backend base:
 - Health check: `/health`
 - WebSocket: `/socket.io`
 
----
-
 ## Important Implementation Files
 
 Backend:
 
-- `backend/app/models/domain.py` â€” SQLAlchemy models and enums (UserRole, TableStatus, etc.)
-- `backend/app/core/security.py` â€” JWT cookies, CSRF, role guards (`require_cafe_manager`, `require_cafe_owner`, etc.)
-- `backend/app/api/v1/staff.py` â€” Role-aware staff CRUD with Owner > Admin > Staff hierarchy
-- `backend/app/api/v1/auth.py` â€” Login, register, refresh, logout, Google OAuth
-- `backend/app/services/loyalty.py` â€” Loyalty earn, preview, redeem, reversal
-- `backend/seed.py` â€” Idempotent demo seed (cafe profile, users, menus, tables, orders, customers, reviews, inventory, loyalty)
+- `backend/app/models/domain.py` - SQLAlchemy models and enums
+- `backend/app/core/security.py` - JWT cookies, CSRF, and role guards
+- `backend/app/api/v1/staff.py` - Role-aware staff CRUD
+- `backend/app/api/v1/auth.py` - Login, register, refresh, logout, Google OAuth
+- `backend/app/services/loyalty.py` - Loyalty earn, preview, redeem, reversal
+- `backend/seed.py` - Idempotent demo seed
 
 Frontend:
 
-- `frontend/middleware.ts` â€” JWT role-based routing (blocks wrong roles per portal)
-- `frontend/app/auth/layout.tsx` â€” QR session guard (redirects to `/qr-gate` without scan session)
-- `frontend/app/suhfaksfndjsafkja/page.tsx` â€” Obfuscated Super Admin login entry
-- `frontend/app/himalayan-admin-x8f9a/page.tsx` â€” Obfuscated cafe staff login entry
-- `frontend/app/owner/layout.tsx` â€” Owner portal layout with mobile drawer
-- `frontend/app/admin/layout.tsx` â€” Admin portal layout with mobile drawer
-- `frontend/app/staff/layout.tsx` â€” Staff portal layout with mobile drawer + WebSocket alerts
-- `frontend/app/super-admin/layout.tsx` â€” Super Admin layout with mobile drawer
-- `frontend/app/owner/tables/page.tsx` â€” QR code display, download, and regeneration
-- `frontend/app/owner/staff/page.tsx` â€” Staff management UI (Owner view: all roles)
-- `frontend/app/admin/staff/page.tsx` â€” Staff management UI (Admin view: staff-only creation)
-- `frontend/app/owner/customers/page.tsx` â€” Customer analytics dashboard
-- `frontend/components/StaffManagement.tsx` â€” Shared staff management component
-- `frontend/lib/services/*.ts` â€” Typed API clients (auth, staff, customers, loyalty, qr, etc.)
-- `frontend/lib/qrSession.ts` â€” QR session read/write helpers
-- `frontend/lib/api.ts` â€” Axios client with CSRF header and refresh retry
-- `frontend/store/authStore.ts`, `frontend/store/cartStore.ts` â€” Zustand client state
-
----
+- `frontend/middleware.ts` - JWT role-based routing
+- `frontend/app/auth/layout.tsx` - QR session guard
+- `frontend/app/suhfaksfndjsafkja/page.tsx` - Obfuscated Super Admin login entry
+- `frontend/app/himalayan-admin-x8f9a/page.tsx` - Obfuscated cafe staff login entry
+- `frontend/app/owner/layout.tsx` - Owner portal layout
+- `frontend/app/admin/layout.tsx` - Admin portal layout
+- `frontend/app/staff/layout.tsx` - Staff portal layout with WebSocket alerts
+- `frontend/app/super-admin/layout.tsx` - Super Admin layout
+- `frontend/app/owner/tables/page.tsx` - QR code display, download, and regeneration
+- `frontend/app/owner/staff/page.tsx` - Staff management UI
+- `frontend/app/admin/staff/page.tsx` - Staff management UI with admin limits
+- `frontend/app/owner/customers/page.tsx` - Customer CRM and analytics
+- `frontend/components/StaffManagement.tsx` - Shared staff management component
+- `frontend/lib/services/*.ts` - Typed API clients
+- `frontend/lib/qrSession.ts` - QR session helpers
+- `frontend/lib/api.ts` - Axios client with CSRF and refresh retry
+- `frontend/store/authStore.ts`, `frontend/store/cartStore.ts` - Zustand client state
 
 ## Required Secrets
 
@@ -263,25 +282,23 @@ JWT_SECRET_KEY=same-value-as-backend-for-next-middleware
 Generate a Fernet key:
 
 ```powershell
-cd D:\actual_product\swadlink\backend
+cd D:\actual_product\cafepro-nepal\backend
 .\venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
-
----
 
 ## Local Setup
 
 Docker:
 
 ```powershell
-cd D:\actual_product\swadlink
+cd D:\actual_product\cafepro-nepal
 docker compose up --build
 ```
 
 Backend manually:
 
 ```powershell
-cd D:\actual_product\swadlink\backend
+cd D:\actual_product\cafepro-nepal\backend
 py -3.11 -m venv venv
 .\venv\Scripts\python.exe -m pip install --upgrade pip
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -290,12 +307,10 @@ py -3.11 -m venv venv
 .\venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-The demo seed is idempotent for core cafe/users/menu rows and creates realistic activity for dashboards. To reset, drop & recreate the DB schema, run `alembic upgrade head`, then `python seed.py`.
-
 Frontend manually:
 
 ```powershell
-cd D:\actual_product\swadlink\frontend
+cd D:\actual_product\cafepro-nepal\frontend
 npm install
 npm run dev
 ```
@@ -305,25 +320,22 @@ Open:
 - Frontend: `http://localhost:3000`
 - Backend health: `http://localhost:8000/health`
 
----
-
 ## Verification Commands
 
 Backend:
 
 ```powershell
-cd D:\actual_product\swadlink\backend
-.\venv\Scripts\python.exe -B -c "import ast, pathlib; files=list(pathlib.Path('app').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in files]; print('parsed', len(files))"
-.\venv\Scripts\python.exe -B -c "from sqlalchemy.orm import configure_mappers; from app.models.domain import Base; configure_mappers(); print('mappers ok', len(Base.metadata.tables)); from app.main import app; print('routes', len(app.routes))"
-.\venv\Scripts\python.exe -m alembic upgrade head
+cd D:\actual_product\cafepro-nepal\backend
+pytest tests/test_contract_flows.py tests/test_reports_controller.py tests/test_platform_controller.py tests/test_seed_regression.py tests/test_cleanup_invariants.py
 ```
 
 Frontend:
 
 ```powershell
-cd D:\actual_product\swadlink\frontend
+cd D:\actual_product\cafepro-nepal\frontend
 npm run typecheck
 npm run build
+npm run perf:check
 ```
 
 If Next prints webpack cache restore warnings, clear stale cache:
@@ -331,8 +343,6 @@ If Next prints webpack cache restore warnings, clear stale cache:
 ```powershell
 Remove-Item -LiteralPath .next\cache -Recurse -Force
 ```
-
----
 
 ## Production Checklist
 
@@ -343,22 +353,18 @@ Remove-Item -LiteralPath .next\cache -Recurse -Force
 - Generate and store `ENCRYPTION_KEY`; do not rotate it without decrypting/re-encrypting sensitive settings.
 - Run Alembic migrations before exposing the app.
 - Seed or create the first platform admin securely.
-- Configure Cloudinary signed uploads with the API secret only on backend.
-- Verify cookies are `Secure`, `httpOnly` where intended, and production-compatible.
+- Configure Cloudinary signed uploads with the API secret only on the backend.
+- Verify cookies are `Secure` and `httpOnly` where intended.
 - Verify `/super-admin/*` is blocked for all non-`PLATFORM_ADMIN` roles.
 - Verify `/himalayan-admin-x8f9a` rejects customers and `PLATFORM_ADMIN` attempting staff login.
 - Verify `/auth/login` redirects to `/qr-gate` when no scan session cookie exists.
 - Verify QR code images display and download correctly on `/owner/tables`.
 - Verify staff creation role restrictions: ADMIN cannot promote to ADMIN; only OWNER can.
 
----
-
 ## Known Follow-Up Work
 
 - End-to-end tests with seeded database.
 - Receipt/PDF export.
 - End-of-day close-out workflow.
-- More complete report date filters and named item joins in item-revenue reports.
-- Super Admin: build out actual cafes, users, and analytics pages (currently placeholder).
+- Super Admin: build out any remaining management pages that are still placeholders.
 - Add future cafes by generating new unique login URLs following the `/himalayan-admin-x8f9a` pattern.
-

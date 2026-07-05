@@ -1,19 +1,27 @@
 import secrets
 import uuid
+from datetime import datetime, time, timedelta, UTC
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import CAFE_STAFF_ROLES, STAFF_MANAGED_ROLES, hash_password, hash_token, require_cafe_manager, require_cafe_owner, user_has_role, user_is_platform_admin
-from app.models.domain import AuditStatus, User, UserRole
-from app.schemas.admin import StaffAnalyticsPermission, StaffCreate, StaffCreateResponse, StaffResponse, StaffUpdate
+from app.core.security import CAFE_STAFF_ROLES, STAFF_MANAGED_ROLES, hash_password, hash_token, require_cafe_manager, require_cafe_owner, require_staff, user_has_role, user_is_platform_admin
+from app.models.domain import AuditLog, AuditStatus, Order, OrderItem, OrderStatus, PaymentStatus, User, UserRole
+from app.schemas.admin import CustomerCrmOrderResponse, StaffAnalyticsPermission, StaffCreate, StaffCreateResponse, StaffHandoffNoteCreate, StaffHandoffNoteResponse, StaffResponse, StaffShiftSummaryResponse, StaffUpdate
 from app.utils.audit import write_audit_log
 
 router = APIRouter(prefix="/staff", tags=["staff"])
+
+
+def _today_window() -> tuple[datetime, datetime]:
+    now = datetime.now(UTC)
+    start = datetime.combine(now.date(), time.min, tzinfo=UTC)
+    return start, now
 
 
 @router.get("", response_model=list[StaffResponse])
@@ -22,6 +30,106 @@ async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(re
     if not user_is_platform_admin(user):
         query = query.where(User.role.in_(list(CAFE_STAFF_ROLES)))
     return (await db.execute(query)).scalars().all()
+
+
+@router.get("/shift-summary", response_model=StaffShiftSummaryResponse)
+async def get_shift_summary(db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> StaffShiftSummaryResponse:
+    start, end = _today_window()
+    totals = (
+        await db.execute(
+            select(
+                func.count(Order.id),
+                func.count(Order.id).filter(Order.status == OrderStatus.completed),
+                func.count(Order.id).filter(Order.status.in_([OrderStatus.pending, OrderStatus.confirmed])),
+                func.count(Order.id).filter(Order.status == OrderStatus.ready),
+                func.count(Order.id).filter(Order.status == OrderStatus.preparing),
+                func.coalesce(func.sum(Order.grand_total).filter(Order.payment_status == PaymentStatus.paid), 0),
+                func.coalesce(func.avg(Order.grand_total).filter(Order.payment_status == PaymentStatus.paid), 0),
+            )
+            .where(Order.cafe_id == user.cafe_id, Order.created_at >= start, Order.created_at <= end)
+        )
+    ).one()
+
+    latest_order_rows = (
+        await db.execute(
+            select(
+                Order.id,
+                Order.created_at,
+                Order.grand_total,
+                Order.status,
+                Order.payment_status,
+                func.count(OrderItem.id).label("item_count"),
+            )
+            .outerjoin(OrderItem, OrderItem.order_id == Order.id)
+            .where(Order.cafe_id == user.cafe_id, Order.created_at >= start, Order.created_at <= end)
+            .group_by(Order.id)
+            .order_by(Order.created_at.desc())
+            .limit(5)
+        )
+    ).all()
+    latest_orders = [
+        CustomerCrmOrderResponse(
+            id=row.id,
+            created_at=row.created_at,
+            grand_total=row.grand_total,
+            status=row.status.value,
+            payment_status=row.payment_status.value,
+            item_count=int(row.item_count or 0),
+        )
+        for row in latest_order_rows
+    ]
+
+    notes_rows = (
+        await db.execute(
+            select(AuditLog.new_value, AuditLog.created_at, User.name, AuditLog.actor_role)
+            .outerjoin(User, User.id == AuditLog.actor_id)
+            .where(
+                AuditLog.resource_type == "shift_handoff",
+                AuditLog.resource_id == str(user.cafe_id),
+                AuditLog.action == "staff.handoff_note_created",
+                AuditLog.status == AuditStatus.success,
+            )
+            .order_by(AuditLog.created_at.desc())
+            .limit(6)
+        )
+    ).all()
+    notes = [
+        StaffHandoffNoteResponse(
+            actor_name=row.name,
+            actor_role=row.actor_role,
+            note=((row.new_value or {}).get("note") if isinstance(row.new_value, dict) else "") or "",
+            created_at=row.created_at,
+        )
+        for row in notes_rows
+    ]
+
+    return StaffShiftSummaryResponse(
+        today_orders=int(totals[0] or 0),
+        completed_orders=int(totals[1] or 0),
+        pending_orders=int(totals[2] or 0),
+        ready_orders=int(totals[3] or 0),
+        preparing_orders=int(totals[4] or 0),
+        today_revenue=Decimal(str(totals[5] or '0.00')),
+        average_ticket=Decimal(str(totals[6] or '0.00')),
+        latest_orders=latest_orders,
+        notes=notes,
+    )
+
+
+@router.post("/handoff-notes", response_model=StaffShiftSummaryResponse)
+async def create_handoff_note(request: Request, payload: StaffHandoffNoteCreate, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> StaffShiftSummaryResponse:
+    await write_audit_log(
+        db,
+        request=request,
+        action="staff.handoff_note_created",
+        status=AuditStatus.success,
+        actor=user,
+        resource_type="shift_handoff",
+        resource_id=str(user.cafe_id),
+        new_value={"note": payload.note},
+    )
+    await db.commit()
+    return await get_shift_summary(db, user)
 
 
 @router.post("", response_model=StaffCreateResponse)
@@ -57,8 +165,6 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
     staff = await db.get(User, staff_id)
     if not staff or (staff.cafe_id != admin.cafe_id and not user_is_platform_admin(admin)):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
-    # A cafe manager (admin) may not edit the owner or peer admins — only owners
-    # and platform admins can. Self-edits are always allowed.
     if (
         staff.id != admin.id
         and user_has_role(staff, frozenset({UserRole.cafe_owner, UserRole.admin}))
