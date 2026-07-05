@@ -6,7 +6,6 @@ import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search, Zap } from 'lucide-react';
 import { submitCafeRequest } from '@/lib/services/cafeRequestService';
-import { BrandLogo } from '@/components/shared';
 
 type ErrorShape = { response?: { status?: number; data?: { error?: { message?: string }; detail?: { message?: string } } } };
 type LatLng = { lat: number; lng: number };

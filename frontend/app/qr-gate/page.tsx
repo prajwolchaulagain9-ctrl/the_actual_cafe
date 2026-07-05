@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, Camera, Coffee, Loader2, QrCode } from 'lucide-react';
 import api from '@/lib/api';
 import { storeScanSession } from '@/lib/qrSession';
-import { BrandLogo } from '@/components/shared';
 
 type ScanState = 'idle' | 'requesting' | 'scanning' | 'processing' | 'error';
 
