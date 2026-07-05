@@ -523,7 +523,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     </div>
                   </div>
                   <a
-                    href={`/menu/track/${lastOrder.id}`}
+                    href={`/customer/track/${lastOrder.id}`}
                     className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm" style={primaryButtonStyle}
                   >
                     Track Order

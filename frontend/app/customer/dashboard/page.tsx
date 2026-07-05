@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { LogOut, Flame, UtensilsCrossed, ChevronRight, Navigation, MapPin, Gift } from 'lucide-react';
-import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
+import { getPublicMenu, type CafePublic } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
 import { getMyLoyalty, type LoyaltySummary } from '@/lib/services/loyaltyService';
 import { logout as logoutRequest } from '@/lib/services/authService';
@@ -38,7 +38,7 @@ export default function CustomerDashboardPage() {
   const router = useRouter();
   const { logout } = useAuthStore();
 
-  const [cafe, setCafe] = useState<CafeProfile | null>(null);
+  const [cafe, setCafe] = useState<CafePublic | null>(null);
   const [customerName, setCustomerName] = useState<string | null>(null);
   const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
   const [streak, setStreak] = useState<StreakData | null>(null);
@@ -46,12 +46,13 @@ export default function CustomerDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const qrSession = getScanSession();
+
     Promise.all([
-      getCafeProfile().catch(() => null),
+      qrSession ? getPublicMenu(qrSession.tableId).then((menu) => menu.cafe).catch(() => null) : Promise.resolve(null),
       getMe()
         .then(async (user) => {
           if (user.role !== 'customer') return null;
-          const qrSession = getScanSession();
           if (qrSession) {
             await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
             // Do NOT clear the session — CustomerLayout checks it on every navigation.
@@ -147,7 +148,7 @@ export default function CustomerDashboardPage() {
                 <p className="text-white/80 text-xs capitalize mt-0.5">{activeOrders[0].status}</p>
               </div>
               <Link
-                href={`/menu/track/${activeOrders[0].id}`}
+                href={`/customer/track/${activeOrders[0].id}`}
                 className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white rounded-xl px-4 py-2.5 text-sm font-bold transition-colors"
               >
                 <Navigation size={14} />

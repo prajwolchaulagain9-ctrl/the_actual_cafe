@@ -356,13 +356,13 @@ export default function TrackPage({ params }: { params: { id: string } }) {
             <textarea
               value={reviewText}
               onChange={(event) => setReviewText(event.target.value)}
-              placeholder="Leave a comment (optional)..."
+              placeholder="Share at least a few words about your order..."
               className="w-full h-[80px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-4"
             />
 
             <button
               onClick={submitReview}
-              disabled={reviewing || !reviewText.trim()}
+              disabled={reviewing || reviewText.trim().length < 3}
               className="w-full h-[48px] bg-ink text-white rounded-xl font-semibold text-sm active:bg-ink/80 transition-colors disabled:opacity-60"
             >
               {reviewing ? 'Submitting...' : 'Submit Review'}

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clock, Navigation, ReceiptText, RotateCcw, ShoppingBag } from 'lucide-react';
+import { Clock, Navigation, ReceiptText, RotateCcw, ShoppingBag, Star } from 'lucide-react';
 import { LoadingSkeleton, PriceTag, StatusBadge } from '@/components/shared';
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { useCartStore } from '@/store/cartStore';
@@ -124,6 +124,7 @@ export default function CustomerOrdersPage() {
           <div className="space-y-3">
             {visibleOrders.map((order) => {
               const active = ACTIVE_STATUSES.includes(order.status);
+              const reviewEligible = ['served', 'billed', 'completed'].includes(order.status);
               return (
                 <div
                   key={order.id}
@@ -184,13 +185,15 @@ export default function CustomerOrdersPage() {
                         <RotateCcw size={13} />
                         Reorder
                       </button>
-                      {active && (
+                      {(active || reviewEligible) && (
                         <Link
-                          href={`/menu/track/${order.id}`}
-                          className="flex items-center gap-1.5 bg-saffron text-white rounded-xl px-3 py-2 text-sm font-semibold"
+                          href={`/customer/track/${order.id}`}
+                          className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold ${
+                            reviewEligible ? 'bg-forest text-white' : 'bg-saffron text-white'
+                          }`}
                         >
-                          <Navigation size={13} />
-                          Track
+                          {reviewEligible ? <Star size={13} /> : <Navigation size={13} />}
+                          {reviewEligible ? 'Review' : 'Track'}
                         </Link>
                       )}
                     </div>

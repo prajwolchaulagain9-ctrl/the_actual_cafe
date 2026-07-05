@@ -41,7 +41,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
   const navItems = useMemo(() => [
     { label: 'Menu', icon: Home, path: currentCafeMenuPath },
     { label: 'Cart', icon: ShoppingBag, path: '/menu/cart', badge: cartCount },
-    { label: 'Track', icon: Timer, path: lastOrderId ? `/menu/track/${lastOrderId}` : null, disabled: !lastOrderId },
+    { label: 'Track', icon: Timer, path: lastOrderId ? `/customer/track/${lastOrderId}` : null, disabled: !lastOrderId },
   ], [cartCount, currentCafeMenuPath, lastOrderId]);
 
   return (

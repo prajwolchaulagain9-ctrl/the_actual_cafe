@@ -8,7 +8,7 @@ import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
 // Pages a logged-in customer can access without an active QR session
-const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', COMPLETE_PROFILE_ROUTE];
+const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/track', COMPLETE_PROFILE_ROUTE];
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();

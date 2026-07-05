@@ -63,7 +63,7 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
         <Gift size={17} />
       </Link>
       {lastOrderId && (
-        <Link href={`/menu/track/${lastOrderId}`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
+        <Link href={`/customer/track/${lastOrderId}`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
           Track
         </Link>
       )}

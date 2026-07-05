@@ -1,15 +1,33 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, UtensilsCrossed, ReceiptText, Gift } from 'lucide-react';
 import { getScanSession } from '@/lib/qrSession';
+import { getMyLoyalty } from '@/lib/services/loyaltyService';
 
 export default function CustomerBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const [points, setPoints] = useState<number | null>(null);
 
-  // Resolve the menu destination — use table-specific URL when a QR session is active
+  useEffect(() => {
+    let cancelled = false;
+
+    getMyLoyalty()
+      .then((summary) => {
+        if (!cancelled) setPoints(summary.balance);
+      })
+      .catch(() => {
+        if (!cancelled) setPoints(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
   const menuHref = (() => {
     const session = getScanSession();
     return session ? `/customer/tables/${session.tableId}/menu` : null;
@@ -38,6 +56,7 @@ export default function CustomerBottomNav() {
           const active =
             pathname === href ||
             (label === 'Menu' && (pathname.startsWith('/customer/menu') || pathname.startsWith('/customer/tables'))) ||
+            (label === 'Orders' && pathname.startsWith('/customer/track')) ||
             (label !== 'Menu' && label !== 'Home' && pathname.startsWith(href));
           return (
             <Link
@@ -52,7 +71,14 @@ export default function CustomerBottomNav() {
               {active && (
                 <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-full bg-saffron" />
               )}
-              <Icon size={22} strokeWidth={active ? 2.5 : 1.75} aria-hidden="true" />
+              <span className="relative">
+                <Icon size={22} strokeWidth={active ? 2.5 : 1.75} aria-hidden="true" />
+                {label === 'Rewards' && points !== null && points > 0 && (
+                  <span className="absolute -top-2 -right-4 min-w-7 rounded-full bg-saffron px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
+                    {points > 999 ? '999+' : points}
+                  </span>
+                )}
+              </span>
               <span className="text-[10px] font-bold tracking-wide leading-none">{label}</span>
             </Link>
           );
