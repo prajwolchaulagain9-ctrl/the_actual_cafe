@@ -29,15 +29,17 @@ export default function Navbar() {
         initial={{ y: -72, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          scrolled
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled
             ? 'backdrop-blur-xl bg-white/90 border-b border-[#F0E3CC] shadow-sm'
             : 'bg-transparent'
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center shrink-0">
-            <img src="/logo.png" alt="Swad Link" className="h-10 md:h-12 w-auto object-contain" />
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#92400E] flex items-center justify-center text-white font-bold text-xs shadow-md shadow-[#92400E]/20 font-satoshi">
+              SL
+            </div>
+            <span className="font-satoshi font-bold text-[#44260F] text-lg tracking-tight">Swad Link</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
