@@ -126,6 +126,7 @@ const navSections = [
     items: [
       { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes',  feature: 'menu' },
       { label: 'Staff',        icon: UserCog,   path: '/owner/staff',  feature: 'staff' },
+      { label: 'Change Password', icon: Lock, path: '/owner/security' },
     ],
   },
 ];
@@ -178,8 +179,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     router.push(logoutRouteForRole(role, cafeLoginToken));
   };
 
-  const handleNavClick = (path: string, feature: string, label: string) => {
-    if (!canUseFeature(planTier, feature)) {
+  const handleNavClick = (path: string, feature: string | undefined, label: string) => {
+    if (feature && !canUseFeature(planTier, feature)) {
       const needsTier = UPGRADE_TIER[feature] ?? 'growth';
       setUpgradeModal({ label, tier: needsTier });
       setMobileOpen(false);
@@ -219,9 +220,9 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             </p>
             <div className="flex flex-col gap-0.5">
               {section.items.map((item) => {
-                const locked   = !canUseFeature(planTier, item.feature);
+                const locked   = item.feature ? !canUseFeature(planTier, item.feature) : false;
                 const isActive = pathname.startsWith(item.path);
-                const reqTier  = UPGRADE_TIER[item.feature];
+                const reqTier  = item.feature ? UPGRADE_TIER[item.feature] : undefined;
 
                 return (
                   <button
