@@ -5,11 +5,8 @@ export default function Footer() {
     <footer className="bg-[#FBF1DF] border-t border-[#F0E3CC]">
       <div className="max-w-7xl mx-auto px-5 md:px-10 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
         {/* Logo */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-[#92400E] flex items-center justify-center text-white font-bold text-[10px] font-satoshi shadow-md shadow-[#92400E]/20">
-            SL
-          </div>
-          <span className="font-satoshi font-bold text-[#44260F] text-sm tracking-tight">Swad Link</span>
+        <div className="flex items-center">
+          <img src="/logo.png" alt="Swad Link" className="h-8 w-auto object-contain grayscale opacity-80" />
         </div>
 
         {/* Nav links */}

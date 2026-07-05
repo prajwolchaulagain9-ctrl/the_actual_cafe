@@ -57,6 +57,7 @@ from app.services.email import (
     send_cafe_request_admin_notification,
 )
 from app.utils.audit import write_audit_log
+from app.utils.urls import get_public_frontend_origin
 from app.utils.background import fire_and_forget
 from app.utils.plans import can_use_feature, days_remaining, sync_plan_status, trial_expires_at
 
@@ -451,7 +452,7 @@ async def submit_cafe_request(
     await db.commit()
     await db.refresh(cafe_request)
 
-    review_url = f"{settings.frontend_url.rstrip('/')}/super-admin/cafes"
+    review_url = f"{get_public_frontend_origin(settings, request=request)}/super-admin/cafes"
     if settings.platform_admin_email:
         fire_and_forget(
             send_cafe_request_admin_notification(

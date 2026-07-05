@@ -36,6 +36,7 @@ PAID_STATUSES = [OrderStatus.completed, OrderStatus.billed]
 from app.schemas.cafes import CafeApproveRequest, CafeRejectRequest, CafeRegisterResponse, CafeRequestResponse
 from app.services.email import send_cafe_approval_email, send_cafe_rejection_email
 from app.utils.audit import write_audit_log
+from app.utils.urls import get_public_frontend_origin
 from app.utils.background import fire_and_forget
 from app.utils.plans import days_remaining, extend_plan, sync_plan_status, trial_expires_at, PLAN_TIERS
 
@@ -135,7 +136,7 @@ async def approve_cafe_request(
     )
     await db.commit()
 
-    login_url = f"{settings.frontend_url.rstrip('/')}/cafe/{admin_login_token}"
+    login_url = f"{get_public_frontend_origin(settings, request=request)}/cafe/{admin_login_token}"
     fire_and_forget(
         send_cafe_approval_email(
             to_email=cafe_request.owner_email,
@@ -440,6 +441,7 @@ async def toggle_cafe_active(
 
 @router.post("/cafes/{cafe_id}/resend-welcome", status_code=status.HTTP_200_OK)
 async def resend_welcome_email(
+    request: Request,
     cafe_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_platform_admin),
@@ -451,7 +453,7 @@ async def resend_welcome_email(
     owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
     if not owner:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe owner not found."})
-    login_url = f"{settings.frontend_url.rstrip('/')}/cafe/{cafe.admin_login_token}"
+    login_url = f"{get_public_frontend_origin(settings, request=request)}/cafe/{cafe.admin_login_token}"
     fire_and_forget(
         send_cafe_approval_email(
             to_email=owner.email,

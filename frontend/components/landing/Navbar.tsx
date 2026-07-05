@@ -36,11 +36,8 @@ export default function Navbar() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-[#92400E] flex items-center justify-center text-white font-bold text-xs shadow-md shadow-[#92400E]/20 font-satoshi">
-              SL
-            </div>
-            <span className="font-satoshi font-bold text-[#44260F] text-lg tracking-tight">Swad Link</span>
+          <Link href="/" className="flex items-center shrink-0">
+            <img src="/logo.png" alt="Swad Link" className="h-10 md:h-12 w-auto object-contain" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
