@@ -38,6 +38,7 @@ import {
 
 } from '@/lib/services/cafeService';
 
+import Image from 'next/image';
 import { ImageUploadField } from '@/components/shared';
 
 import { canUseFeature } from '@/lib/planFeatures';
@@ -184,9 +185,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
               {form.image_url ? (
 
-                // eslint-disable-next-line @next/next/no-img-element
-
-                <img src={form.image_url} alt={form.name || 'Cafe cover'} className="w-full h-full object-cover" />
+                <Image src={form.image_url} alt={form.name || 'Cafe cover'} fill className="object-cover" sizes="(max-width: 360px) 360px, 100vw" />
 
               ) : (
 
@@ -212,9 +211,7 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
                 <div className={`absolute top-3 left-3 w-10 h-10 overflow-hidden border-2 border-white ${radius}`}>
 
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-
-                  <img src={form.logo_url} alt="Cafe logo" className="w-full h-full object-cover" />
+                  <Image src={form.logo_url} alt="Cafe logo" fill className="object-cover" sizes="40px" />
 
                 </div>
 

@@ -2,7 +2,7 @@
 
 import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
-import { Building2, ChefHat, MonitorCog, ScanLine, ShieldCheck } from 'lucide-react';
+import { Building2, ChefHat, MonitorCog, ScanLine } from 'lucide-react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
