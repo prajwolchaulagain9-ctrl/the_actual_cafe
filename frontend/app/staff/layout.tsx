@@ -5,6 +5,7 @@ import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, 
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { StaffNotificationProvider, useStaffNotifications } from '@/components/staff/StaffNotificationProvider';
+import { BrandLogo } from '@/components/shared';
 
 export default function StaffLayout({ children }: { children: ReactNode }) {
   return (

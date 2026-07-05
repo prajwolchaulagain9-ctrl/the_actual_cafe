@@ -1,11 +1,12 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Coffee, Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog, Lock } from 'lucide-react';
+import { Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog, Lock } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logout as logoutRequest } from '@/lib/services/authService';
 import { logoutRouteForRole } from '@/lib/routes';
 import PlanBanner from '@/components/shared/PlanBanner';
+import { BrandLogo } from '@/components/shared';
 import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
 
@@ -69,9 +70,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const Logo = () => (
     <div className="flex items-center gap-3">
-      <div className="w-9 h-9 bg-forest rounded-xl flex items-center justify-center shrink-0">
-        <Coffee size={18} className="text-white" />
-      </div>
+      <BrandLogo size="sm" showText={false} />
       <div className="flex flex-col leading-tight">
         <span className="font-fraunces font-bold text-ink text-base leading-none">Swad Link</span>
         <span className="text-[11px] text-forest font-semibold uppercase tracking-widest leading-none mt-0.5">Admin Portal</span>

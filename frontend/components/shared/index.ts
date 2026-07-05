@@ -21,3 +21,5 @@ export { default as Textarea } from './Textarea';
 export { default as Modal } from './Modal';
 export { default as FeatureGate } from './FeatureGate';
 export { default as ManagePlanModal } from './ManagePlanModal';
+
+export { default as BrandLogo } from './BrandLogo';

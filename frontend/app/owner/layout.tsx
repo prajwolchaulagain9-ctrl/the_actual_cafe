@@ -5,11 +5,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
-  Lock, ArrowRight, CheckCircle2, Coffee,
+  Lock, ArrowRight, CheckCircle2,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import PlanBanner from '@/components/shared/PlanBanner';
+import { BrandLogo } from '@/components/shared';
 import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
 import { PLAN_SIDEBAR_CHIP, TIER_INCLUDES, TIER_PRICES, TIER_STYLE } from '@/lib/display';
@@ -195,9 +196,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   // ── Logo ──
   const Logo = () => (
     <div className="flex items-center gap-3">
-      <div className="w-9 h-9 bg-saffron rounded-xl flex items-center justify-center shrink-0 shadow-sm">
-        <Coffee size={17} className="text-white" />
-      </div>
+      <BrandLogo size="sm" showText={false} />
       <div className="flex flex-col leading-none">
         <span className="font-fraunces font-bold text-ink text-[15px] leading-none">
           {plan?.name ?? 'Swad Link'}

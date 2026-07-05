@@ -9,6 +9,7 @@ import { getMe, registerCustomer, type UserResponse } from '@/lib/services/authS
 import { useAuthStore } from '@/store/authStore';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { apiOrigin } from '@/lib/url';
+import { BrandLogo } from '@/components/shared';
 
 type AuthError = {
   response?: {

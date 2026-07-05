@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { MapPin } from 'lucide-react';
-import { ThemeToggle } from '@/components/shared';
+import { BrandLogo, ThemeToggle } from '@/components/shared';
 import { useCartStore } from '@/store/cartStore';
 
 export default function LandingPage() {

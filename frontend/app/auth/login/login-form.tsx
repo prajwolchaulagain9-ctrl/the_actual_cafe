@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, Lock, Loader2, AlertCircle, User, ChefHat } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { RoleChip } from '@/components/shared';
+import { BrandLogo, RoleChip } from '@/components/shared';
 import { login, getMe, type UserResponse } from '@/lib/services/authService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { apiOrigin } from '@/lib/url';

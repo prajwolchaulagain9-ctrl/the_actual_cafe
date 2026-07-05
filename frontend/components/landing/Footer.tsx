@@ -1,5 +1,7 @@
 'use client';
 
+import { BrandLogo } from '@/components/shared';
+
 export default function Footer() {
   return (
     <footer className="bg-[#FBF1DF] border-t border-[#F0E3CC]">
