@@ -55,7 +55,16 @@ export async function deleteDiscount(id: string): Promise<{ message: string }> {
   return res.data;
 }
 
-export async function validateDiscount(code: string, orderTotal: number): Promise<DiscountValidateResult> {
-  const res = await api.post('/discounts/validate', { code, order_total: orderTotal });
+export async function validateDiscount(
+  code: string,
+  orderTotal: number,
+  context?: { cafeId?: string | null; tableId?: string | null },
+): Promise<DiscountValidateResult> {
+  const res = await api.post('/discounts/validate', {
+    code,
+    order_total: orderTotal,
+    cafe_id: context?.cafeId || undefined,
+    table_id: context?.tableId || undefined,
+  });
   return res.data;
 }

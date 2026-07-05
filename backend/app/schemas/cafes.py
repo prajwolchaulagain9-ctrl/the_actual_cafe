@@ -213,6 +213,7 @@ class CafeProfileResponse(BaseModel):
 
 
 class CafePublicResponse(BaseModel):
+    id: uuid.UUID
     name: str
     name_ne: str | None = None
     description: str | None = None

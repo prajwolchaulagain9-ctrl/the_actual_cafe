@@ -160,7 +160,7 @@ function printBill(order: OrderResponse, cafe: CafeProfile) {
 
 export default function CashierPage() {
   const [orders, setOrders]   = useState<OrderResponse[]>([]);
-  const [cafe, setCafe]       = useState<CafeProfile>({ name: 'Our Cafe', address: null, phone: null, description: null, image_url: null });
+  const [cafe, setCafe]       = useState<CafeProfile>({ id: 'fallback-cafe', name: 'Our Cafe', address: null, phone: null, description: null, image_url: null, logo_url: null });
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [toast, setToast]       = useState<{ msg: string; type: ToastType } | null>(null);

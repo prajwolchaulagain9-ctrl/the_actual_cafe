@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, CheckCircle2, Clock, Loader2, Bell } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, Clock, Loader2, Bell, MessageSquare } from 'lucide-react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { io } from 'socket.io-client';
@@ -30,6 +30,13 @@ const stageByStatus: Record<OrderStatus, number> = {
   completed: 4,
   cancelled: 0,
 };
+
+function extractReviewError(error: unknown): { message: string; code?: string } {
+  const detail = (error as { response?: { data?: { detail?: string | { message?: string; code?: string } } } })?.response?.data?.detail;
+  if (typeof detail === 'string') return { message: detail };
+  if (detail?.message) return { message: detail.message, code: detail.code };
+  return { message: 'Could not submit review. Please try again.' };
+}
 
 export default function TrackPage({ params }: { params: { id: string } }) {
   const router = useRouter();
@@ -114,13 +121,11 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     };
   }, [authChecked, isLoggedInCustomer, loadOrder, params.id]);
 
-  // Live polling every 15 seconds
   useEffect(() => {
     const interval = setInterval(loadOrder, 15_000);
     return () => clearInterval(interval);
   }, [loadOrder]);
 
-  // Countdown timer for call-waiter cooldown
   useEffect(() => {
     if (callCooldown > 0) {
       const t = setTimeout(() => setCallCooldown((c) => c - 1), 1000);
@@ -134,12 +139,12 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     try {
       await callWaiter(params.id, isLoggedInCustomer ? undefined : getExistingGuestSessionId() || undefined);
       setCallCooldown(120);
-      setToast({ msg: 'Waiter notified! Someone will be with you shortly.', type: 'success' });
+      setToast({ msg: 'Waiter notified. Someone will be with you shortly.', type: 'success' });
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 429) {
         setCallCooldown(120);
-        setToast({ msg: 'Waiter is already on the way!', type: 'success' });
+        setToast({ msg: 'Waiter is already on the way.', type: 'success' });
       } else {
         setToast({ msg: 'Could not reach waiter. Please try again.', type: 'error' });
       }
@@ -155,14 +160,21 @@ export default function TrackPage({ params }: { params: { id: string } }) {
   };
 
   const submitReview = async () => {
-    if (!order || !reviewText.trim() || !isLoggedInCustomer || reviewing) return;
+    if (!order || !reviewText.trim() || !isLoggedInCustomer || reviewing || order.review_id) return;
     setReviewing(true);
     try {
-      await createReview({ order_id: order.id, rating: reviewRating, comment: reviewText });
+      const review = await createReview({ order_id: order.id, rating: reviewRating, comment: reviewText.trim() });
+      setOrder((current) => current ? { ...current, review_id: review.id } : current);
       setReviewText('');
-      setToast({ msg: 'Review submitted! Thank you.', type: 'success' });
-    } catch {
-      setToast({ msg: 'Could not submit review. Please try again.', type: 'error' });
+      setToast({ msg: 'Review submitted. Thank you.', type: 'success' });
+    } catch (err: unknown) {
+      const { message, code } = extractReviewError(err);
+      if (code === 'REVIEW_EXISTS') {
+        setOrder((current) => current ? { ...current, review_id: current.review_id || 'existing' } : current);
+        setToast({ msg: 'Review already submitted for this order.', type: 'info' });
+      } else {
+        setToast({ msg: message, type: 'error' });
+      }
     } finally {
       setReviewing(false);
     }
@@ -191,7 +203,6 @@ export default function TrackPage({ params }: { params: { id: string } }) {
       </div>
 
       <div className="p-6">
-        {/* Header card */}
         <div className="mb-4 rounded-2xl border border-border bg-paper p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -210,7 +221,6 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           )}
         </div>
 
-        {/* Progress timeline */}
         <div className="bg-paper rounded-2xl shadow-sm border border-border p-6 mb-6">
           <div className="relative pl-6">
             <div className="absolute left-3 top-2 bottom-6 w-0.5 bg-border-strong" />
@@ -247,7 +257,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
                     <p className="text-sm text-ink-soft mt-1">Kitchen is preparing your order…</p>
                   )}
                   {isActive && stage.id === 'ready' && (
-                    <p className="text-sm text-forest mt-1">Your order is ready! Waiter is bringing it.</p>
+                    <p className="text-sm text-forest mt-1">Your order is ready. The waiter is bringing it.</p>
                   )}
                 </div>
               );
@@ -255,7 +265,6 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {/* Order items */}
         <h2 className="font-fraunces text-lg font-semibold text-ink mb-3">Your Items</h2>
         <div className="flex flex-col gap-3 mb-8">
           {(order?.items.length ? order.items : null)?.map((item) => (
@@ -281,9 +290,17 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           )}
         </div>
 
-        {/* Totals */}
         {order && (
           <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 mb-8">
+            <div className="mb-3 rounded-2xl bg-forest-light px-3 py-2.5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-forest/70">Loyalty earned</p>
+                <p className="text-sm font-bold text-forest">+{order.loyalty_points_earned} points</p>
+              </div>
+              {order.review_id && (
+                <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-forest">Reviewed</span>
+              )}
+            </div>
             <div className="flex justify-between text-sm text-ink-soft">
               <span>Subtotal</span>
               <PriceTag amount={Number(order.subtotal)} />
@@ -305,7 +322,6 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           </div>
         )}
 
-        {/* Call Waiter */}
         {order?.status !== 'billed' && order?.status !== 'cancelled' && (
           <div className="bg-turmeric-light rounded-2xl p-5 border border-turmeric/30 flex flex-col items-center text-center mb-6">
             <Bell size={28} className="text-turmeric mb-2" />
@@ -339,34 +355,48 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           </div>
         )}
 
-        {/* Review section after served/billed */}
         {activeStage >= 4 && isLoggedInCustomer && order && (
           <div className="mt-2 bg-paper rounded-2xl p-5 border border-border shadow-sm flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <h3 className="font-fraunces text-xl font-semibold text-ink mb-2">How was your order?</h3>
-            <p className="text-sm text-ink-soft mb-4">We&apos;d love to hear your feedback.</p>
+            <h3 className="font-fraunces text-xl font-semibold text-ink mb-2 flex items-center gap-2">
+              <MessageSquare size={20} className="text-saffron" />
+              How was your order?
+            </h3>
+            <p className="text-sm text-ink-soft mb-4">
+              {order.review_id
+                ? 'Your review is already saved for this order.'
+                : 'We would love to hear your feedback.'}
+            </p>
 
-            <div className="flex gap-2 mb-4">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button key={star} onClick={() => setReviewRating(star)} className={`text-3xl transition-colors ${star <= reviewRating ? 'text-turmeric' : 'text-border hover:text-turmeric'}`} aria-label={`${star} stars`}>
-                  ★
+            {order.review_id ? (
+              <div className="w-full rounded-2xl bg-forest-light px-4 py-3 text-sm font-semibold text-forest">
+                Review submitted.
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2 mb-4">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button key={star} onClick={() => setReviewRating(star)} className={`text-3xl transition-colors ${star <= reviewRating ? 'text-turmeric' : 'text-border hover:text-turmeric'}`} aria-label={`${star} stars`}>
+                      ★
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  value={reviewText}
+                  onChange={(event) => setReviewText(event.target.value)}
+                  placeholder="Share a few words about your order..."
+                  className="w-full h-[88px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-4"
+                />
+
+                <button
+                  onClick={submitReview}
+                  disabled={reviewing || reviewText.trim().length < 3}
+                  className="w-full h-[48px] bg-ink text-white rounded-xl font-semibold text-sm active:bg-ink/80 transition-colors disabled:opacity-60"
+                >
+                  {reviewing ? 'Submitting...' : 'Submit Review'}
                 </button>
-              ))}
-            </div>
-
-            <textarea
-              value={reviewText}
-              onChange={(event) => setReviewText(event.target.value)}
-              placeholder="Share at least a few words about your order..."
-              className="w-full h-[80px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-4"
-            />
-
-            <button
-              onClick={submitReview}
-              disabled={reviewing || reviewText.trim().length < 3}
-              className="w-full h-[48px] bg-ink text-white rounded-xl font-semibold text-sm active:bg-ink/80 transition-colors disabled:opacity-60"
-            >
-              {reviewing ? 'Submitting...' : 'Submit Review'}
-            </button>
+              </>
+            )}
           </div>
         )}
       </div>

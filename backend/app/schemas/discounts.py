@@ -54,9 +54,8 @@ class DiscountResponse(BaseModel):
 class DiscountValidateRequest(BaseModel):
     code: str = Field(min_length=1, max_length=20)
     order_total: Decimal = Field(ge=Decimal("0.00"), le=Decimal("999999.99"))
-    # Required for unauthenticated (QR guest) callers so coupons are scoped to one
-    # cafe; ignored for authenticated users, whose own cafe_id takes precedence.
     cafe_id: uuid.UUID | None = None
+    table_id: uuid.UUID | None = None
 
 
 class DiscountValidateResponse(BaseModel):

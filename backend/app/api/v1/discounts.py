@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_current_user, require_cafe_manager, require_plan_feature
-from app.models.domain import AuditStatus, Discount, DiscountType, Order, User, now_utc
+from app.models.domain import AuditStatus, Discount, DiscountType, Order, Table, User, now_utc
 from app.schemas.discounts import (
     DiscountCreate,
     DiscountResponse,
@@ -22,7 +22,6 @@ router = APIRouter(prefix="/discounts", tags=["discounts"])
 
 
 def compute_discount_amount(discount: Discount, order_total: Decimal) -> Decimal:
-    """Discount amount for an order total, never exceeding it."""
     if discount.type == DiscountType.percentage:
         amount = order_total * Decimal(discount.value) / Decimal("100")
     else:
@@ -31,7 +30,6 @@ def compute_discount_amount(discount: Discount, order_total: Decimal) -> Decimal
 
 
 async def resolve_valid_discount(db: AsyncSession, code: str, order_total: Decimal, cafe_id: uuid.UUID | None = None, customer_user_id: uuid.UUID | None = None) -> Discount:
-    """Look up an active, in-window discount usable for order_total, or raise 400."""
     normalized = code.strip().upper()
     filters = [Discount.code == normalized]
     if cafe_id is not None:
@@ -139,12 +137,23 @@ async def delete_discount(
 async def validate_discount_route(
     payload: DiscountValidateRequest,
     db: AsyncSession = Depends(get_db),
-    _: User | None = Depends(get_optional_current_user),
+    actor: User | None = Depends(get_optional_current_user),
 ) -> DiscountValidateResponse:
-    cafe_id = _.cafe_id if _ else payload.cafe_id
+    cafe_id = actor.cafe_id if actor and actor.cafe_id else payload.cafe_id
+    if cafe_id is None and payload.table_id is not None:
+        table = await db.get(Table, payload.table_id)
+        if not table:
+            raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
+        cafe_id = table.cafe_id
     if cafe_id is None:
         raise HTTPException(status_code=400, detail={"code": "CAFE_REQUIRED", "message": "A cafe is required to validate a coupon."})
-    discount = await resolve_valid_discount(db, payload.code, payload.order_total, cafe_id=cafe_id, customer_user_id=_.id if _ else None)
+    discount = await resolve_valid_discount(
+        db,
+        payload.code,
+        payload.order_total,
+        cafe_id=cafe_id,
+        customer_user_id=actor.id if actor else None,
+    )
     discount_amount = compute_discount_amount(discount, payload.order_total)
     return DiscountValidateResponse(
         code=discount.code,

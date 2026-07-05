@@ -306,6 +306,7 @@ async def get_public_menu(
     average_rating = Decimal(str(rating_row[0])).quantize(Decimal("0.1")) if rating_row[0] is not None else None
     return PublicMenuResponse(
         cafe=CafePublicResponse(
+            id=cafe.id if cafe else settings.cafe_id,
             name=settings.cafe_name,
             name_ne=settings.cafe_name_ne,
             description=settings.description,

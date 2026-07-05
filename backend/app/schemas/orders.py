@@ -45,9 +45,6 @@ class OrderItemsAdd(BaseModel):
 
 
 class OrderUpdate(BaseModel):
-    # NOTE: status is intentionally NOT updatable here — all status changes must
-    # go through PATCH /orders/{id}/status so the state machine, role checks,
-    # billing, and loyalty side effects are enforced.
     notes: str | None = Field(default=None, max_length=500)
     kitchen_notes: str | None = Field(default=None, max_length=500)
 
@@ -127,6 +124,7 @@ class OrderResponse(BaseModel):
     bill_number: str | None
     billed_at: datetime | None = None
     created_at: datetime
+    review_id: uuid.UUID | None = None
     items: list[OrderResponseItem] = []
 
     model_config = {"from_attributes": True}

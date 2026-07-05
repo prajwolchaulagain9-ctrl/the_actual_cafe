@@ -58,6 +58,14 @@ async def create_review(
         # A customer account is not tied to a single cafe, so a review must be
         # linked to one of their orders to know which cafe it belongs to.
         raise HTTPException(status_code=422, detail={"code": "ORDER_REQUIRED", "message": "Please choose the order you'd like to review."})
+    if payload.order_id:
+        existing = (
+            await db.execute(
+                select(Review.id).where(Review.customer_user_id == user.id, Review.order_id == payload.order_id).limit(1)
+            )
+        ).scalar_one_or_none()
+        if existing:
+            raise HTTPException(status_code=409, detail={"code": "REVIEW_EXISTS", "message": "You have already reviewed this order."})
     review = Review(cafe_id=cafe_id, customer_user_id=user.id, **payload.model_dump())
     db.add(review)
     await write_audit_log(

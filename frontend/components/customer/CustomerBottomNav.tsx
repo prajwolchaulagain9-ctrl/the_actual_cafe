@@ -1,39 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, UtensilsCrossed, ReceiptText, Gift } from 'lucide-react';
 import { getScanSession } from '@/lib/qrSession';
-import { getMyLoyalty } from '@/lib/services/loyaltyService';
+import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
 export default function CustomerBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const [points, setPoints] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getMyLoyalty()
-      .then((summary) => {
-        if (!cancelled) setPoints(summary.balance);
-      })
-      .catch(() => {
-        if (!cancelled) setPoints(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
+  const { summary } = useCustomerPortal();
+  const points = summary?.points_balance ?? null;
 
   const menuHref = (() => {
     const session = getScanSession();
     return session ? `/customer/tables/${session.tableId}/menu` : null;
   })();
 
-  const NAV_ITEMS = [
+  const navItems = [
     { href: '/customer/dashboard', icon: Home, label: 'Home', onClick: undefined as (() => void) | undefined },
     {
       href: menuHref ?? '/qr-gate',
@@ -52,7 +36,7 @@ export default function CustomerBottomNav() {
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="flex items-stretch max-w-lg mx-auto h-16">
-        {NAV_ITEMS.map(({ href, icon: Icon, label, onClick }) => {
+        {navItems.map(({ href, icon: Icon, label, onClick }) => {
           const active =
             pathname === href ||
             (label === 'Menu' && (pathname.startsWith('/customer/menu') || pathname.startsWith('/customer/tables'))) ||
@@ -62,7 +46,7 @@ export default function CustomerBottomNav() {
             <Link
               key={label}
               href={href}
-              onClick={onClick ? (e) => { e.preventDefault(); onClick(); } : undefined}
+              onClick={onClick ? (event) => { event.preventDefault(); onClick(); } : undefined}
               className={`flex-1 flex flex-col items-center justify-center gap-1 relative transition-colors ${
                 active ? 'text-saffron' : 'text-ink-soft hover:text-ink'
               }`}

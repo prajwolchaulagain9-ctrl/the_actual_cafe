@@ -13,9 +13,11 @@ import { getMe } from '@/lib/services/authService';
 import { createOrder, type OrderResponse } from '@/lib/services/orderService';
 import { createReview, listReviews, type Review } from '@/lib/services/reviewService';
 import { validateDiscount, type DiscountValidateResult } from '@/lib/services/discountService';
+import { getMyCoupons, type CustomerCoupon } from '@/lib/services/loyaltyService';
 import { useCartStore } from '@/store/cartStore';
 import type { Item } from '@/components/shared/ItemCard';
 import { customerThemeDensityClass, customerThemeFontClass, customerThemeRadiusClass, customerThemeStyle, normalizeCustomerTheme } from '@/lib/customerTheme';
+import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
 type Props = {
   tableId?: string;
@@ -44,6 +46,7 @@ function toItem(item: CafePublicMenu['items'][number], category: string): Item {
 export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { refreshSummary } = useCustomerPortal();
   const qrToken = searchParams.get('qr');
   const checkoutRequested = searchParams.get('checkout') === '1';
   const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
@@ -55,6 +58,9 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [skipLogin, setSkipLogin] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [ownedCoupons, setOwnedCoupons] = useState<CustomerCoupon[]>([]);
+  const [couponsLoading, setCouponsLoading] = useState(false);
+  const [selectedCouponCode, setSelectedCouponCode] = useState<string | null>(null);
 
   const [notes, setNotes] = useState('');
   const [promoCode, setPromoCode] = useState('');
@@ -103,6 +109,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     setPromo(null);
     setPromoCode('');
     setPromoError(null);
+    setSelectedCouponCode(null);
     setNotes('');
   }, [checkoutRequested, getTotalItems, loading]);
 
@@ -119,6 +126,32 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return () => clearInterval(id);
   }, [tableId]);
 
+  useEffect(() => {
+    if (!checkoutOpen || !isLoggedIn) {
+      if (!checkoutOpen) {
+        setOwnedCoupons([]);
+        setCouponsLoading(false);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    setCouponsLoading(true);
+    getMyCoupons()
+      .then((coupons) => {
+        if (!cancelled) setOwnedCoupons(coupons);
+      })
+      .catch(() => {
+        if (!cancelled) setOwnedCoupons([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCouponsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutOpen, isLoggedIn]);
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
     data?.categories.forEach((category) => {
@@ -138,17 +171,34 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const promoDiscount = Number(promo?.discount_amount || 0);
   const finalTotal = Math.max(0, subtotal + vatAmount - promoDiscount);
 
-  const applyPromo = async () => {
-    const code = promoCode.trim().toUpperCase();
+  const eligibleCoupons = useMemo(() => {
+    const cafeId = data?.cafe?.id ?? null;
+    const now = Date.now();
+    return ownedCoupons.filter((coupon) => {
+      if (!coupon.is_active) return false;
+      if (cafeId && coupon.cafe_id !== cafeId) return false;
+      const startsAt = new Date(coupon.valid_from).getTime();
+      const endsAt = new Date(coupon.valid_to).getTime();
+      if (Number.isFinite(startsAt) && startsAt > now) return false;
+      if (Number.isFinite(endsAt) && endsAt < now) return false;
+      if (Number(coupon.min_order || 0) > subtotal) return false;
+      if (coupon.max_uses != null && coupon.uses_count >= coupon.max_uses) return false;
+      return true;
+    });
+  }, [ownedCoupons, data?.cafe?.id, subtotal]);
+
+  const applyPromo = async (explicitCode?: string) => {
+    const code = (explicitCode || promoCode).trim().toUpperCase();
     if (!code) return;
     setPromoError(null);
     try {
-      const result = await validateDiscount(code, subtotal);
+      const result = await validateDiscount(code, subtotal, { cafeId: data?.cafe?.id, tableId: tableId || null });
+      setPromoCode(code);
       setPromo(result);
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      const detail = (err as { response?: { data?: { error?: { message?: string }; detail?: { message?: string } } } })?.response?.data;
       setPromo(null);
-      setPromoError(detail || 'Invalid coupon code.');
+      setPromoError(detail?.detail?.message || detail?.error?.message || 'Invalid coupon code.');
     }
   };
 
@@ -178,6 +228,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       setLastOrderId(order.id);
       setReviewSubmitted(false);
       clearCart();
+      void refreshSummary();
       // keep modal open to show confirmation screen
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { detail?: string | { message?: string }; error?: string } }; message?: string };
@@ -485,6 +536,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           setPromo(null);
           setPromoCode('');
           setPromoError(null);
+          setSelectedCouponCode(null);
           setNotes('');
         }}
       />
@@ -572,14 +624,46 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
                   <div className="mt-4 rounded-lg bg-paper-dark p-4">
                     <p className="text-sm font-semibold text-ink">Promo code</p>
+                    {isLoggedIn && (
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Saved rewards</p>
+                          {couponsLoading && <span className="text-[11px] text-ink-soft">Loading…</span>}
+                        </div>
+                        {eligibleCoupons.length > 0 ? (
+                          <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                            {eligibleCoupons.map((coupon) => (
+                              <button
+                                key={coupon.id}
+                                type="button"
+                                onClick={() => {
+                                  const code = coupon.code.toUpperCase();
+                                  setSelectedCouponCode(code);
+                                  setPromoCode(code);
+                                  setPromo(null);
+                                  setPromoError(null);
+                                  void applyPromo(code);
+                                }}
+                                className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${selectedCouponCode === coupon.code.toUpperCase() ? 'border-saffron bg-saffron-light' : 'border-border bg-white hover:bg-paper'}`}
+                              >
+                                <p className="font-mono text-xs font-bold text-ink">{coupon.code}</p>
+                                <p className="text-[11px] text-ink-soft">Rs {Number(coupon.value).toLocaleString()} off</p>
+                              </button>
+                            ))}
+                          </div>
+                        ) : !couponsLoading ? (
+                          <p className="mt-2 text-xs text-ink-soft">No eligible saved coupons for this cart yet.</p>
+                        ) : null}
+                      </div>
+                    )}
                     <div className="mt-2 flex gap-2">
                       <input
                         value={promoCode}
-                        onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); }}
+                        onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); setSelectedCouponCode(null); }}
                         placeholder="e.g. WELCOME10"
                         className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
                       />
-                      <button type="button" onClick={applyPromo} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold" style={primaryButtonStyle}>Apply</button>
+                      <button type="button" onClick={() => void applyPromo()} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold" style={primaryButtonStyle}>Apply</button>
                     </div>
                     {promo && <p className="mt-2 text-xs text-forest">{promo.message}</p>}
                     {promoError && <p className="mt-2 text-xs text-crimson">{promoError}</p>}

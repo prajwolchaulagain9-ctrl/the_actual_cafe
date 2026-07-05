@@ -5,9 +5,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
+import { CustomerPortalProvider, CustomerPortalSummaryBar } from '@/components/customer/CustomerPortalProvider';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
-// Pages a logged-in customer can access without an active QR session
 const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/track', COMPLETE_PROFILE_ROUTE];
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
@@ -32,9 +32,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           return;
         }
 
-        // Menu/table pages require an active QR scan session.
-        // Dashboard, orders, loyalty, and profile are accessible without one.
-        const isSessionFree = SESSION_FREE_ROUTES.some((r) => pathname.startsWith(r));
+        const isSessionFree = SESSION_FREE_ROUTES.some((route) => pathname.startsWith(route));
         if (session || isSessionFree) {
           if (!cancelled) setAuthorized(true);
           return;
@@ -47,13 +45,11 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
       }
 
       if (!cancelled) {
-        // Don't logout — user may be authenticated but just lacks a QR session.
-        // Redirect to qr-gate so they can scan; their login is preserved.
         router.replace('/qr-gate');
       }
     }
 
-    checkAccess();
+    void checkAccess();
     return () => {
       cancelled = true;
     };
@@ -64,11 +60,12 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   const isCompleteProfile = pathname === COMPLETE_PROFILE_ROUTE;
 
   return (
-    <>
+    <CustomerPortalProvider enabled={!isCompleteProfile}>
       <div style={{ paddingBottom: isCompleteProfile ? 0 : 'calc(64px + env(safe-area-inset-bottom))' }}>
+        {!isCompleteProfile && <CustomerPortalSummaryBar />}
         {children}
       </div>
       {!isCompleteProfile && <CustomerBottomNav />}
-    </>
+    </CustomerPortalProvider>
   );
 }

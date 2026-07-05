@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Clock, Navigation, ReceiptText, RotateCcw, ShoppingBag, Star } from 'lucide-react';
-import { LoadingSkeleton, PriceTag, StatusBadge } from '@/components/shared';
+import { LoadingSkeleton, Modal, PriceTag, StatusBadge, Toast, type ToastType } from '@/components/shared';
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
+import { createReview } from '@/lib/services/reviewService';
 import { useCartStore } from '@/store/cartStore';
 import { getScanSession } from '@/lib/qrSession';
 
@@ -17,6 +18,7 @@ const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> =
 ];
 
 const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing'];
+const REVIEW_ELIGIBLE_STATUSES = ['served', 'billed', 'completed'];
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('en', {
@@ -27,6 +29,15 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
+function extractErrorMessage(error: unknown): string {
+  const response = (error as { response?: { data?: { detail?: string | { message?: string }; error?: { message?: string } } } })?.response?.data;
+  const detail = response?.detail;
+  if (typeof detail === 'string') return detail;
+  if (detail?.message) return detail.message;
+  if (response?.error?.message) return response.error.message;
+  return 'Could not submit review. Please try again.';
+}
+
 export default function CustomerOrdersPage() {
   const router = useRouter();
   const { addItem, clearCart, setContext } = useCartStore();
@@ -34,6 +45,12 @@ export default function CustomerOrdersPage() {
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [filter, setFilter] = useState<OrderStatus | 'all' | 'active'>('all');
   const [loading, setLoading] = useState(true);
+  const [reviewOrder, setReviewOrder] = useState<OrderResponse | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
 
   const handleReorder = (order: OrderResponse) => {
     clearCart();
@@ -49,8 +66,8 @@ export default function CustomerOrdersPage() {
         category: '',
       }, item.quantity);
     }
-    const dest = session ? `/customer/tables/${session.tableId}/menu` : '/customer/menu';
-    router.push(dest);
+    const destination = session ? `/customer/tables/${session.tableId}/menu` : '/customer/menu';
+    router.push(destination);
   };
 
   useEffect(() => {
@@ -62,13 +79,50 @@ export default function CustomerOrdersPage() {
 
   const visibleOrders = useMemo(() => {
     if (filter === 'all') return orders;
-    if (filter === 'active') return orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
-    return orders.filter((o) => o.status === filter);
+    if (filter === 'active') return orders.filter((order) => ACTIVE_STATUSES.includes(order.status));
+    return orders.filter((order) => order.status === filter);
   }, [filter, orders]);
+
+  const closeReviewModal = () => {
+    setReviewOrder(null);
+    setReviewRating(5);
+    setReviewText('');
+    setReviewError(null);
+  };
+
+  const submitReview = async () => {
+    if (!reviewOrder || reviewText.trim().length < 3 || reviewSubmitting) return;
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const review = await createReview({
+        order_id: reviewOrder.id,
+        rating: reviewRating,
+        comment: reviewText.trim(),
+      });
+      setOrders((current) => current.map((order) => (
+        order.id === reviewOrder.id ? { ...order, review_id: review.id } : order
+      )));
+      closeReviewModal();
+      setToast({ msg: 'Review submitted. Thank you.', type: 'success' });
+    } catch (error: unknown) {
+      const code = (error as { response?: { data?: { detail?: { code?: string } } } })?.response?.data?.detail?.code;
+      if (code === 'REVIEW_EXISTS') {
+        setOrders((current) => current.map((order) => (
+          order.id === reviewOrder.id ? { ...order, review_id: order.review_id || 'existing' } : order
+        )));
+        closeReviewModal();
+        setToast({ msg: 'This order has already been reviewed.', type: 'info' });
+        return;
+      }
+      setReviewError(extractErrorMessage(error));
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-paper font-jakarta">
-      {/* Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-border">
         <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
           <div className="w-8 h-8 bg-saffron-light rounded-xl flex items-center justify-center shrink-0">
@@ -79,7 +133,6 @@ export default function CustomerOrdersPage() {
       </header>
 
       <div className="max-w-lg mx-auto px-4 pt-5 pb-4">
-        {/* Filter pills */}
         <div className="flex gap-2 overflow-x-auto pb-1 mb-5 scrollbar-none">
           {FILTERS.map((item) => (
             <button
@@ -96,7 +149,6 @@ export default function CustomerOrdersPage() {
           ))}
         </div>
 
-        {/* Content */}
         {loading ? (
           <div className="space-y-3">
             <LoadingSkeleton variant="card" />
@@ -124,13 +176,13 @@ export default function CustomerOrdersPage() {
           <div className="space-y-3">
             {visibleOrders.map((order) => {
               const active = ACTIVE_STATUSES.includes(order.status);
-              const reviewEligible = ['served', 'billed', 'completed'].includes(order.status);
+              const reviewEligible = REVIEW_ELIGIBLE_STATUSES.includes(order.status);
+              const alreadyReviewed = Boolean(order.review_id);
               return (
                 <div
                   key={order.id}
                   className="bg-paper border border-border rounded-2xl p-4 shadow-card"
                 >
-                  {/* Top row */}
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div>
                       <p className="font-fraunces font-bold text-base text-ink leading-tight">
@@ -144,7 +196,6 @@ export default function CustomerOrdersPage() {
                     <StatusBadge status={order.status} />
                   </div>
 
-                  {/* Items */}
                   <div className="space-y-1.5 mb-3">
                     {order.items.slice(0, 3).map((item, idx) => (
                       <div key={idx} className="flex items-center justify-between gap-2">
@@ -171,29 +222,64 @@ export default function CustomerOrdersPage() {
                     )}
                   </div>
 
-                  {/* Footer */}
-                  <div className="border-t border-border pt-3 flex items-center justify-between gap-2">
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-forest-light px-3 py-2.5">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-forest/70">Loyalty earned</p>
+                      <p className="text-sm font-bold text-forest">+{order.loyalty_points_earned} points</p>
+                    </div>
                     <PriceTag
                       amount={Number(order.grand_total)}
                       className="font-fraunces text-base font-bold text-saffron"
                     />
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleReorder(order)}
-                        className="flex items-center gap-1.5 border border-border text-ink-soft rounded-xl px-3 py-2 text-sm font-semibold hover:bg-paper-dark transition-colors"
-                      >
-                        <RotateCcw size={13} />
-                        Reorder
-                      </button>
-                      {(active || reviewEligible) && (
+                  </div>
+
+                  <div className="border-t border-border pt-3 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      onClick={() => handleReorder(order)}
+                      className="flex items-center gap-1.5 border border-border text-ink-soft rounded-xl px-3 py-2 text-sm font-semibold hover:bg-paper-dark transition-colors"
+                    >
+                      <RotateCcw size={13} />
+                      Reorder
+                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {active && (
                         <Link
                           href={`/customer/track/${order.id}`}
-                          className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold ${
-                            reviewEligible ? 'bg-forest text-white' : 'bg-saffron text-white'
-                          }`}
+                          className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold bg-saffron text-white"
                         >
-                          {reviewEligible ? <Star size={13} /> : <Navigation size={13} />}
-                          {reviewEligible ? 'Review' : 'Track'}
+                          <Navigation size={13} />
+                          Track
+                        </Link>
+                      )}
+
+                      {reviewEligible && !alreadyReviewed && (
+                        <button
+                          onClick={() => {
+                            setReviewOrder(order);
+                            setReviewRating(5);
+                            setReviewText('');
+                            setReviewError(null);
+                          }}
+                          className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold bg-forest text-white"
+                        >
+                          <Star size={13} />
+                          Review
+                        </button>
+                      )}
+
+                      {reviewEligible && alreadyReviewed && (
+                        <span className="rounded-xl bg-paper-dark px-3 py-2 text-sm font-semibold text-ink-soft">
+                          Reviewed
+                        </span>
+                      )}
+
+                      {!active && (
+                        <Link
+                          href={`/customer/track/${order.id}`}
+                          className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold border border-border text-ink-soft hover:bg-paper-dark"
+                        >
+                          View
                         </Link>
                       )}
                     </div>
@@ -204,6 +290,70 @@ export default function CustomerOrdersPage() {
           </div>
         )}
       </div>
+
+      <Modal isOpen={Boolean(reviewOrder)} onClose={closeReviewModal} title="Review your order" size="sm">
+        {reviewOrder && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-paper-dark p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Order</p>
+              <p className="mt-1 font-semibold text-ink">#{reviewOrder.id.slice(0, 8).toUpperCase()}</p>
+              <p className="mt-1 text-sm text-ink-soft">+{reviewOrder.loyalty_points_earned} points earned</p>
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-semibold text-ink">Rating</p>
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    onClick={() => setReviewRating(star)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-colors ${
+                      star <= reviewRating
+                        ? 'border-turmeric bg-turmeric-light text-turmeric'
+                        : 'border-border bg-white text-ink-soft'
+                    }`}
+                    aria-label={`${star} stars`}
+                  >
+                    <Star size={18} className={star <= reviewRating ? 'fill-current' : ''} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="review-comment" className="mb-2 block text-sm font-semibold text-ink">
+                Comment
+              </label>
+              <textarea
+                id="review-comment"
+                value={reviewText}
+                onChange={(event) => setReviewText(event.target.value)}
+                placeholder="Tell the cafe what stood out."
+                className="min-h-28 w-full rounded-xl border border-border bg-white p-3 text-sm outline-none focus:border-saffron"
+              />
+              {reviewError && <p className="mt-2 text-xs font-semibold text-crimson">{reviewError}</p>}
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={closeReviewModal}
+                className="h-11 flex-1 rounded-xl border border-border font-semibold text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitReview}
+                disabled={reviewSubmitting || reviewText.trim().length < 3}
+                className="h-11 flex-1 rounded-xl bg-forest font-semibold text-white disabled:opacity-60"
+              >
+                {reviewSubmitting ? 'Submitting…' : 'Submit'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </main>
   );
 }

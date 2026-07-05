@@ -3,6 +3,7 @@ import api from '@/lib/api';
 import type { CategoryResponse, MenuItemResponse } from '@/lib/services/menuService';
 
 export interface CafePublic {
+  id: string;
   name: string;
   description: string | null;
   address: string | null;

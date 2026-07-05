@@ -1,234 +1,343 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { LogOut, Flame, UtensilsCrossed, ChevronRight, Navigation, MapPin, Gift } from 'lucide-react';
-import { getPublicMenu, type CafePublic } from '@/lib/services/cafeService';
-import { getMe } from '@/lib/services/authService';
-import { getMyLoyalty, type LoyaltySummary } from '@/lib/services/loyaltyService';
+import { LogOut, BarChart3, Gift, MapPin, Navigation, ReceiptText, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { logout as logoutRequest } from '@/lib/services/authService';
+import { getCustomerAnalytics, type CustomerAnalytics } from '@/lib/services/customerPortalService';
+import { listMyOrders, type OrderResponse } from '@/lib/services/orderService';
+import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
+import { getScanSession } from '@/lib/qrSession';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { useRouter } from 'next/navigation';
-import { getMyStreak, type StreakData } from '@/lib/services/streakService';
-import { getScanSession } from '@/lib/qrSession';
-import api from '@/lib/api';
-import { listMyOrders, type OrderResponse } from '@/lib/services/orderService';
 
-function PtsBadge({ balance }: { balance: number }) {
-  return (
-    <div className="flex items-center gap-1.5 bg-saffron-light rounded-xl px-3 py-2">
-      <Gift size={14} className="text-saffron" />
-      <span className="font-bold text-sm text-saffron">{balance.toLocaleString()} pts</span>
-    </div>
-  );
+function toNumber(value: string | number | null | undefined): number {
+  return Number(value || 0);
 }
 
-function StreakBadge({ streak }: { streak: number }) {
-  return (
-    <div className="flex items-center gap-1.5 bg-turmeric-light rounded-xl px-3 py-2">
-      <Flame size={14} className="text-turmeric" />
-      <span className="font-bold text-sm text-ink">{streak}-day streak</span>
-    </div>
-  );
+function formatMoney(value: string | number | null | undefined): string {
+  return `Rs ${toNumber(value).toLocaleString()}`;
+}
+
+function formatDateTime(value: string | null): string {
+  if (!value) return 'No paid orders yet';
+  return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
+function firstName(name: string | null | undefined): string {
+  return (name || 'Customer').trim().split(/\s+/)[0] || 'Customer';
 }
 
 export default function CustomerDashboardPage() {
   const router = useRouter();
   const { logout } = useAuthStore();
-
-  const [cafe, setCafe] = useState<CafePublic | null>(null);
-  const [customerName, setCustomerName] = useState<string | null>(null);
-  const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
-  const [streak, setStreak] = useState<StreakData | null>(null);
+  const { summary, loading: summaryLoading, tableId } = useCustomerPortal();
   const [recentOrders, setRecentOrders] = useState<OrderResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<CustomerAnalytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(Boolean(tableId));
 
   useEffect(() => {
-    const qrSession = getScanSession();
+    let cancelled = false;
 
-    Promise.all([
-      qrSession ? getPublicMenu(qrSession.tableId).then((menu) => menu.cafe).catch(() => null) : Promise.resolve(null),
-      getMe()
-        .then(async (user) => {
-          if (user.role !== 'customer') return null;
-          if (qrSession) {
-            await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
-            // Do NOT clear the session — CustomerLayout checks it on every navigation.
-          }
-          return user.name;
-        })
-        .catch(() => null),
-      getMyLoyalty().catch(() => null),
-      getMyStreak().catch(() => null),
-      listMyOrders().catch(() => []),
-    ])
-      .then(([profile, name, loyaltyData, streakData, orders]) => {
-        setCafe(profile);
-        setCustomerName(name);
-        setLoyalty(loyaltyData);
-        setStreak(streakData);
-        setRecentOrders((orders as OrderResponse[]).slice(0, 3));
+    listMyOrders()
+      .then((orders) => {
+        if (!cancelled) setRecentOrders(orders.slice(0, 4));
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) setRecentOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!tableId) {
+      setAnalytics(null);
+      setAnalyticsLoading(false);
+      return;
+    }
+
+    setAnalyticsLoading(true);
+    getCustomerAnalytics(tableId)
+      .then((data) => {
+        if (!cancelled) setAnalytics(data);
+      })
+      .catch(() => {
+        if (!cancelled) setAnalytics(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tableId]);
+
   const handleLogout = async () => {
-    try { await logoutRequest(); } catch { /* ignore */ }
-    finally {
+    try {
+      await logoutRequest();
+    } catch {
+      // ignore
+    } finally {
       const role = useAuthStore.getState().user?.role;
       const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
       logout();
-      import('@/lib/qrSession').then(({ clearScanSession: cs }) => cs());
+      import('@/lib/qrSession').then(({ clearScanSession }) => clearScanSession());
       router.push(logoutRouteForRole(role, cafeLoginToken));
     }
   };
 
-  const activeOrders = recentOrders.filter((o) =>
-    ['pending', 'confirmed', 'preparing'].includes(o.status)
-  );
+  const menuHref = useMemo(() => {
+    const session = getScanSession();
+    return session ? `/customer/tables/${session.tableId}/menu` : '/customer/menu';
+  }, []);
+
+  const chartMaxSpend = Math.max(...(analytics?.chart.map((point) => toNumber(point.spend)) ?? [0]), 1);
 
   return (
     <main className="min-h-screen bg-paper font-jakarta">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-border">
-        <div className="max-w-lg mx-auto h-14 px-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 bg-saffron rounded-full flex items-center justify-center shrink-0">
-              <UtensilsCrossed size={14} className="text-white" />
-            </div>
-            <span className="font-fraunces font-bold text-base text-ink truncate">
-              {cafe?.name || 'Swad Link'}
-            </span>
+      <header className="sticky top-0 z-30 border-b border-border bg-white">
+        <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-saffron">Swad Link</p>
+            <h1 className="truncate font-fraunces text-lg font-bold text-ink">
+              {summary?.cafe?.name || 'Customer Home'}
+            </h1>
           </div>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 text-ink-soft hover:text-ink transition-colors min-h-11 min-w-11 justify-end"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-ink-soft transition-colors hover:bg-paper-dark hover:text-ink"
             aria-label="Log out"
           >
             <LogOut size={18} />
-            <span className="text-sm font-medium hidden sm:block">Log out</span>
           </button>
         </div>
       </header>
 
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
-        {/* Welcome */}
-        <section>
-          <h1 className="font-fraunces text-3xl font-bold text-ink leading-tight">
-            {loading
-              ? 'Welcome back.'
-              : customerName
-              ? `Hey, ${customerName.split(' ')[0]}.`
-              : 'Welcome.'}
-          </h1>
-          <p className="text-ink-soft text-sm mt-1">
-            {cafe?.name ? `At ${cafe.name}` : 'Ready to order?'}
+      <div className="mx-auto max-w-lg space-y-5 px-4 py-5">
+        <section className="rounded-3xl bg-ink p-5 text-white shadow-card">
+          <p className="text-xs font-semibold uppercase tracking-wide text-white/65">Welcome back</p>
+          <h2 className="mt-1 font-fraunces text-3xl font-bold">
+            {summaryLoading ? 'Loading…' : `Hi, ${firstName(summary?.customer_name)}`}
+          </h2>
+          <p className="mt-2 text-sm text-white/75">
+            {summary?.cafe
+              ? `You are connected to ${summary.cafe.name}. Browse the menu, track your order, and use your rewards from one place.`
+              : 'Scan a Swad Link table QR to unlock cafe-specific analytics, ordering, and active visit details.'}
           </p>
-        </section>
 
-        {/* Stats row */}
-        {!loading && (loyalty || streak) && (
-          <section className="flex gap-3 flex-wrap">
-            {loyalty && <PtsBadge balance={loyalty.balance} />}
-            {streak && streak.current_streak > 0 && <StreakBadge streak={streak.current_streak} />}
-          </section>
-        )}
-
-        {/* Active order banner */}
-        {activeOrders.length > 0 && (
-          <section>
-            <div className="bg-saffron rounded-2xl p-4 flex items-center justify-between">
-              <div>
-                <p className="text-white/80 text-xs font-semibold uppercase tracking-wide">Active Order</p>
-                <p className="text-white font-bold text-base mt-0.5">
-                  #{activeOrders[0].id.slice(0, 8).toUpperCase()}
-                </p>
-                <p className="text-white/80 text-xs capitalize mt-0.5">{activeOrders[0].status}</p>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <Link href={menuHref} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold transition-colors hover:bg-white/15">
+              <span className="flex items-center gap-2"><UtensilsCrossed size={15} /> Browse Menu</span>
+            </Link>
+            <Link href="/customer/loyalty" className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold transition-colors hover:bg-white/15">
+              <span className="flex items-center gap-2"><Gift size={15} /> Rewards</span>
+            </Link>
+            <Link href="/customer/orders" className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold transition-colors hover:bg-white/15">
+              <span className="flex items-center gap-2"><ReceiptText size={15} /> Order History</span>
+            </Link>
+            {summary?.active_order_id ? (
+              <Link href={`/customer/track/${summary.active_order_id}`} className="rounded-2xl bg-saffron px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-saffron-dark">
+                <span className="flex items-center gap-2"><Navigation size={15} /> Track Active Order</span>
+              </Link>
+            ) : (
+              <div className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold text-white/70">
+                No active order
               </div>
-              <Link
-                href={`/customer/track/${activeOrders[0].id}`}
-                className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white rounded-xl px-4 py-2.5 text-sm font-bold transition-colors"
-              >
-                <Navigation size={14} />
-                Track
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {/* Browse menu CTA */}
-        <section>
-          <Link
-            href="/customer/menu"
-            className="flex items-center justify-between bg-ink rounded-2xl p-5 hover:bg-ink/90 transition-colors group"
-          >
-            <div>
-              <p className="text-white/70 text-xs font-semibold uppercase tracking-wide">Today</p>
-              <h2 className="font-fraunces text-xl font-bold text-white mt-0.5">Browse Menu</h2>
-              <p className="text-white/60 text-sm mt-0.5">Order your favorites</p>
-            </div>
-            <div className="w-12 h-12 bg-saffron rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <UtensilsCrossed size={22} className="text-white" />
-            </div>
-          </Link>
+            )}
+          </div>
         </section>
 
-        {/* Recent orders */}
-        {recentOrders.length > 0 && (
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-bold text-base text-ink">Recent Orders</h2>
-              <Link href="/customer/orders" className="text-saffron text-sm font-semibold flex items-center gap-0.5">
-                See all <ChevronRight size={14} />
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {recentOrders.map((order) => {
-                const isActive = ['pending', 'confirmed', 'preparing'].includes(order.status);
-                return (
-                  <div
-                    key={order.id}
-                    className="bg-paper border border-border rounded-2xl p-4 flex items-center justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm text-ink">
-                        #{order.id.slice(0, 8).toUpperCase()}
-                      </p>
-                      <p className="text-xs text-ink-soft mt-0.5">
-                        {order.items.length} item{order.items.length !== 1 ? 's' : ''} · Rs{' '}
-                        {Number(order.grand_total).toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-pill ${
-                          isActive
-                            ? 'bg-saffron-light text-saffron'
-                            : order.status === 'served'
-                            ? 'bg-forest-light text-forest'
-                            : 'bg-paper-dark text-ink-soft'
-                        }`}
-                      >
-                        {order.status}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        <section className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Current streak</p>
+            <p className="mt-2 font-fraunces text-3xl font-bold text-ink">
+              {analyticsLoading ? '…' : analytics?.current_streak ?? 0}
+            </p>
+            <p className="text-xs text-ink-soft">Days with cafe check-ins</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Longest streak</p>
+            <p className="mt-2 font-fraunces text-3xl font-bold text-ink">
+              {analyticsLoading ? '…' : analytics?.longest_streak ?? 0}
+            </p>
+            <p className="text-xs text-ink-soft">Best active-cafe run</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Total spend</p>
+            <p className="mt-2 font-fraunces text-2xl font-bold text-ink">
+              {analyticsLoading ? '…' : formatMoney(analytics?.total_spend)}
+            </p>
+            <p className="text-xs text-ink-soft">Paid orders in this cafe</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Average order</p>
+            <p className="mt-2 font-fraunces text-2xl font-bold text-ink">
+              {analyticsLoading ? '…' : formatMoney(analytics?.average_order_value)}
+            </p>
+            <p className="text-xs text-ink-soft">Typical paid order value</p>
+          </div>
+        </section>
 
-        {/* Cafe info */}
-        {cafe && (
-          <section className="bg-paper border border-border rounded-2xl overflow-hidden">
-            {cafe.image_url && (
-              <div className="relative h-32 w-full">
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-fraunces text-lg font-bold text-ink">Customer analytics</h3>
+              <p className="text-sm text-ink-soft">Useful stats for your current cafe visit history.</p>
+            </div>
+            <BarChart3 size={18} className="text-saffron" />
+          </div>
+
+          {!tableId ? (
+            <div className="mt-4 rounded-2xl bg-paper-dark p-4 text-sm text-ink-soft">
+              Scan a Swad Link table QR to load cafe-specific analytics here.
+            </div>
+          ) : analyticsLoading ? (
+            <div className="mt-4 space-y-3">
+              <div className="h-24 animate-pulse rounded-2xl bg-paper-dark" />
+              <div className="h-20 animate-pulse rounded-2xl bg-paper-dark" />
+            </div>
+          ) : analytics && analytics.total_orders > 0 ? (
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-paper-dark p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Highest order</p>
+                  <p className="mt-1 text-lg font-bold text-ink">{formatMoney(analytics.highest_order_value)}</p>
+                </div>
+                <div className="rounded-2xl bg-paper-dark p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Lowest order</p>
+                  <p className="mt-1 text-lg font-bold text-ink">{formatMoney(analytics.lowest_order_value)}</p>
+                </div>
+                <div className="rounded-2xl bg-paper-dark p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Check-ins</p>
+                  <p className="mt-1 text-lg font-bold text-ink">{analytics.total_check_ins}</p>
+                </div>
+                <div className="rounded-2xl bg-paper-dark p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Last paid order</p>
+                  <p className="mt-1 text-sm font-semibold text-ink">{formatDateTime(analytics.last_order_at)}</p>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-ink">Weekly spend</h4>
+                  <span className="text-xs text-ink-soft">Last 6 weeks</span>
+                </div>
+                {analytics.chart.length === 0 ? (
+                  <div className="rounded-2xl bg-paper-dark p-4 text-sm text-ink-soft">Paid orders will appear here once you complete them.</div>
+                ) : (
+                  <div className="space-y-3">
+                    {analytics.chart.map((point) => (
+                      <div key={point.label}>
+                        <div className="mb-1 flex items-center justify-between text-xs">
+                          <span className="font-semibold text-ink">{point.label}</span>
+                          <span className="text-ink-soft">{point.orders} order{point.orders !== 1 ? 's' : ''} · {formatMoney(point.spend)}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-paper-dark">
+                          <div
+                            className="h-2 rounded-full bg-saffron"
+                            style={{ width: `${Math.max(8, (toNumber(point.spend) / chartMaxSpend) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-ink">Most ordered items</h4>
+                  <Sparkles size={15} className="text-saffron" />
+                </div>
+                {analytics.top_items.length === 0 ? (
+                  <div className="rounded-2xl bg-paper-dark p-4 text-sm text-ink-soft">No item trends yet for this cafe.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {analytics.top_items.map((item) => (
+                      <div key={item.menu_item_id} className="flex items-center justify-between rounded-2xl bg-paper-dark px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-ink">{item.name_en}</p>
+                          <p className="text-xs text-ink-soft">{item.quantity} ordered</p>
+                        </div>
+                        <p className="shrink-0 text-sm font-bold text-saffron">{formatMoney(item.spend)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-paper-dark p-4 text-sm text-ink-soft">
+              You have no completed orders for this cafe yet. Place and complete a few orders to unlock spend and item trends.
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-fraunces text-lg font-bold text-ink">Recent orders</h3>
+              <p className="text-sm text-ink-soft">Points earned are shown on each completed order.</p>
+            </div>
+            <Link href="/customer/orders" className="text-sm font-semibold text-saffron">See all</Link>
+          </div>
+
+          {ordersLoading ? (
+            <div className="space-y-3">
+              <div className="h-20 animate-pulse rounded-2xl bg-paper-dark" />
+              <div className="h-20 animate-pulse rounded-2xl bg-paper-dark" />
+            </div>
+          ) : recentOrders.length === 0 ? (
+            <div className="rounded-2xl bg-paper-dark p-4 text-sm text-ink-soft">Your recent orders will show up here after you place one.</div>
+          ) : (
+            <div className="space-y-3">
+              {recentOrders.map((order) => (
+                <div key={order.id} className="rounded-2xl border border-border bg-paper p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-ink">#{order.id.slice(0, 8).toUpperCase()}</p>
+                      <p className="text-xs text-ink-soft">{order.items.length} item{order.items.length !== 1 ? 's' : ''} · {formatMoney(order.grand_total)}</p>
+                    </div>
+                    <span className="rounded-full bg-saffron-light px-2.5 py-1 text-xs font-bold capitalize text-saffron">{order.status}</span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+                    <span className="rounded-xl bg-forest-light px-2.5 py-1 font-semibold text-forest">
+                      +{order.loyalty_points_earned} pts earned
+                    </span>
+                    <Link href={`/customer/track/${order.id}`} className="font-semibold text-saffron">
+                      View order
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {summary?.cafe && (
+          <section className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+            {summary.cafe.image_url && (
+              <div className="relative h-36 w-full">
                 <Image
-                  src={cafe.image_url}
-                  alt={cafe.name}
+                  src={summary.cafe.image_url}
+                  alt={summary.cafe.name}
                   fill
                   sizes="100vw"
                   className="object-cover"
@@ -236,14 +345,23 @@ export default function CustomerDashboardPage() {
               </div>
             )}
             <div className="p-4">
-              <h3 className="font-fraunces text-lg font-bold text-ink">{cafe.name}</h3>
-              {cafe.description && (
-                <p className="text-ink-soft text-sm mt-1 line-clamp-2">{cafe.description}</p>
-              )}
-              {cafe.address && (
-                <p className="flex items-center gap-1.5 text-xs text-ink-soft mt-3">
-                  <MapPin size={12} className="text-saffron shrink-0" />
-                  {cafe.address}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate font-fraunces text-xl font-bold text-ink">{summary.cafe.name}</h3>
+                  {summary.cafe.description && (
+                    <p className="mt-1 text-sm text-ink-soft">{summary.cafe.description}</p>
+                  )}
+                </div>
+                {summary.cafe.logo_url && (
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-border bg-white">
+                    <Image src={summary.cafe.logo_url} alt={`${summary.cafe.name} logo`} fill sizes="48px" className="object-contain p-1" />
+                  </div>
+                )}
+              </div>
+              {summary.cafe.address && (
+                <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-soft">
+                  <MapPin size={12} className="text-saffron" />
+                  {summary.cafe.address}
                 </p>
               )}
             </div>

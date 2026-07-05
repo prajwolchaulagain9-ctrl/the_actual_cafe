@@ -72,9 +72,12 @@ export interface CouponRedeemResponse {
 
 export interface CustomerCoupon {
   id: string;
+  cafe_id: string;
   code: string;
   value: string | number;
   type: string;
+  min_order: string | number;
+  max_uses: number | null;
   valid_from: string;
   valid_to: string;
   is_active: boolean;
@@ -89,8 +92,8 @@ export async function previewRedemption(orderTotal: number, pointsRequested = 0)
   return res.data;
 }
 
-export async function redeemCoupon(points: number): Promise<CouponRedeemResponse> {
-  const res = await api.post('/loyalty/redeem-coupon', { points });
+export async function redeemCoupon(points: number, cafeId?: string | null): Promise<CouponRedeemResponse> {
+  const res = await api.post('/loyalty/redeem-coupon', { points, cafe_id: cafeId || undefined });
   return res.data;
 }
 

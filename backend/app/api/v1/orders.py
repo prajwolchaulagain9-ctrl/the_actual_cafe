@@ -27,6 +27,7 @@ from app.models.domain import (
     OrderItem,
     OrderStatus,
     PaymentStatus,
+    Review,
     Table,
     User,
     UserRole,
@@ -103,6 +104,23 @@ def attach_order_display_fields(order: Order) -> Order:
     order.table_name = order.table.name if order.table else None
     return order
 
+
+async def attach_customer_review_fields(db: AsyncSession, orders: list[Order], customer_user_id: uuid.UUID | None) -> list[Order]:
+    if not orders or customer_user_id is None:
+        for order in orders:
+            order.review_id = None
+        return orders
+    order_ids = [order.id for order in orders]
+    review_rows = (
+        await db.execute(
+            select(Review.id, Review.order_id)
+            .where(Review.customer_user_id == customer_user_id, Review.order_id.in_(order_ids))
+        )
+    ).all()
+    review_by_order = {row.order_id: row.id for row in review_rows if row.order_id is not None}
+    for order in orders:
+        order.review_id = review_by_order.get(order.id)
+    return orders
 
 async def recalculate_order(db: AsyncSession, order: Order) -> None:
     subtotal = Decimal("0.00")
@@ -226,7 +244,8 @@ async def list_orders(
     )
     if status:
         query = query.where(Order.status == status)
-    return [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
+    orders = [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
+    return await attach_customer_review_fields(db, orders, user.id)
 
 
 @router.post("", response_model=OrderResponse)
@@ -367,7 +386,8 @@ async def list_my_orders(
     )
     if status:
         query = query.where(Order.status == status)
-    return [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
+    orders = [attach_order_display_fields(order) for order in (await db.execute(query)).scalars().all()]
+    return await attach_customer_review_fields(db, orders, user.id)
 
 
 @router.get("/me/{order_id}", response_model=OrderResponse)
@@ -378,6 +398,7 @@ async def get_my_order(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
+    await attach_customer_review_fields(db, [order], user.id)
     return order
 
 
