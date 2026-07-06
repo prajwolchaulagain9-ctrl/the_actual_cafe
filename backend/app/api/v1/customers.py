@@ -445,13 +445,14 @@ async def customer_analytics(
         for row in top_item_rows
     ]
 
+    scan_day_bucket = func.date_trunc(literal('day'), QrScanEvent.scanned_at)
     scan_day_rows = (
         await db.execute(
-            select(func.date_trunc('day', QrScanEvent.scanned_at).label('scan_day'))
+            select(scan_day_bucket.label('scan_day'))
             .join(Table, Table.id == QrScanEvent.table_id)
             .where(QrScanEvent.customer_user_id == user.id, Table.cafe_id == cafe_id)
             .distinct()
-            .order_by(func.date_trunc('day', QrScanEvent.scanned_at))
+            .order_by(scan_day_bucket)
         )
     ).scalars().all()
     scan_days = [row.astimezone(UTC).date() for row in scan_day_rows if row is not None]
