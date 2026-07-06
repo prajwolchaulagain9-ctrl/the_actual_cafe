@@ -316,6 +316,7 @@ async def get_public_menu(
             image_url=settings.image_url,
             logo_url=settings.logo_url,
             customer_theme=public_theme,
+            plan_tier=cafe.plan_tier if cafe else "trial",
         ) if settings else None,
         table=PublicTableResponse.model_validate(table) if table else None,
         categories=[CategoryResponse.model_validate(category) for category in categories],

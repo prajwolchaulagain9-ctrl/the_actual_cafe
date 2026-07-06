@@ -233,6 +233,7 @@ class CafePublicResponse(BaseModel):
     image_url: str | None = None
     logo_url: str | None = None
     customer_theme: CustomerTheme = Field(default_factory=CustomerTheme)
+    plan_tier: str = "trial"
 
     model_config = {"from_attributes": True}
 

@@ -352,6 +352,7 @@ async def customer_summary(
         customer_name=user.name,
         points_balance=points,
         cafe=_serialize_public_cafe(cafe, settings),
+        plan_tier=cafe.plan_tier if cafe else None,
         active_order_id=active_order_id,
     )
 
@@ -402,7 +403,6 @@ async def customer_analytics(
                 Order.created_at >= since,
             )
             .group_by(week_bucket)
-            .order_by(week_bucket)
         )
     ).all()
     chart = [
@@ -451,11 +451,10 @@ async def customer_analytics(
             select(scan_day_bucket.label('scan_day'))
             .join(Table, Table.id == QrScanEvent.table_id)
             .where(QrScanEvent.customer_user_id == user.id, Table.cafe_id == cafe_id)
-            .distinct()
-            .order_by(scan_day_bucket)
+            .group_by(scan_day_bucket)
         )
     ).scalars().all()
-    scan_days = [row.astimezone(UTC).date() for row in scan_day_rows if row is not None]
+    scan_days = sorted([row.astimezone(UTC).date() for row in scan_day_rows if row is not None])
     current_streak, longest_streak, total_check_ins = _compute_streak_metrics(scan_days)
 
     return CustomerAnalyticsResponse(

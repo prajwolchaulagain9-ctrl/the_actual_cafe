@@ -13,6 +13,7 @@ class CustomerSummaryResponse(BaseModel):
     customer_name: str | None
     points_balance: int
     cafe: CafePublicResponse | None = None
+    plan_tier: str | None = None
     active_order_id: uuid.UUID | None = None
 
 
