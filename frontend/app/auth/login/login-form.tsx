@@ -51,6 +51,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
   const [showRole, setShowRole] = useState<AppRole | null>(null);
 
   const reason = searchParams?.get('reason');
+  const next = searchParams?.get('next');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,16 +90,17 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
       }
       setShowRole(uppercaseRole);
 
-      // Re-record scan for streak if user came via QR (await so streak commits before dashboard loads)
       const qrSession = getScanSession();
       let postLoginRoute = dashboardRouteForRole(uppercaseRole);
       if (qrSession) {
         await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId });
-        // Keep the QR session alive so CustomerLayout can verify access.
-        // Redirect back to the specific table menu rather than the generic customer route.
         if (uppercaseRole === 'CUSTOMER') {
-          postLoginRoute = `/customer/tables/${qrSession.tableId}/menu`;
+          postLoginRoute = next && next.startsWith('/') ? next : `/customer/tables/${qrSession.tableId}/menu`;
+        } else if (next && next.startsWith('/')) {
+          postLoginRoute = next;
         }
+      } else if (next && next.startsWith('/')) {
+        postLoginRoute = next;
       }
 
       setTimeout(() => {
@@ -136,7 +138,6 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         )}
       </AnimatePresence>
 
-      {/* Logo */}
       <div className="w-full flex flex-col items-center mb-6">
         <div className="w-20 h-20 bg-saffron rounded-full flex items-center justify-center mb-4 shadow-elevated overflow-hidden border-4 border-white">
           <span className="text-white font-fraunces text-2xl font-bold">SL</span>
@@ -144,7 +145,6 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         <h1 className="font-fraunces text-[28px] text-ink font-semibold">{cafeName || 'Swad Link'}</h1>
       </div>
 
-      {/* Mode toggle */}
       {!forcedMode && (
         <div className="w-full bg-paper-dark rounded-2xl p-1 flex mb-5 gap-1">
           <button
@@ -252,7 +252,6 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
           </button>
         </form>
 
-        {/* Customer-only extras */}
         {mode === 'customer' && (
           <>
             <div className="my-5 flex items-center gap-3">
@@ -277,7 +276,6 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
           </>
         )}
 
-        {/* Staff-only hint */}
         {isStaffMode && (
           <p className="mt-5 text-center text-xs text-ink-soft">
             Staff accounts are created by your cafe administrator.
@@ -306,6 +304,3 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
     </>
   );
 }
-
-
-

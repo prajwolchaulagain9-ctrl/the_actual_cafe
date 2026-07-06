@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, LogIn, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
-import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
+import { getGuestSessionId, hasReplayedScan, markReplayedScan, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
+import api from '@/lib/api';
 import { sessionMinutesLeft } from '@/lib/qrSession';
 import { getMe } from '@/lib/services/authService';
 import { createOrder, type OrderResponse } from '@/lib/services/orderService';
@@ -93,6 +94,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         const isCustomer = user.role === 'customer';
         if (!cancelled) setIsLoggedIn(isCustomer);
         if (!cancelled) setCustomerName(isCustomer ? user.name : null);
+        if (isCustomer && tableId && qrToken && !hasReplayedScan(tableId, qrToken)) {
+          void api.post('/scans/record', { qr_token: qrToken, table_id: tableId })
+            .then(() => markReplayedScan(tableId, qrToken))
+            .catch(() => null);
+        }
       }).catch(() => null),
     ])
       .then(([menu, reviewRows]) => {
@@ -324,7 +330,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           </div>
           {!isLoggedIn && (
             <Link
-              href="/auth/login"
+              href={tableId ? `/auth/login?next=${encodeURIComponent(`/customer/tables/${tableId}/menu${qrToken ? `?qr=${qrToken}` : ''}`)}` : '/auth/login'}
               className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-saffron px-3 text-xs font-bold text-white transition-colors hover:bg-saffron-dark"
             >
               <LogIn size={14} />
@@ -723,3 +729,6 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     </main>
   );
 }
+
+
+

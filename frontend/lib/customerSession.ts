@@ -26,3 +26,16 @@ export function getQrContext(): { tableId: string; qrToken: string } | null {
     return null;
   }
 }
+
+export function getScanReplayKey(tableId: string, qrToken: string): string {
+  return `swadlink-scan-replayed:${tableId}:${qrToken}`;
+}
+
+export function hasReplayedScan(tableId: string, qrToken: string): boolean {
+  return sessionStorage.getItem(getScanReplayKey(tableId, qrToken)) === '1';
+}
+
+export function markReplayedScan(tableId: string, qrToken: string): void {
+  sessionStorage.setItem(getScanReplayKey(tableId, qrToken), '1');
+}
+
