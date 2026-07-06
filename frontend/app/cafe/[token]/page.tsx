@@ -12,6 +12,7 @@ type CafeResolveResponse = {
   cafe_name: string;
   slug: string;
   is_active: boolean;
+  logo_url?: string;
 };
 
 function CafeLoginContent() {
@@ -70,6 +71,7 @@ function CafeLoginContent() {
       forcedMode="staff"
       cafeId={cafe.cafe_id}
       cafeName={cafe.cafe_name}
+      cafeLogoUrl={cafe.logo_url}
       cafeLoginToken={token}
     />
   );

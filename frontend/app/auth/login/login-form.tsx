@@ -34,10 +34,11 @@ type LoginFormProps = {
   forcedMode?: LoginMode;
   cafeId?: string;
   cafeName?: string;
+  cafeLogoUrl?: string;
   cafeLoginToken?: string;
 };
 
-export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken }: LoginFormProps) {
+export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, cafeLoginToken }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser, setCafeLoginToken } = useAuthStore();
@@ -143,9 +144,15 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.5, type: 'spring' }}
-          className="w-24 h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-3xl flex items-center justify-center mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
+          className="relative w-24 h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-3xl flex items-center justify-center mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
         >
-          <span className="text-white font-fraunces text-3xl font-bold tracking-tight">SL</span>
+          {cafeLogoUrl ? (
+            <img src={cafeLogoUrl} alt={cafeName || 'Cafe Logo'} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-white font-fraunces text-3xl font-bold tracking-tight">
+              {cafeName ? cafeName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'SL'}
+            </span>
+          )}
         </motion.div>
         <motion.h1 
           initial={{ y: 10, opacity: 0 }}
