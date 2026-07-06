@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -386,10 +386,11 @@ async def customer_analytics(
     ).one()
 
     since = utc_now() - timedelta(days=42)
+    week_bucket = func.date_trunc(literal('week'), Order.created_at)
     chart_rows = (
         await db.execute(
             select(
-                func.date_trunc('week', Order.created_at).label('bucket'),
+                week_bucket.label('bucket'),
                 func.count(Order.id).label('orders'),
                 func.coalesce(func.sum(Order.grand_total), 0).label('spend'),
             )
@@ -400,8 +401,8 @@ async def customer_analytics(
                 Order.payment_status == PaymentStatus.paid,
                 Order.created_at >= since,
             )
-            .group_by(func.date_trunc('week', Order.created_at))
-            .order_by(func.date_trunc('week', Order.created_at))
+            .group_by(week_bucket)
+            .order_by(week_bucket)
         )
     ).all()
     chart = [
