@@ -9,6 +9,8 @@ const LINKS = [
   { label: 'How it works', href: '/how-it-works' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Choose plan', href: '/pricing' },
+  { label: 'Privacy Policy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
 ];
 
 export default function Footer() {
@@ -20,7 +22,7 @@ export default function Footer() {
           <div className="max-w-xs">
             <BrandLogo size="sm" className="mb-4 brightness-0 invert opacity-90" />
             <p className="text-sm font-jakarta text-white/50 leading-relaxed">
-              QR ordering, owner controls, staff workflows, customer accounts, and platform administration — in one connected system.
+              QR ordering, cafe operations, staff workflows, customer accounts, and reporting — in one connected system.
             </p>
           </div>
 
@@ -52,7 +54,13 @@ export default function Footer() {
 
         <div className="border-t border-white/8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs font-jakarta text-white/30">© 2026 Swad Link. All rights reserved.</p>
-          <p className="text-xs font-jakarta text-white/20">Built for Nepal&apos;s modern cafe industry.</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-jakarta text-white/20">
+            <span>Built for Nepal&apos;s modern cafe industry.</span>
+            <span className="hidden sm:inline">·</span>
+            <Link href="/privacy" className="hover:text-white/50 transition-colors">Privacy Policy</Link>
+            <span className="hidden sm:inline">·</span>
+            <Link href="/terms" className="hover:text-white/50 transition-colors">Terms &amp; Conditions</Link>
+          </div>
         </div>
       </div>
     </footer>

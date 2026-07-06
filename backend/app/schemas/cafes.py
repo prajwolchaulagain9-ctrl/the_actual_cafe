@@ -25,6 +25,24 @@ DEFAULT_CUSTOMER_THEME = {
     "text": "#1C1208",
     "radius": "rounded",
     "density": "comfortable",
+    "hero_title": "Fresh cafe favourites, ready when you are",
+    "hero_subtitle": "Browse the menu, order faster, and keep the experience branded to your cafe.",
+    "menu_label": "Menu",
+    "specials_title": "Today's Special",
+    "reviews_title": "Reviews",
+    "loyalty_title": "Rewards",
+    "checkout_label": "View order",
+    "show_specials": True,
+    "show_reviews": True,
+    "show_loyalty": True,
+    "show_coupons": True,
+    "show_streaks": True,
+    "show_category_tabs": True,
+    "show_item_descriptions": True,
+    "show_item_images": True,
+    "show_logo_badge": True,
+    "show_store_contact": True,
+    "show_order_cta": True,
 }
 
 
@@ -39,6 +57,24 @@ class CustomerTheme(BaseModel):
     text: str = Field(default=DEFAULT_CUSTOMER_THEME["text"], pattern=HEX_COLOR_PATTERN)
     radius: str = Field(default=DEFAULT_CUSTOMER_THEME["radius"])
     density: str = Field(default=DEFAULT_CUSTOMER_THEME["density"])
+    hero_title: str = Field(default=DEFAULT_CUSTOMER_THEME["hero_title"], max_length=120)
+    hero_subtitle: str = Field(default=DEFAULT_CUSTOMER_THEME["hero_subtitle"], max_length=220)
+    menu_label: str = Field(default=DEFAULT_CUSTOMER_THEME["menu_label"], max_length=50)
+    specials_title: str = Field(default=DEFAULT_CUSTOMER_THEME["specials_title"], max_length=80)
+    reviews_title: str = Field(default=DEFAULT_CUSTOMER_THEME["reviews_title"], max_length=80)
+    loyalty_title: str = Field(default=DEFAULT_CUSTOMER_THEME["loyalty_title"], max_length=80)
+    checkout_label: str = Field(default=DEFAULT_CUSTOMER_THEME["checkout_label"], max_length=50)
+    show_specials: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_specials"])
+    show_reviews: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_reviews"])
+    show_loyalty: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_loyalty"])
+    show_coupons: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_coupons"])
+    show_streaks: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_streaks"])
+    show_category_tabs: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_category_tabs"])
+    show_item_descriptions: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_item_descriptions"])
+    show_item_images: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_item_images"])
+    show_logo_badge: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_logo_badge"])
+    show_store_contact: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_store_contact"])
+    show_order_cta: bool = Field(default=DEFAULT_CUSTOMER_THEME["show_order_cta"])
 
     @field_validator("preset")
     @classmethod
@@ -79,6 +115,11 @@ class CustomerTheme(BaseModel):
     @classmethod
     def normalize_hex(cls, value: str) -> str:
         return value.upper()
+
+    @field_validator("hero_title", "hero_subtitle", "menu_label", "specials_title", "reviews_title", "loyalty_title", "checkout_label")
+    @classmethod
+    def sanitize_copy(cls, value: str) -> str:
+        return sanitize_plain_text(value, 220) or ""
 
     @model_validator(mode="before")
     @classmethod
@@ -245,4 +286,3 @@ class PublicMenuResponse(BaseModel):
     items: list[MenuItemResponse]
     average_rating: Decimal | None = None
     review_count: int = 0
-

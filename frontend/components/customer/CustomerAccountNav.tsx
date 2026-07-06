@@ -11,15 +11,16 @@ type Props = {
   customerName?: string | null;
   lastOrderId?: string | null;
   tone?: 'light' | 'dark';
+  showRewards?: boolean;
 };
 
-export default function CustomerAccountNav({ customerName, lastOrderId, tone = 'light' }: Props) {
+export default function CustomerAccountNav({ customerName, lastOrderId, tone = 'light', showRewards = true }: Props) {
   const router = useRouter();
   const { logout } = useAuthStore();
   const isDark = tone === 'dark';
   const linkClass = isDark
     ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
-    : 'border-border bg-paper text-ink hover:bg-paper-dark';
+    : 'border-[var(--customer-border)] bg-[var(--customer-surface)] text-[var(--customer-text)] hover:opacity-90';
 
   const handleLogout = async () => {
     try {
@@ -59,9 +60,11 @@ export default function CustomerAccountNav({ customerName, lastOrderId, tone = '
       <Link href="/customer/orders" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="Order history">
         <ReceiptText size={17} />
       </Link>
-      <Link href="/customer/loyalty" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="My Rewards">
-        <Gift size={17} />
-      </Link>
+      {showRewards && (
+        <Link href="/customer/loyalty" className={`min-h-11 min-w-11 rounded-lg border flex items-center justify-center shrink-0 ${linkClass}`} aria-label="My Rewards">
+          <Gift size={17} />
+        </Link>
+      )}
       {lastOrderId && (
         <Link href={`/customer/track/${lastOrderId}`} className={`min-h-11 px-3 rounded-lg border flex items-center justify-center text-sm font-semibold shrink-0 ${linkClass}`}>
           Track

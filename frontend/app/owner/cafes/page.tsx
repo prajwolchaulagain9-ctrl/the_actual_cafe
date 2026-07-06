@@ -9,8 +9,8 @@ import {
   Building2,
 
   CheckCircle2,
+  ArrowRight,
 
-  Lock,
 
   Loader2,
 
@@ -41,21 +41,14 @@ import {
 import Image from 'next/image';
 import { ImageUploadField } from '@/components/shared';
 
-import { canUseFeature } from '@/lib/planFeatures';
 
-import { usePlanContext } from '@/contexts/PlanContext';
 
 import {
 
-  CUSTOMER_THEME_FONTS,
 
-  CUSTOMER_THEME_DENSITIES,
 
-  CUSTOMER_THEME_LAYOUTS,
 
-  CUSTOMER_THEME_PRESETS,
 
-  CUSTOMER_THEME_RADII,
 
   DEFAULT_CUSTOMER_THEME,
 
@@ -69,9 +62,7 @@ import {
 
   normalizeCustomerTheme,
 
-  presetTheme,
 
-  type CustomerTheme,
 
 } from '@/lib/customerTheme';
 
@@ -293,260 +284,6 @@ function CafePreviewCard({ form }: { form: CafeProfilePayload }) {
 
 
 
-function CustomerThemeEditor({ theme, onChange }: { theme: CustomerTheme; onChange: (theme: CustomerTheme) => void }) {
-
-  const update = (patch: Partial<CustomerTheme>) => onChange(normalizeCustomerTheme({ ...theme, ...patch }));
-
-
-
-  return (
-
-    <section className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
-
-      <div className="p-5 border-b border-border">
-
-        <h2 className="font-semibold text-ink text-sm">Customer Theme</h2>
-
-        <p className="text-ink-soft text-xs mt-0.5">Choose a ready-made style, then fine tune exactly what customers see before saving.</p>
-
-      </div>
-
-      <div className="p-5 space-y-6">
-
-        <div>
-
-          <div className="flex items-center justify-between gap-3 mb-2">
-
-            <Label>Preset library</Label>
-
-            <span className="text-xs font-semibold text-ink-soft">{CUSTOMER_THEME_PRESETS.length} styles</span>
-
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 max-h-[420px] overflow-y-auto pr-1">
-
-            {CUSTOMER_THEME_PRESETS.map((preset) => (
-
-              <button
-
-                key={preset.value}
-
-                type="button"
-
-                onClick={() => onChange(presetTheme(preset.value))}
-
-                className={`text-left rounded-xl border p-3 transition-colors ${theme.preset === preset.value ? 'border-saffron bg-saffron-light' : 'border-border hover:bg-paper-dark'}`}
-
-              >
-
-                <span className="flex items-center gap-1.5 mb-2">
-
-                  {[preset.theme.primary, preset.theme.accent, preset.theme.background].map((color) => (
-
-                    <span key={color} className="h-4 w-4 rounded-full border border-border" style={{ backgroundColor: color }} />
-
-                  ))}
-
-                </span>
-
-                <span className="block text-sm font-semibold text-ink">{preset.label}</span>
-
-                <span className="block text-xs text-ink-soft mt-1 leading-snug">{preset.description}</span>
-
-              </button>
-
-            ))}
-
-          </div>
-
-        </div>
-
-
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-          <label className="block">
-
-            <Label>Font</Label>
-
-            <select
-
-              value={theme.font}
-
-              onChange={(event) => update({ font: event.target.value as CustomerTheme['font'], preset: 'custom' })}
-
-              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
-
-            >
-
-              {CUSTOMER_THEME_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
-
-            </select>
-
-          </label>
-
-          <label className="block">
-
-            <Label>Layout</Label>
-
-            <select
-
-              value={theme.layout}
-
-              onChange={(event) => update({ layout: event.target.value as CustomerTheme['layout'], preset: 'custom' })}
-
-              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
-
-            >
-
-              {CUSTOMER_THEME_LAYOUTS.map((layout) => <option key={layout.value} value={layout.value}>{layout.label}</option>)}
-
-            </select>
-
-          </label>
-
-          <label className="block">
-
-            <Label>Corner style</Label>
-
-            <select
-
-              value={theme.radius}
-
-              onChange={(event) => update({ radius: event.target.value as CustomerTheme['radius'], preset: 'custom' })}
-
-              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
-
-            >
-
-              {CUSTOMER_THEME_RADII.map((radius) => <option key={radius.value} value={radius.value}>{radius.label}</option>)}
-
-            </select>
-
-          </label>
-
-          <label className="block">
-
-            <Label>Spacing</Label>
-
-            <select
-
-              value={theme.density}
-
-              onChange={(event) => update({ density: event.target.value as CustomerTheme['density'], preset: 'custom' })}
-
-              className="h-11 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm w-full transition-colors"
-
-            >
-
-              {CUSTOMER_THEME_DENSITIES.map((density) => <option key={density.value} value={density.value}>{density.label}</option>)}
-
-            </select>
-
-          </label>
-
-        </div>
-
-
-
-        <div>
-
-          <Label>Colors</Label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-            {([
-
-              ['primary', 'Primary'],
-
-              ['accent', 'Buttons'],
-
-              ['background', 'Page background'],
-
-              ['surface', 'Cards'],
-
-              ['text', 'Text'],
-
-            ] as const).map(([key, label]) => (
-
-              <label key={key} className="block">
-
-                <span className="block text-xs font-semibold text-ink-soft mb-1">{label}</span>
-
-                <div className="flex items-center gap-2">
-
-                  <input
-
-                    type="color"
-
-                    value={theme[key]}
-
-                    onChange={(event) => update({ [key]: event.target.value, preset: 'custom' } as Partial<CustomerTheme>)}
-
-                    className="h-11 w-12 rounded-xl border border-border bg-paper p-1"
-
-                  />
-
-                  <input
-
-                    value={theme[key]}
-
-                    onChange={(event) => update({ [key]: event.target.value, preset: 'custom' } as Partial<CustomerTheme>)}
-
-                    className="h-11 min-w-0 flex-1 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm font-mono uppercase"
-
-                  />
-
-                </div>
-
-              </label>
-
-            ))}
-
-          </div>
-
-        </div>
-
-      </div>
-
-    </section>
-
-  );
-
-}
-
-
-
-function LockedCustomerThemeCard() {
-
-  return (
-
-    <section className="bg-paper rounded-2xl border border-border shadow-card p-5 flex items-start gap-3">
-
-      <div className="w-10 h-10 rounded-xl bg-paper-dark flex items-center justify-center shrink-0">
-
-        <Lock size={17} className="text-ink-soft" />
-
-      </div>
-
-      <div>
-
-        <h2 className="font-semibold text-ink text-sm">Customer Theme</h2>
-
-        <p className="text-ink-soft text-xs mt-1 leading-relaxed">Custom customer UI is available on the Business plan. Your customer menu will use the default Swad Link theme until this cafe is upgraded.</p>
-
-      </div>
-
-    </section>
-
-  );
-
-}
-
-
-
-
-
 /* ---------------------------------------------------------
 
    Main page
@@ -561,9 +298,7 @@ export default function OwnerCafeProfilePage() {
 
   const [saved, setSaved] = useState(false);
 
-  const { tier } = usePlanContext();
 
-  const canCustomizeTheme = canUseFeature(tier, 'customer_theme');
 
   const [form, setForm] = useState<CafeProfilePayload>({
 
@@ -631,9 +366,8 @@ export default function OwnerCafeProfilePage() {
 
     try {
 
-      const payload = canCustomizeTheme ? form : { ...form, customer_theme: undefined };
 
-      const updated = await updateCafeProfile(payload);
+      const updated = await updateCafeProfile(form);
 
       setSaved(true);
 
@@ -973,22 +707,16 @@ export default function OwnerCafeProfilePage() {
 
 
 
-            {canCustomizeTheme ? (
-
-              <CustomerThemeEditor
-
-                theme={normalizeCustomerTheme(form.customer_theme)}
-
-                onChange={(customer_theme) => setForm({ ...form, customer_theme })}
-
-              />
-
-            ) : (
-
-              <LockedCustomerThemeCard />
-
-            )}
-
+            <section className="bg-paper rounded-2xl border border-border shadow-card p-5 flex items-start gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-saffron-light flex items-center justify-center shrink-0">
+                <ArrowRight size={18} className="text-saffron" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-semibold text-ink text-sm">Customer View</h2>
+                <p className="text-ink-soft text-xs mt-1 leading-relaxed">Move menu styling, copy, and visibility changes to the dedicated customer view editor. It includes a live preview and keeps this cafe profile focused on public identity.</p>
+                <a href="/owner/customer-view" className="inline-flex mt-3 items-center gap-1.5 text-sm font-semibold text-saffron hover:text-saffron-dark">Open customer view <ArrowRight size={14} /></a>
+              </div>
+            </section>
 
 
             {/* Desktop save button */}
@@ -1102,3 +830,7 @@ export default function OwnerCafeProfilePage() {
   );
 
 }
+
+
+
+

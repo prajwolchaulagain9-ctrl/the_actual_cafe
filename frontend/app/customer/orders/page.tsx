@@ -8,6 +8,7 @@ import { LoadingSkeleton, Modal, PriceTag, StatusBadge, Toast, type ToastType } 
 import { listMyOrders, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { createReview } from '@/lib/services/reviewService';
 import { useCartStore } from '@/store/cartStore';
+import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 import { getScanSession } from '@/lib/qrSession';
 
 const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> = [
@@ -41,6 +42,7 @@ function extractErrorMessage(error: unknown): string {
 export default function CustomerOrdersPage() {
   const router = useRouter();
   const { addItem, clearCart, setContext } = useCartStore();
+  const { customerFeatures, themeStyle } = useCustomerPortal();
 
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [filter, setFilter] = useState<OrderStatus | 'all' | 'active'>('all');
@@ -122,13 +124,13 @@ export default function CustomerOrdersPage() {
   };
 
   return (
-    <main className="min-h-screen bg-paper font-jakarta">
-      <header className="sticky top-0 z-30 bg-white border-b border-border">
+    <main className="min-h-screen font-jakarta" style={themeStyle}>
+      <header className="sticky top-0 z-30 border-b backdrop-blur-md" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
         <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
-          <div className="w-8 h-8 bg-saffron-light rounded-xl flex items-center justify-center shrink-0">
-            <ReceiptText size={16} className="text-saffron" />
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>
+            <ReceiptText size={16} />
           </div>
-          <h1 className="font-fraunces text-lg font-bold text-ink">Your Orders</h1>
+          <h1 className="font-fraunces text-lg font-bold" style={{ color: 'var(--customer-text)' }}>Your Orders</h1>
         </div>
       </header>
 
@@ -157,16 +159,17 @@ export default function CustomerOrdersPage() {
           </div>
         ) : visibleOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-saffron-light flex items-center justify-center mb-4">
-              <ReceiptText size={26} className="text-saffron" />
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>
+              <ReceiptText size={26} />
             </div>
-            <h2 className="font-fraunces text-xl font-bold text-ink mb-1">No orders yet</h2>
-            <p className="text-ink-soft text-sm max-w-xs mb-6">
+            <h2 className="font-fraunces text-xl font-bold mb-1" style={{ color: 'var(--customer-text)' }}>No orders yet</h2>
+            <p className="text-sm max-w-xs mb-6" style={{ color: 'var(--customer-muted)' }}>
               Your orders will appear here once you place one.
             </p>
             <button
               onClick={() => router.push('/customer/menu')}
-              className="bg-saffron text-white rounded-xl px-5 py-2.5 font-semibold flex items-center gap-2 text-sm"
+              className="rounded-xl px-5 py-2.5 font-semibold flex items-center gap-2 text-sm"
+              style={{ backgroundColor: 'var(--customer-accent)', color: 'var(--customer-on-accent)' }}
             >
               <ShoppingBag size={16} />
               Browse Menu
@@ -253,7 +256,7 @@ export default function CustomerOrdersPage() {
                         </Link>
                       )}
 
-                      {reviewEligible && !alreadyReviewed && (
+                      {customerFeatures.reviews && reviewEligible && !alreadyReviewed && (
                         <button
                           onClick={() => {
                             setReviewOrder(order);
@@ -268,7 +271,7 @@ export default function CustomerOrdersPage() {
                         </button>
                       )}
 
-                      {reviewEligible && alreadyReviewed && (
+                      {customerFeatures.reviews && reviewEligible && alreadyReviewed && (
                         <span className="rounded-xl bg-paper-dark px-3 py-2 text-sm font-semibold text-ink-soft">
                           Reviewed
                         </span>
@@ -291,7 +294,8 @@ export default function CustomerOrdersPage() {
         )}
       </div>
 
-      <Modal isOpen={Boolean(reviewOrder)} onClose={closeReviewModal} title="Review your order" size="sm">
+      {customerFeatures.reviews && (
+        <Modal isOpen={Boolean(reviewOrder)} onClose={closeReviewModal} title="Review your order" size="sm">
         {reviewOrder && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-paper-dark p-3">
@@ -352,6 +356,7 @@ export default function CustomerOrdersPage() {
           </div>
         )}
       </Modal>
+      )}
 
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </main>

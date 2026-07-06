@@ -23,7 +23,7 @@ export default function PlanBanner({ daysRemaining, tier, expiresAt }: PlanBanne
   const isExpired = daysRemaining !== null && daysRemaining !== undefined && daysRemaining <= 0;
   const dateLabel = expiresAt ? new Date(expiresAt).toLocaleDateString() : null;
   const message = isExpired
-    ? 'Expired. Contact the platform admin to recharge your plan.'
+    ? 'Expired. Contact Swad Link support to recharge your plan.'
     : daysRemaining === null || daysRemaining === undefined
       ? 'Plan expiry is not set.'
       : `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining${dateLabel ? `, until ${dateLabel}` : ''}.`;

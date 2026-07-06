@@ -8,7 +8,7 @@ import Link from 'next/link';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const STATS = [
-  { value: '5', label: 'Connected portals' },
+  { value: '4', label: 'Role-specific surfaces' },
   { value: '14d', label: 'Growth trial' },
   { value: 'QR', label: 'First ordering' },
 ];
@@ -64,7 +64,7 @@ export default function CTA() {
               transition={{ duration: 0.8, ease: EASE, delay: 0.25 }}
               className="text-white/65 font-jakarta max-w-lg mb-10 leading-relaxed text-lg"
             >
-              Request an account, get reviewed by the platform team, then configure your menu, tables, staff, and customer ordering flow.
+              Request an account, get reviewed, then configure your menu, tables, staff, and customer ordering flow.
             </motion.p>
 
             {/* Stat row */}

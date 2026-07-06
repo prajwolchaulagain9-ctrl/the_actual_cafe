@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, Lock, Loader2, AlertCircle, User, ChefHat } from 'lucide-react';
@@ -147,7 +148,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
           className="relative w-24 h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-3xl flex items-center justify-center mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
         >
           {cafeLogoUrl ? (
-            <img src={cafeLogoUrl} alt={cafeName || 'Cafe Logo'} className="w-full h-full object-cover" />
+            <Image src={cafeLogoUrl} alt={cafeName || 'Cafe Logo'} fill sizes="96px" className="object-cover" />
           ) : (
             <span className="text-white font-fraunces text-3xl font-bold tracking-tight">
               {cafeName ? cafeName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'SL'}

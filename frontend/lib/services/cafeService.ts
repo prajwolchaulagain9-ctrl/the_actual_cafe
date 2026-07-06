@@ -12,6 +12,7 @@ export interface CafePublic {
   logo_url?: string | null;
   vat_number?: string | null;
   customer_theme?: CustomerTheme | null;
+  plan_tier?: string | null;
 }
 
 export interface CafeProfile extends CafePublic {

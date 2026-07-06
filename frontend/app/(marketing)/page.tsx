@@ -10,7 +10,7 @@ import Footer      from '@/components/landing/Footer';
 export const metadata = {
   title: 'Swad Link — The complete café management system for Nepal',
   description:
-    'Swad Link connects QR ordering, customer accounts, owner/admin operations, staff workflows, subscriptions, customer themes, and platform administration in one web system.',
+    'Swad Link connects QR ordering, customer accounts, cafe operations, staff workflows, subscriptions, customer themes, and reporting in one web system.',
 };
 
 const jsonLd = {
@@ -19,7 +19,7 @@ const jsonLd = {
   name: 'Swad Link',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
-  description: 'Multi-page cafe operations system for Nepal: QR ordering, owner/admin portals, staff workflows, customer accounts, subscriptions, themes, and platform administration.',
+  description: 'Multi-page cafe operations system for Nepal: QR ordering, owner operations, staff workflows, customer accounts, subscriptions, themes, and reporting.',
   offers: {
     '@type': 'Offer',
     priceCurrency: 'NPR',

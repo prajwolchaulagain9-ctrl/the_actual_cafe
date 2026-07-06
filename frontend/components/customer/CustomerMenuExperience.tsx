@@ -49,7 +49,7 @@ function toItem(item: CafePublicMenu['items'][number], category: string): Item {
 export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refreshSummary } = useCustomerPortal();
+  const { refreshSummary, customerFeatures } = useCustomerPortal();
   const favorites = useFavoriteStore((state) => state.favorites);
   const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
   const qrToken = searchParams.get('qr');
@@ -89,7 +89,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     if (tableId && qrToken) setQrContext(tableId, qrToken);
     Promise.all([
       getPublicMenu(tableId),
-      listReviews({ status: 'published' }),
+      customerFeatures.reviews ? listReviews({ status: 'published' }) : Promise.resolve([] as Review[]),
       getMe().then((user) => {
         const isCustomer = user.role === 'customer';
         if (!cancelled) setIsLoggedIn(isCustomer);
@@ -108,7 +108,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [tableId, qrToken, setContext]);
+  }, [tableId, qrToken, setContext, customerFeatures.reviews]);
 
   useEffect(() => {
     if (!checkoutRequested || loading || getTotalItems() === 0) return;
@@ -137,8 +137,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   }, [tableId]);
 
   useEffect(() => {
-    if (!checkoutOpen || !isLoggedIn) {
-      if (!checkoutOpen) {
+    if (!checkoutOpen || !isLoggedIn || !customerFeatures.coupons) {
+      if (!checkoutOpen || !customerFeatures.coupons) {
         setOwnedCoupons([]);
         setCouponsLoading(false);
       }
@@ -161,7 +161,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [checkoutOpen, isLoggedIn]);
+  }, [checkoutOpen, isLoggedIn, customerFeatures.coupons]);
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
     data?.categories.forEach((category) => {
@@ -290,7 +290,15 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const layout = theme.layout;
   const radiusClass = customerThemeRadiusClass(theme.radius);
   const densityClass = customerThemeDensityClass(theme.density);
-  const heroClass = layout === 'compact-list' ? `relative h-32 md:h-44 ${radiusClass} overflow-hidden mb-4` : `relative h-44 md:h-64 ${radiusClass} overflow-hidden mb-4`;
+  const showSpecials = theme.show_specials;
+  const showReviews = theme.show_reviews && customerFeatures.reviews;
+  const showCoupons = theme.show_coupons && customerFeatures.coupons;
+  const showCategoryTabs = theme.show_category_tabs;
+  const showItemDescriptions = theme.show_item_descriptions;
+  const showItemImages = theme.show_item_images;
+  const showLogoBadge = theme.show_logo_badge && Boolean(data.cafe?.logo_url);
+  const showStoreContact = theme.show_store_contact && Boolean(data.cafe?.address || data.cafe?.phone);
+  const showOrderCta = theme.show_order_cta;
   const menuGridClass = layout === 'visual-cards'
     ? `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${densityClass}`
     : layout === 'compact-list'
@@ -322,7 +330,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           )}
           <div className="min-w-0 flex-1">
             <h1 className="font-fraunces text-base font-bold text-ink truncate">
-              {data.cafe?.name || 'Menu'}
+              {data.cafe?.name || theme.menu_label}
             </h1>
             <p className="text-xs text-ink-soft truncate">
               {data.table ? `Table ${data.table.name}` : 'Browse & order'}
@@ -370,26 +378,54 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       )}
 
       <section className="max-w-5xl mx-auto px-4 py-5">
-        <div className={heroClass}>
-          <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="100vw" className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-overlay/80 to-transparent" />
-          {data.cafe?.logo_url && (
-            <div className={`absolute top-4 left-4 h-12 w-12 overflow-hidden border-2 border-white bg-white shadow-card ${radiusClass}`}>
-              <Image src={data.cafe.logo_url} alt={`${data.cafe?.name || 'Cafe'} logo`} fill sizes="48px" className="object-contain p-1" />
+        <div className="mb-4 rounded-3xl border border-border overflow-hidden shadow-card" style={{ backgroundColor: 'var(--customer-surface)' }}>
+          <div className="grid gap-4 p-4 md:grid-cols-[1.3fr_.9fr] md:p-5">
+            <div className="flex flex-col justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: 'var(--customer-primary)' }}>
+                  {theme.menu_label}
+                </p>
+                <h2 className="mt-2 font-fraunces text-2xl md:text-3xl font-bold leading-tight" style={{ color: 'var(--customer-text)' }}>
+                  {theme.hero_title}
+                </h2>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: 'var(--customer-muted)' }}>
+                  {theme.hero_subtitle}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {showSpecials && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>{theme.specials_title}</span>}
+                {showReviews && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-accent-soft)', color: 'var(--customer-text)' }}>{theme.reviews_title}</span>}
+                {showOrderCta && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-surface)', color: 'var(--customer-text)', border: '1px solid var(--customer-border)' }}>{theme.checkout_label}</span>}
+              </div>
+              {showStoreContact && (data.cafe?.address || data.cafe?.phone) && (
+                <div className="flex flex-wrap gap-2 text-xs font-medium" style={{ color: 'var(--customer-muted)' }}>
+                  {data.cafe?.address && <span className="rounded-full border px-3 py-1" style={{ borderColor: 'var(--customer-border)' }}>{data.cafe.address}</span>}
+                  {data.cafe?.phone && <span className="rounded-full border px-3 py-1" style={{ borderColor: 'var(--customer-border)' }}>{data.cafe.phone}</span>}
+                </div>
+              )}
             </div>
-          )}
-          <div className="absolute left-4 bottom-4 text-white">
-            <h2 className="font-fraunces text-2xl font-semibold">{data.cafe?.name || 'Menu'}</h2>
-            <p className="text-sm text-white/85">{data.average_rating ? `${data.average_rating} stars from ${data.review_count} reviews` : 'No reviews yet'}</p>
+            <div className="relative min-h-52 overflow-hidden rounded-2xl border border-border">
+              <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="(max-width: 768px) 100vw, 40vw" className="object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
+              {showLogoBadge && data.cafe?.logo_url && (
+                <div className={`absolute top-4 left-4 h-12 w-12 overflow-hidden border-2 border-white bg-white shadow-card ${radiusClass}`}>
+                  <Image src={data.cafe.logo_url} alt={`${data.cafe?.name || 'Cafe'} logo`} fill sizes="48px" className="object-contain p-1" />
+                </div>
+              )}
+              <div className="absolute left-4 bottom-4 text-white">
+                <h3 className="font-fraunces text-xl font-semibold">{data.cafe?.name || theme.menu_label}</h3>
+                {showReviews && <p className="text-sm text-white/85">{data.average_rating ? `${data.average_rating} stars from ${data.review_count} reviews` : 'No reviews yet'}</p>}
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Today's Special strip */}
-        {data.items.some(isActiveSpecial) && (
+        {showSpecials && data.items.some(isActiveSpecial) && (
           <div className="mb-5">
             <div className="flex items-center gap-2 mb-2">
               <Flame size={16} className="text-orange-500 shrink-0" />
-              <h2 className="font-fraunces text-base font-bold text-ink">Today&apos;s Special</h2>
+              <h2 className="font-fraunces text-base font-bold text-ink">{theme.specials_title}</h2>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
               {data.items.filter(isActiveSpecial).map((item) => {
@@ -436,18 +472,20 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           </div>
         )}
 
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
-          {['All', 'Favorites', ...data.categories.map((category) => category.name_en)].map((category) => (
-            <button
-              key={category}
-              onClick={() => setActiveCategory(category)}
-              className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? '' : 'bg-paper text-ink-soft border border-border'}`}
-              style={activeCategory === category ? activePillStyle : undefined}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
+        {showCategoryTabs && (
+          <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
+            {['All', 'Favorites', ...data.categories.map((category) => category.name_en)].map((category) => (
+              <button
+                key={category}
+                onClick={() => setActiveCategory(category)}
+                className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? '' : 'bg-paper text-ink-soft border border-border'}`}
+                style={activeCategory === category ? activePillStyle : undefined}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className={menuGridClass}>
           {filteredItems.map((item) => {
@@ -457,7 +495,15 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             return (
               <div key={item.id} className={`${itemCardClass} ${rawItem && isActiveSpecial(rawItem) ? 'border-orange-200' : 'border-border'}`} style={{ backgroundColor: 'var(--customer-surface)' }}>
                 <div className={itemImageClass}>
-                  <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
+                  {showItemImages ? (
+                    <Image src={item.image} alt={item.name} fill sizes="128px" className="object-cover" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-white/90 to-white">
+                      <span className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--customer-primary)' }}>
+                        {theme.menu_label}
+                      </span>
+                    </div>
+                  )}
                   {rawItem && isActiveSpecial(rawItem) && (
                     <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
                       <Flame size={8} /> {rawItem.special_event_name || 'Special'}
@@ -470,7 +516,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                 <div className={itemContentClass}>
                   <p className="text-[11px] font-semibold text-forest">{item.category}</p>
                   <h3 className="font-fraunces text-lg font-semibold truncate" style={{ color: 'var(--customer-text)' }}>{item.name}</h3>
-                  <p className="text-xs line-clamp-2 mt-1" style={{ color: 'var(--customer-muted)' }}>{item.description}</p>
+                  <p className="text-xs line-clamp-2 mt-1" style={{ color: 'var(--customer-muted)' }}>{showItemDescriptions ? item.description : 'Tap any item to see details at checkout.'}</p>
                   <div className="mt-auto flex items-center justify-between">
                     <div className="flex flex-col leading-tight">
                       <PriceTag amount={item.price} />
@@ -500,31 +546,33 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           })}
         </div>
 
-        <section className="mt-8">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-fraunces text-lg font-bold text-ink">Reviews</h2>
-            <span className="text-sm text-ink-soft">{reviews.length}</span>
-          </div>
-          <div className="grid gap-3">
-            {reviews.length === 0 && (
-              <div className="bg-paper border border-dashed border-border rounded-lg p-4 text-sm text-ink-soft">
-                No reviews yet. Completed guests can leave the first review after ordering.
-              </div>
-            )}
-            {reviews.slice(0, 4).map((review) => (
-              <div key={review.id} className="bg-paper border border-border rounded-lg p-4">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-ink">{review.customer_name || 'Customer'}</p>
-                  <div className="flex text-turmeric">{Array.from({ length: review.rating }).map((_, i) => <Star key={i} size={14} className="fill-turmeric" />)}</div>
+        {showReviews && (
+          <section className="mt-8">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-fraunces text-lg font-bold text-ink">{theme.reviews_title}</h2>
+              <span className="text-sm text-ink-soft">{reviews.length}</span>
+            </div>
+            <div className="grid gap-3">
+              {reviews.length === 0 && (
+                <div className="bg-paper border border-dashed border-border rounded-lg p-4 text-sm text-ink-soft">
+                  No reviews yet. Completed guests can leave the first review after ordering.
                 </div>
-                <p className="mt-2 text-sm text-ink-soft">{review.comment}</p>
-                {review.owner_reply && <p className="mt-3 border-l-2 border-forest pl-3 text-sm text-ink-soft">{review.owner_reply}</p>}
-              </div>
-            ))}
-          </div>
-        </section>
+              )}
+              {reviews.slice(0, 4).map((review) => (
+                <div key={review.id} className="bg-paper border border-border rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-sm text-ink">{review.customer_name || 'Customer'}</p>
+                    <div className="flex text-turmeric">{Array.from({ length: review.rating }).map((_, i) => <Star key={i} size={14} className="fill-turmeric" />)}</div>
+                  </div>
+                  <p className="mt-2 text-sm text-ink-soft">{review.comment}</p>
+                  {review.owner_reply && <p className="mt-3 border-l-2 border-forest pl-3 text-sm text-ink-soft">{review.owner_reply}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-        {lastOrder && isLoggedIn && (
+        {lastOrder && isLoggedIn && showReviews && (
           <section className="mt-6 bg-paper border border-border rounded-lg p-4">
             <h2 className="font-jakarta font-bold text-ink flex items-center gap-2"><MessageSquare size={18} /> Review your visit</h2>
             {reviewSubmitted ? (
@@ -552,6 +600,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       <CartButton
         itemCount={getTotalItems()}
         totalPrice={getTotalPrice()}
+        label={theme.checkout_label}
         style={primaryButtonStyle}
         onClick={() => {
           setCheckoutOpen(true);
@@ -649,7 +698,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
                   <div className="mt-4 rounded-lg bg-paper-dark p-4">
                     <p className="text-sm font-semibold text-ink">Promo code</p>
-                    {isLoggedIn && (
+                    {showCoupons && isLoggedIn && (
                       <div className="mt-3">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Saved rewards</p>
@@ -729,6 +778,22 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     </main>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

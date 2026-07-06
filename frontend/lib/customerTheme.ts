@@ -17,6 +17,24 @@ export interface CustomerTheme {
   text: string;
   radius: CustomerThemeRadius;
   density: CustomerThemeDensity;
+  hero_title: string;
+  hero_subtitle: string;
+  menu_label: string;
+  specials_title: string;
+  reviews_title: string;
+  loyalty_title: string;
+  checkout_label: string;
+  show_specials: boolean;
+  show_reviews: boolean;
+  show_loyalty: boolean;
+  show_coupons: boolean;
+  show_streaks: boolean;
+  show_category_tabs: boolean;
+  show_item_descriptions: boolean;
+  show_item_images: boolean;
+  show_logo_badge: boolean;
+  show_store_contact: boolean;
+  show_order_cta: boolean;
 }
 
 export const DEFAULT_CUSTOMER_THEME: CustomerTheme = {
@@ -30,6 +48,24 @@ export const DEFAULT_CUSTOMER_THEME: CustomerTheme = {
   text: '#1C1208',
   radius: 'rounded',
   density: 'comfortable',
+  hero_title: 'Fresh cafe favourites, ready when you are',
+  hero_subtitle: 'Browse the menu, order faster, and keep the experience branded to your cafe.',
+  menu_label: 'Menu',
+  specials_title: "Today's Special",
+  reviews_title: 'Reviews',
+  loyalty_title: 'Rewards',
+  checkout_label: 'View order',
+  show_specials: true,
+  show_reviews: true,
+  show_loyalty: true,
+  show_coupons: true,
+  show_streaks: true,
+  show_category_tabs: true,
+  show_item_descriptions: true,
+  show_item_images: true,
+  show_logo_badge: true,
+  show_store_contact: true,
+  show_order_cta: true,
 };
 
 type CustomerThemePresetOption = {
@@ -43,9 +79,9 @@ function makePreset(
   value: string,
   label: string,
   description: string,
-  theme: Omit<CustomerTheme, 'preset'>,
+  theme: Partial<Omit<CustomerTheme, 'preset'>>,
 ): CustomerThemePresetOption {
-  return { value, label, description, theme: { preset: value, ...theme } };
+  return { value, label, description, theme: { ...DEFAULT_CUSTOMER_THEME, ...theme, preset: value } };
 }
 
 export const CUSTOMER_THEME_PRESETS: CustomerThemePresetOption[] = [
@@ -109,6 +145,14 @@ function validHex(value: unknown, fallback: string): string {
   return typeof value === 'string' && HEX_RE.test(value) ? value.toUpperCase() : fallback;
 }
 
+function validText(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+function validBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
 export function normalizeCustomerTheme(theme?: Partial<CustomerTheme> | null): CustomerTheme {
   const raw = theme ?? {};
   return {
@@ -122,6 +166,24 @@ export function normalizeCustomerTheme(theme?: Partial<CustomerTheme> | null): C
     text: validHex(raw.text, DEFAULT_CUSTOMER_THEME.text),
     radius: radiusValues.has(raw.radius as CustomerThemeRadius) ? raw.radius as CustomerThemeRadius : DEFAULT_CUSTOMER_THEME.radius,
     density: densityValues.has(raw.density as CustomerThemeDensity) ? raw.density as CustomerThemeDensity : DEFAULT_CUSTOMER_THEME.density,
+    hero_title: validText(raw.hero_title, DEFAULT_CUSTOMER_THEME.hero_title),
+    hero_subtitle: validText(raw.hero_subtitle, DEFAULT_CUSTOMER_THEME.hero_subtitle),
+    menu_label: validText(raw.menu_label, DEFAULT_CUSTOMER_THEME.menu_label),
+    specials_title: validText(raw.specials_title, DEFAULT_CUSTOMER_THEME.specials_title),
+    reviews_title: validText(raw.reviews_title, DEFAULT_CUSTOMER_THEME.reviews_title),
+    loyalty_title: validText(raw.loyalty_title, DEFAULT_CUSTOMER_THEME.loyalty_title),
+    checkout_label: validText(raw.checkout_label, DEFAULT_CUSTOMER_THEME.checkout_label),
+    show_specials: validBoolean(raw.show_specials, DEFAULT_CUSTOMER_THEME.show_specials),
+    show_reviews: validBoolean(raw.show_reviews, DEFAULT_CUSTOMER_THEME.show_reviews),
+    show_loyalty: validBoolean(raw.show_loyalty, DEFAULT_CUSTOMER_THEME.show_loyalty),
+    show_coupons: validBoolean(raw.show_coupons, DEFAULT_CUSTOMER_THEME.show_coupons),
+    show_streaks: validBoolean(raw.show_streaks, DEFAULT_CUSTOMER_THEME.show_streaks),
+    show_category_tabs: validBoolean(raw.show_category_tabs, DEFAULT_CUSTOMER_THEME.show_category_tabs),
+    show_item_descriptions: validBoolean(raw.show_item_descriptions, DEFAULT_CUSTOMER_THEME.show_item_descriptions),
+    show_item_images: validBoolean(raw.show_item_images, DEFAULT_CUSTOMER_THEME.show_item_images),
+    show_logo_badge: validBoolean(raw.show_logo_badge, DEFAULT_CUSTOMER_THEME.show_logo_badge),
+    show_store_contact: validBoolean(raw.show_store_contact, DEFAULT_CUSTOMER_THEME.show_store_contact),
+    show_order_cta: validBoolean(raw.show_order_cta, DEFAULT_CUSTOMER_THEME.show_order_cta),
   };
 }
 

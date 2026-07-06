@@ -117,8 +117,8 @@ export const PLAN_SIDEBAR_CHIP: Record<string, { bg: string; text: string; dot: 
 };
 
 export const TIER_INCLUDES: Record<string, string[]> = {
-  starter: ['Menu management', 'QR code generation', 'Basic dashboard'],
-  growth: ['Everything in Starter', 'Table & QR ordering', 'Kitchen display', 'POS & Cashier', 'Staff management', 'Customer tracking', 'Reviews'],
+  starter: ['Menu management', 'QR code generation', 'Basic dashboard', 'Staff management', 'POS billing'],
+  growth: ['Everything in Starter', 'Table & QR ordering', 'Kitchen display', 'Customer tracking', 'Reviews'],
   business: ['Everything in Growth', 'Inventory management', 'Loyalty programs', 'Streak rewards', 'Coupons & discounts', 'Advanced reports'],
 };
 

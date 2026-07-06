@@ -15,7 +15,7 @@ const FEATURE_GROUPS = [
     color: '#3B82F6',
     items: [
       { icon: QrCode, title: 'QR Table Sessions', text: 'Scan any table QR, enter a live session, browse the menu, and order — no app install needed.' },
-      { icon: Star, title: 'Reviews & Loyalty', text: 'Guests leave post-order reviews, earn loyalty points, and track streaks across visits.' },
+      { icon: Star, title: 'Reviews & Loyalty', text: 'Guests leave post-order reviews and earn loyalty points where enabled.' },
       { icon: Users, title: 'Customer Accounts', text: 'Register, view active orders, track history, redeem loyalty, and continue from QR context.' },
     ],
   },
@@ -116,7 +116,7 @@ export default function Features() {
             Built for every person<br className="hidden sm:block" /> in your cafe.
           </h2>
           <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
-            Swad Link separates every job into the right page — from the guest scanning a QR code to the platform admin approving a new cafe.
+            Swad Link separates every job into the right page — from the guest scanning a QR code to the cafe team running service.
           </p>
         </motion.div>
 

@@ -164,14 +164,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div className="w-full max-w-sm bg-paper rounded-2xl border border-border shadow-2xl p-5">
             <h2 className="font-fraunces text-xl font-bold text-ink">Feature locked</h2>
             <p className="mt-2 text-sm text-ink-soft">
-              {upgradeModal.label} requires the <span className="font-bold text-saffron">{TIER_LABELS[upgradeModal.tier] ?? upgradeModal.tier}</span> plan. Contact your platform admin to unlock it for this cafe.
+              {upgradeModal.label} requires the <span className="font-bold text-saffron">{TIER_LABELS[upgradeModal.tier] ?? upgradeModal.tier}</span> plan. Contact Swad Link support to unlock it for this cafe.
             </p>
             <div className="mt-5 flex gap-3">
               <button onClick={() => setUpgradeModal(null)} className="flex-1 h-11 rounded-xl border border-border text-sm font-semibold text-ink hover:bg-paper-dark transition-colors">
                 Close
               </button>
-              <button onClick={() => window.open('mailto:admin@swadlink.com?subject=Plan Upgrade Request', '_blank')} className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-bold hover:bg-saffron-dark transition-colors">
-                Contact Admin
+              <button onClick={() => window.open('mailto:hello@swadlink.com?subject=Plan Upgrade Request', '_blank')} className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-bold hover:bg-saffron-dark transition-colors">
+                Contact Support
               </button>
             </div>
           </div>

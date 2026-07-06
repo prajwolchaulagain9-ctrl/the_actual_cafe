@@ -20,7 +20,7 @@ const PREVIEW_POINTS = [
 
 const STATS = [
   { value: '14 days', label: 'Growth trial' },
-  { value: '5 portals', label: 'Customer, owner, admin, staff, platform' },
+  { value: '4 roles', label: 'Customer, owner, staff, operations' },
   { value: 'QR first', label: 'Scan, order, track' },
   { value: 'Business', label: 'Custom customer UI' },
 ];
@@ -110,7 +110,7 @@ export default function MotionShowcase() {
                 <div className="text-xs text-white/60">No autoplay video</div>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-white/80">
-                The landing now leans on concise proof, a QR visual, and operational signals instead of multiple marketing videos.
+                The landing now leans on concise proof, a QR visual, and operational signals instead of video-heavy promotion.
               </p>
             </motion.div>
 

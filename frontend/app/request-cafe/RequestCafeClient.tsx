@@ -16,7 +16,7 @@ type PlanTier = 'trial' | 'starter' | 'growth' | 'business';
 
 const PLAN_META: Record<PlanTier, { label: string; title: string; description: string }> = {
   trial: { label: 'Free trial', title: 'Get a free trial', description: 'Try the full system with a temporary trial plan.' },
-  starter: { label: 'Starter', title: 'Starter plan request', description: 'For simple menu and QR ordering setups.' },
+  starter: { label: 'Starter', title: 'Starter plan request', description: 'For simple menu, QR ordering, staff, and billing setups.' },
   growth: { label: 'Growth', title: 'Growth plan request', description: 'For active dine-in operations with staff workflows.' },
   business: { label: 'Business', title: 'Business plan request', description: 'For cafes that need inventory, loyalty, and custom theme control.' },
 };
@@ -392,7 +392,7 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
                 </div>
               </div>
 
-              <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} placeholder="Anything else we should know? (type of cafe, preferred plan, special requirements…)" rows={3} className="rounded-lg border border-border px-3 py-3 outline-none focus:border-saffron resize-none" />
+              <textarea value={form.notes} onChange={(e) => update('notes', e.target.value)} placeholder="Anything else we should know? (special requirements, staffing, billing, or rollout notes…)" rows={3} className="rounded-lg border border-border px-3 py-3 outline-none focus:border-saffron resize-none" />
               <button disabled={submitting} className="min-h-12 rounded-lg bg-saffron text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-70">
                 {submitting ? <Loader2 size={20} className="animate-spin" /> : `Submit ${planMeta.label.toLowerCase()} request`}
               </button>

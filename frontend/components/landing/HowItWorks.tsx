@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     step: '02', icon: BadgeCheck,
-    title: 'Platform admin approves',
+    title: 'Request reviewed and approved',
     text: 'The team reviews your request, creates the cafe, assigns owner access, and starts your trial.',
     accent: '#15803D', accentBg: '#F0FBF4',
   },
@@ -92,7 +92,7 @@ export default function HowItWorks() {
             From request to<br className="hidden sm:block" /> completed order.
           </h2>
           <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
-            Swad Link starts with platform approval, then moves through owner setup, customer ordering, and staff fulfillment.
+            Swad Link starts with a cafe request, then moves through owner setup, customer ordering, and staff fulfillment.
           </p>
         </motion.div>
 

@@ -11,6 +11,7 @@ import { createReview } from '@/lib/services/reviewService';
 import { getMe } from '@/lib/services/authService';
 import { getMyOrder, getGuestOrder, callWaiter, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { useCartStore } from '@/store/cartStore';
+import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
 const stages = [
   { id: 'pending', label: 'Order Placed', icon: CheckCircle2 },
@@ -41,6 +42,7 @@ function extractReviewError(error: unknown): { message: string; code?: string } 
 export default function TrackPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const { setContext, setLastOrderId } = useCartStore();
+  const { customerFeatures, themeStyle } = useCustomerPortal();
   const [order, setOrder] = useState<OrderResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeStage, setActiveStage] = useState(0);
@@ -189,27 +191,27 @@ export default function TrackPage({ params }: { params: { id: string } }) {
   }
 
   return (
-    <div className="flex flex-col min-h-full pb-24 bg-paper">
-      <div className="h-14 px-4 flex items-center border-b border-border bg-paper sticky top-0 z-30">
-        <button onClick={() => router.back()} className="p-2 -ml-2 text-ink">
+    <div className="flex flex-col min-h-full pb-24" style={themeStyle}>
+      <div className="h-14 px-4 flex items-center border-b backdrop-blur-md sticky top-0 z-30" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
+        <button onClick={() => router.back()} className="p-2 -ml-2" style={{ color: 'var(--customer-muted)' }}>
           <ChevronLeft size={24} />
         </button>
-        <h1 className="font-fraunces text-xl font-semibold text-ink ml-2">
+        <h1 className="font-fraunces text-xl font-semibold ml-2" style={{ color: 'var(--customer-text)' }}>
           Order #{params.id.slice(0, 8)}
         </h1>
         {!loading && (
-          <span className="ml-auto text-xs text-ink-soft">Live updates every 15s</span>
+          <span className="ml-auto text-xs" style={{ color: 'var(--customer-muted)' }}>Live updates every 15s</span>
         )}
       </div>
 
       <div className="p-6">
-        <div className="mb-4 rounded-2xl border border-border bg-paper p-4">
+        <div className="mb-4 rounded-2xl border p-4" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs uppercase tracking-wide text-ink-soft">Tracking</p>
-              <h2 className="text-lg font-semibold text-ink">Order #{params.id.slice(0, 8)}</h2>
+              <p className="text-xs uppercase tracking-wide" style={{ color: 'var(--customer-muted)' }}>Tracking</p>
+              <h2 className="text-lg font-semibold" style={{ color: 'var(--customer-text)' }}>Order #{params.id.slice(0, 8)}</h2>
               {order?.table_name && (
-                <p className="text-sm text-ink-soft mt-0.5">Table: {order.table_name}</p>
+                <p className="text-sm mt-0.5" style={{ color: 'var(--customer-muted)' }}>Table: {order.table_name}</p>
               )}
             </div>
             <StatusBadge status={order?.status || 'pending'} />
@@ -290,7 +292,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           )}
         </div>
 
-        {order && (
+        {order && customerFeatures.loyalty && (
           <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 mb-8">
             <div className="mb-3 rounded-2xl bg-forest-light px-3 py-2.5 flex items-center justify-between gap-3">
               <div>
@@ -355,7 +357,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
           </div>
         )}
 
-        {activeStage >= 4 && isLoggedInCustomer && order && (
+        {activeStage >= 4 && isLoggedInCustomer && order && customerFeatures.reviews && (
           <div className="mt-2 bg-paper rounded-2xl p-5 border border-border shadow-sm flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
             <h3 className="font-fraunces text-xl font-semibold text-ink mb-2 flex items-center gap-2">
               <MessageSquare size={20} className="text-saffron" />

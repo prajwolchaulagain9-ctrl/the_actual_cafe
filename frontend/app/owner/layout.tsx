@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
-  Lock, ArrowRight, CheckCircle2,
+  Lock, ArrowRight, CheckCircle2, SlidersHorizontal,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
@@ -74,7 +74,7 @@ function UpgradeModal({ featureLabel, requiredTier, currentTier, onClose }: Upgr
           <div className="mb-5 px-3 py-2.5 rounded-xl bg-paper-dark border border-border">
             <p className="text-xs text-ink-soft text-center">
               You&apos;re on the <strong className="text-ink capitalize">{TIER_LABELS[currentTier] ?? currentTier}</strong> plan.
-              Contact your platform admin to upgrade.
+              Contact Swad Link support to upgrade.
             </p>
           </div>
 
@@ -87,10 +87,10 @@ function UpgradeModal({ featureLabel, requiredTier, currentTier, onClose }: Upgr
               Maybe later
             </button>
             <button
-              onClick={() => window.open('mailto:admin@swadlink.com?subject=Plan Upgrade Request', '_blank')}
+              onClick={() => window.open('mailto:hello@swadlink.com?subject=Plan Upgrade Request', '_blank')}
               className={`flex-1 h-11 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 transition-opacity ${btnClass}`}
             >
-              Contact Admin <ArrowRight size={14} />
+              Contact Support <ArrowRight size={14} />
             </button>
           </div>
         </div>
@@ -125,6 +125,7 @@ const navSections = [
   {
     label: 'Settings',
     items: [
+      { label: 'Customer View', icon: SlidersHorizontal, path: '/owner/customer-view', feature: 'customer_theme' },
       { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes',  feature: 'menu' },
       { label: 'Staff',        icon: UserCog,   path: '/owner/staff',  feature: 'staff' },
       { label: 'Change Password', icon: Lock, path: '/owner/security' },
@@ -387,3 +388,4 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     </PlanContext.Provider>
   );
 }
+

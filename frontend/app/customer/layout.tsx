@@ -3,9 +3,10 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getScanSession } from '@/lib/qrSession';
+import { getPublicMenu } from '@/lib/services/cafeService';
 import { getMe } from '@/lib/services/authService';
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
-import { CustomerPortalProvider, CustomerPortalSummaryBar } from '@/components/customer/CustomerPortalProvider';
+import { CustomerPortalFrame, CustomerPortalProvider } from '@/components/customer/CustomerPortalProvider';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
 const LOGIN_REQUIRED_ROUTE = '/customer/login-required';
@@ -20,6 +21,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [authorized, setAuthorized] = useState(false);
   const [isLoggedInCustomer, setIsLoggedInCustomer] = useState(false);
+  const [guestPlanTier, setGuestPlanTier] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +44,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setIsLoggedInCustomer(true);
           setAuthorized(true);
+          setGuestPlanTier(null);
         }
         return;
       } catch {
@@ -50,11 +53,19 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
             setIsLoggedInCustomer(false);
             setAuthorized(true);
           }
+          void getPublicMenu(session.tableId)
+            .then((menu) => {
+              if (!cancelled) setGuestPlanTier(menu.cafe?.plan_tier ?? null);
+            })
+            .catch(() => {
+              if (!cancelled) setGuestPlanTier(null);
+            });
           return;
         }
       }
 
       if (!cancelled) {
+        setGuestPlanTier(null);
         const destination = session
           ? `${LOGIN_REQUIRED_ROUTE}?next=${encodeURIComponent(pathname)}`
           : '/qr-gate';
@@ -76,11 +87,12 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
 
   return (
     <CustomerPortalProvider enabled={portalEnabled}>
-      <div style={{ paddingBottom: isCompleteProfile ? 0 : 'calc(64px + env(safe-area-inset-bottom))' }}>
-        {portalEnabled && <CustomerPortalSummaryBar />}
+      <CustomerPortalFrame
+        contentClassName={isCompleteProfile ? '' : 'pb-[calc(64px+env(safe-area-inset-bottom))]'}
+      >
         {children}
-      </div>
-      {!isCompleteProfile && !isLoginRequired && <CustomerBottomNav isLoggedIn={isLoggedInCustomer} />}
+      </CustomerPortalFrame>
+      {!isCompleteProfile && !isLoginRequired && <CustomerBottomNav isLoggedIn={isLoggedInCustomer} planTier={guestPlanTier} />}
     </CustomerPortalProvider>
   );
 }

@@ -11,12 +11,12 @@ const TIERS = [
     name: 'Starter',
     price: 'Rs. 999',
     period: '/ month',
-    description: 'For cafes that need a live menu, QR entry, and basic reporting.',
+    description: 'For cafes that need a live menu, QR entry, staff management, POS billing, and basic reporting.',
     accent: '#C67C4E',
     accentBg: '#FBF0E6',
     featured: false,
-    features: ['Menu management', 'QR customer menu', 'Basic dashboard', 'Reports access', 'Cafe public profile'],
-    locked: ['Tables, staff, POS, kitchen', 'Inventory, loyalty, coupons'],
+    features: ['Menu management', 'QR customer menu', 'Basic dashboard', 'Reports access', 'Cafe public profile', 'Staff management', 'POS billing'],
+    locked: ['Tables, kitchen, and advanced routing', 'Inventory, loyalty, coupons'],
   },
   {
     name: 'Growth',
@@ -26,7 +26,7 @@ const TIERS = [
     accent: '#92400E',
     accentBg: '#44260F',
     featured: true,
-    features: ['Everything in Starter', 'Tables and QR ordering', 'Orders, waiter POS, kitchen', 'Reviews and replies', 'Staff and customer management'],
+    features: ['Everything in Starter', 'Tables and QR ordering', 'Orders, waiter POS, kitchen', 'Reviews and replies', 'Customer management'],
     locked: ['Inventory', 'Loyalty streaks', 'Coupons', 'Custom customer theme'],
   },
   {
@@ -66,7 +66,7 @@ export default function Pricing() {
             Start with QR.<br className="hidden sm:block" /> Grow into operations.
           </h2>
           <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
-            Trial cafes receive Growth-level access for 14 days. Business unlocks inventory, loyalty campaigns, coupons, and custom customer UI.
+            Trial cafes receive Growth-level access for 14 days. Starter includes staff management and POS billing. Business unlocks inventory, loyalty campaigns, coupons, and custom customer UI.
           </p>
         </motion.div>
 
@@ -181,7 +181,7 @@ export default function Pricing() {
           transition={{ duration: 0.6, ease: EASE, delay: 0.5 }}
           className="mt-10 text-center text-sm text-[#6B4220] font-jakarta"
         >
-          Plan access is enforced in the owner/admin UI and backend API. Contact{' '}
+          Plan access is enforced in the cafe management UI and backend API. Contact{' '}
           <a href="mailto:hello@swadlink.com" className="underline underline-offset-2 hover:text-[#92400E] transition-colors">hello@swadlink.com</a>{' '}
           for annual billing or custom plans.
         </motion.p>

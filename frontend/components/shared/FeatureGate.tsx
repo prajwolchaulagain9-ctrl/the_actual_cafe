@@ -166,7 +166,7 @@ function GatePage({ feature, currentTier }: GatePageProps) {
                   {TIER_LABELS[currentTier] ?? currentTier}
                   {currentTier === 'trial' ? ' (14-day trial)' : ''}
                 </strong>{' '}
-                plan. Contact your platform admin to upgrade.
+                plan. Contact Swad Link support to upgrade.
               </p>
             </div>
 
@@ -174,20 +174,20 @@ function GatePage({ feature, currentTier }: GatePageProps) {
             <button
               onClick={() =>
                 window.open(
-                  'mailto:admin@swadlink.com?subject=Plan Upgrade Request&body=Hi, I would like to upgrade my cafe plan.',
+                  'mailto:hello@swadlink.com?subject=Plan Upgrade Request&body=Hi, I would like to upgrade my cafe plan.',
                   '_blank'
                 )
               }
               className={`w-full h-11 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-opacity ${tierStyle.btn}`}
             >
-              Contact Admin to Upgrade <ArrowRight size={14} />
+              Contact Support to Upgrade <ArrowRight size={14} />
             </button>
           </div>
         </div>
 
         {/* Footer note */}
         <p className="text-center text-xs text-ink-soft mt-4">
-          Once your admin upgrades the plan, this page unlocks automatically.
+          Once your plan is updated, this page unlocks automatically.
         </p>
       </div>
     </div>

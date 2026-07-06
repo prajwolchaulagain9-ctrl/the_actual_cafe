@@ -16,7 +16,7 @@ const AREAS = [
   },
   {
     icon: Building2,
-    title: 'Owner and cafe admin',
+    title: 'Owner operations',
     color: '#92400E',
     pages: ['/owner/dashboard', '/owner/menu', '/owner/tables', '/owner/cafes', '/admin/dashboard'],
     text: 'Owners configure the cafe, manage operations, and control plan-gated modules.',
@@ -50,7 +50,7 @@ export default function SystemMap() {
             Every role gets a focused place to work.
           </h2>
           <p className="text-[#6B4220] font-satoshi leading-relaxed">
-            The public site now reflects the real product architecture: separate page families for acquisition, customer ordering, cafe operations, staff work, and platform administration.
+            The public site now reflects the real product architecture: separate page families for acquisition, customer ordering, cafe operations, and staff work.
           </p>
         </motion.div>
 

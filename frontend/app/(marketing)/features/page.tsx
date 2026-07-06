@@ -6,7 +6,7 @@ import Footer from '@/components/landing/Footer';
 
 export const metadata = {
   title: 'Features | Swad Link',
-  description: 'Explore Swad Link modules for QR ordering, owner/admin operations, staff workflows, customer accounts, platform controls, and Business customer themes.',
+  description: 'Explore Swad Link modules for QR ordering, cafe operations, staff workflows, customer accounts, and Business customer themes.',
 };
 
 export default function FeaturesPage() {

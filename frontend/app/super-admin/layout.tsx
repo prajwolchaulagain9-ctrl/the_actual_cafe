@@ -45,7 +45,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           <div className="flex flex-col leading-tight">
             <span className="font-fraunces font-bold text-white text-base leading-none">Swad Link</span>
             <span className="text-[10px] text-saffron/80 font-bold uppercase tracking-widest leading-none mt-0.5">
-              Platform Admin
+              Operations
             </span>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               {user?.name ?? 'Super Admin'}
             </span>
             <span className="text-[10px] text-white/50 font-bold uppercase tracking-widest leading-none mt-0.5">
-              platform admin
+              operations
             </span>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
                     {user?.name ?? 'Super Admin'}
                   </span>
                   <span className="text-[10px] text-white/50 font-bold uppercase tracking-widest leading-none mt-0.5">
-                    platform admin
+                    operations
                   </span>
                 </div>
               </div>

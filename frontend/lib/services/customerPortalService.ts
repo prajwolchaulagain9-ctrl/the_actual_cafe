@@ -11,7 +11,10 @@ export interface CustomerPortalSummary {
     phone: string | null;
     image_url: string | null;
     logo_url: string | null;
+    plan_tier: string | null;
+    customer_theme?: import('@/lib/customerTheme').CustomerTheme | null;
   } | null;
+  plan_tier: string | null;
   active_order_id: string | null;
 }
 

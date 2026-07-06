@@ -5,6 +5,8 @@ import { Home, ShoppingBag, Timer } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import CustomerAccountNav from '@/components/customer/CustomerAccountNav';
 import { getScanSession } from '@/lib/qrSession';
+import { getPublicMenu } from '@/lib/services/cafeService';
+import { canUseFeature } from '@/lib/planFeatures';
 import { getMe } from '@/lib/services/authService';
 
 export default function MenuLayout({ children }: { children: ReactNode }) {
@@ -13,6 +15,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
   const { getTotalItems, lastOrderId, tableId, qrToken } = useCartStore();
   const cartCount = getTotalItems();
   const [customerName, setCustomerName] = useState<string | null>(null);
+  const [showRewards, setShowRewards] = useState(false);
 
   const isHero = pathname === '/menu';
   const currentCafeMenuPath = useMemo(() => {
@@ -35,6 +38,14 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
       .then((user) => { if (!cancelled) setCustomerName(user.role === 'customer' ? user.name : null); })
       .catch(() => null);
 
+    void getPublicMenu(session.tableId)
+      .then((menu) => {
+        if (!cancelled) setShowRewards(canUseFeature(menu.cafe?.plan_tier, 'loyalty'));
+      })
+      .catch(() => {
+        if (!cancelled) setShowRewards(false);
+      });
+
     return () => { cancelled = true; };
   }, [router]);
 
@@ -49,7 +60,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
       {!isHero && (
         <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-border">
           <div className="max-w-5xl mx-auto min-h-16 px-4 py-2 flex items-center justify-end">
-            <CustomerAccountNav customerName={customerName} lastOrderId={lastOrderId} />
+            <CustomerAccountNav customerName={customerName} lastOrderId={lastOrderId} showRewards={showRewards} />
           </div>
         </div>
       )}

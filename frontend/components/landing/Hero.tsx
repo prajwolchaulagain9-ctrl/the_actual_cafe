@@ -8,7 +8,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 const METRICS = [
   { value: '14 days', label: 'Growth trial', cls: 'float-card' },
-  { value: '5 portals', label: 'Customer, owner, admin, staff, platform', cls: 'float-card-delay' },
+  { value: '4 roles', label: 'Customer, owner, staff, operations', cls: 'float-card-delay' },
   { value: 'QR first', label: 'Scan, order, track', cls: 'float-card-delay2' },
   { value: 'Business', label: 'Custom customer UI', cls: 'float-card-delay3' },
 ];
@@ -92,11 +92,11 @@ export default function Hero() {
           transition={{ duration: 1, ease: EASE, delay: 0.35 }}
           className="mt-5 text-xl md:text-2xl font-jakarta text-white/80 leading-relaxed max-w-3xl"
         >
-          QR ordering, owner controls, staff workflows, customer accounts, and platform administration in one connected web system.
+          QR ordering, cafe operations, staff workflows, customer accounts, and reporting in one connected web system.
         </motion.p>
 
         <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/70 font-jakarta leading-relaxed mt-6 mb-10">
-          Owners manage menus, tables, branding, subscriptions, loyalty, reports, and customer-theme settings. Guests scan, order, pay, review, and track from a mobile-first customer experience.
+          Owners manage menus, tables, branding, subscriptions, reports, and customer experience. Guests scan, order, pay, review, and track from a mobile-first flow.
         </motion.p>
 
         <motion.div {...fadeUp(0.7)} className="flex flex-col sm:flex-row items-center gap-3 mb-8">

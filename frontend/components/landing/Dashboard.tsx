@@ -60,7 +60,7 @@ export default function Dashboard() {
             System preview
           </span>
           <h2 className="text-4xl md:text-5xl font-satoshi font-bold text-[#111111] tracking-tight mb-4">
-            Owner, staff, customer,<br />and platform views.
+            Owner, staff, and customer<br />views.
           </h2>
           <p className="text-[#6B4220] font-satoshi leading-relaxed">
             Today&apos;s revenue, best-selling items, peak hours, and payment breakdown — updated live. No spreadsheets, no exports.

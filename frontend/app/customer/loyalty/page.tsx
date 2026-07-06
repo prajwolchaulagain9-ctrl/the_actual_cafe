@@ -11,7 +11,7 @@ import {
 import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
 export default function CustomerLoyaltyPage() {
-  const { refreshSummary } = useCustomerPortal();
+  const { refreshSummary, customerFeatures, themeStyle } = useCustomerPortal();
   const [summary, setSummary] = useState<LoyaltySummary | null>(null);
   const [ledger, setLedger] = useState<LoyaltyLedger[]>([]);
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
@@ -82,19 +82,30 @@ export default function CustomerLoyaltyPage() {
   const canRedeem = points >= minPoints && !!summary;
   const estimatedDiscount = canRedeem ? (points * redeemRate).toLocaleString() : null;
 
+
+  if (!customerFeatures.loyalty) {
+    return (
+      <main className="min-h-screen bg-paper flex items-center justify-center p-6">
+        <div className="max-w-sm rounded-3xl border border-border bg-white p-6 text-center shadow-card">
+          <h1 className="font-fraunces text-2xl font-bold text-ink">Rewards unavailable</h1>
+          <p className="mt-2 text-sm text-ink-soft">This cafe does not currently offer loyalty rewards.</p>
+        </div>
+      </main>
+    );
+  }
   return (
-    <main className="min-h-screen bg-paper font-jakarta">
-      <header className="sticky top-0 z-30 bg-white border-b border-border">
+    <main className="min-h-screen font-jakarta" style={themeStyle}>
+      <header className="sticky top-0 z-30 border-b backdrop-blur-md" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
         <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
-          <div className="w-8 h-8 bg-saffron-light rounded-xl flex items-center justify-center shrink-0">
-            <Gift size={16} className="text-saffron" />
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>
+            <Gift size={16} />
           </div>
-          <h1 className="font-fraunces text-lg font-bold text-ink">Rewards</h1>
+          <h1 className="font-fraunces text-lg font-bold" style={{ color: 'var(--customer-text)' }}>Rewards</h1>
         </div>
       </header>
 
       <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
-        <section className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #92400E 0%, #B45309 60%, #D97706 100%)' }}>
+        <section className="rounded-[1.75rem] p-5 text-white shadow-xl" style={{ background: 'linear-gradient(135deg, var(--customer-primary) 0%, color-mix(in srgb, var(--customer-primary) 78%, black 22%) 60%, var(--customer-accent) 100%)', color: 'var(--customer-on-primary)' }}>
           <p className="text-white/70 text-xs font-semibold uppercase tracking-wide">Points Balance</p>
           <div className="flex items-end gap-2 mt-1">
             <span className="font-fraunces text-5xl font-bold leading-none">{(summary?.balance ?? 0).toLocaleString()}</span>
@@ -126,7 +137,7 @@ export default function CustomerLoyaltyPage() {
         </section>
 
         {rule && (
-          <section className="bg-paper border border-border rounded-2xl overflow-hidden">
+          <section className="rounded-[1.5rem] border overflow-hidden shadow-sm" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
             <div className="p-4 border-b border-border">
               <h2 className="font-bold text-base text-ink">Redeem Points</h2>
               <p className="text-ink-soft text-sm mt-0.5">Get a discount code to use at checkout</p>
@@ -143,12 +154,14 @@ export default function CustomerLoyaltyPage() {
                     max={summary?.balance || 0}
                     value={points}
                     onChange={(e) => setPoints(Math.min(Number(e.target.value) || 0, summary?.balance || 0))}
-                    className="h-11 flex-1 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink text-sm font-semibold"
+                    className="h-11 flex-1 px-3 rounded-xl border outline-none text-sm font-semibold"
+                    style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)', color: 'var(--customer-text)' }}
                   />
                   <button
                     type="button"
                     onClick={() => setPoints(summary?.balance || 0)}
-                    className="h-11 px-3 rounded-xl border border-border text-saffron text-xs font-bold hover:bg-saffron-light transition-colors whitespace-nowrap"
+                    className="h-11 px-3 rounded-xl border text-xs font-bold hover:opacity-90 transition-colors whitespace-nowrap"
+                    style={{ backgroundColor: 'var(--customer-primary-soft)', borderColor: 'var(--customer-border)', color: 'var(--customer-primary)' }}
                   >
                     Max
                   </button>
@@ -230,7 +243,7 @@ export default function CustomerLoyaltyPage() {
         </section>
 
         {ledger.length > 0 && (
-          <section className="bg-paper border border-border rounded-2xl overflow-hidden">
+          <section className="rounded-[1.5rem] border overflow-hidden shadow-sm" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
             <button onClick={() => setShowHistory((v) => !v)} className="w-full p-4 flex items-center justify-between">
               <h2 className="font-bold text-base text-ink">Points History</h2>
               {showHistory ? <ChevronUp size={18} className="text-ink-soft" /> : <ChevronDown size={18} className="text-ink-soft" />}

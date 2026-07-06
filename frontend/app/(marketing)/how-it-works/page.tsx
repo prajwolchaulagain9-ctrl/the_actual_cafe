@@ -6,7 +6,7 @@ import Footer from '@/components/landing/Footer';
 
 export const metadata = {
   title: 'How It Works | Swad Link',
-  description: 'See how Swad Link moves from cafe request and platform approval to owner setup, QR ordering, staff fulfillment, and reporting.',
+  description: 'See how Swad Link moves from cafe request to owner setup, QR ordering, staff fulfillment, and reporting.',
 };
 
 export default function HowItWorksPage() {
