@@ -258,6 +258,33 @@ async def platform_analytics(
         )
     ).all()
 
+    order_stats_sq = (
+        select(
+            Order.cafe_id.label("cafe_id"),
+            func.count(Order.id).label("orders"),
+            func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
+            func.coalesce(func.avg(Order.grand_total), 0).label("avg_order_value"),
+        )
+        .where(Order.status.in_(PAID_STATUSES))
+        .group_by(Order.cafe_id)
+        .subquery()
+    )
+    customer_counts_sq = (
+        select(Customer.cafe_id.label("cafe_id"), func.count(Customer.id).label("customers"))
+        .group_by(Customer.cafe_id)
+        .subquery()
+    )
+    table_counts_sq = (
+        select(Table.cafe_id.label("cafe_id"), func.count(Table.id).label("tables"))
+        .group_by(Table.cafe_id)
+        .subquery()
+    )
+    menu_counts_sq = (
+        select(MenuItem.cafe_id.label("cafe_id"), func.count(MenuItem.id).label("menu_items"))
+        .group_by(MenuItem.cafe_id)
+        .subquery()
+    )
+
     # All-time platform aggregates
     agg_row = (
         await db.execute(
@@ -280,6 +307,55 @@ async def platform_analytics(
     ).all()
 
     total_users = sum(count for _, count in role_rows)
+    total_revenue = float(agg_row[0] or 0)
+    total_orders = int(agg_row[1] or 0)
+    avg_order_value = float(agg_row[2] or 0)
+    avg_revenue_per_cafe = (total_revenue / cafe_count) if cafe_count else 0.0
+    avg_orders_per_cafe = (total_orders / cafe_count) if cafe_count else 0.0
+
+    cafe_rows = (
+        await db.execute(
+            select(
+                Cafe.id,
+                Cafe.name,
+                Cafe.is_active,
+                Cafe.plan_tier,
+                func.coalesce(order_stats_sq.c.orders, 0),
+                func.coalesce(order_stats_sq.c.revenue, 0),
+                func.coalesce(order_stats_sq.c.avg_order_value, 0),
+                func.coalesce(customer_counts_sq.c.customers, 0),
+                func.coalesce(table_counts_sq.c.tables, 0),
+                func.coalesce(menu_counts_sq.c.menu_items, 0),
+            )
+            .outerjoin(order_stats_sq, order_stats_sq.c.cafe_id == Cafe.id)
+            .outerjoin(customer_counts_sq, customer_counts_sq.c.cafe_id == Cafe.id)
+            .outerjoin(table_counts_sq, table_counts_sq.c.cafe_id == Cafe.id)
+            .outerjoin(menu_counts_sq, menu_counts_sq.c.cafe_id == Cafe.id)
+            .order_by(func.coalesce(order_stats_sq.c.revenue, 0).desc(), Cafe.name.asc())
+        )
+    ).all()
+
+    cafe_comparison = []
+    for index, row in enumerate(cafe_rows, start=1):
+        revenue = float(row[5] or 0)
+        orders = int(row[4] or 0)
+        cafe_comparison.append({
+            "rank": index,
+            "id": str(row[0]),
+            "name": row[1],
+            "is_active": bool(row[2]),
+            "plan_tier": row[3],
+            "orders": orders,
+            "revenue": revenue,
+            "avg_order_value": float(row[6] or 0),
+            "customers": int(row[7] or 0),
+            "tables": int(row[8] or 0),
+            "menu_items": int(row[9] or 0),
+            "revenue_share_pct": round((revenue / total_revenue * 100) if total_revenue else 0, 2),
+            "orders_share_pct": round((orders / total_orders * 100) if total_orders else 0, 2),
+            "revenue_vs_platform_avg_pct": round(((revenue - avg_revenue_per_cafe) / avg_revenue_per_cafe * 100) if avg_revenue_per_cafe else 0, 2),
+            "orders_vs_platform_avg_pct": round(((orders - avg_orders_per_cafe) / avg_orders_per_cafe * 100) if avg_orders_per_cafe else 0, 2),
+        })
 
     return {
         "daily_trend": [
@@ -290,9 +366,12 @@ async def platform_analytics(
         "active_cafes": active_cafe_count,
         "total_users": total_users,
         "users_by_role": {role.value: count for role, count in role_rows},
-        "total_revenue": float(agg_row[0]),
-        "total_orders": agg_row[1],
-        "avg_order_value": float(agg_row[2]),
+        "total_revenue": total_revenue,
+        "total_orders": total_orders,
+        "avg_order_value": avg_order_value,
+        "avg_revenue_per_cafe": avg_revenue_per_cafe,
+        "avg_orders_per_cafe": avg_orders_per_cafe,
+        "cafe_comparison": cafe_comparison,
     }
 
 

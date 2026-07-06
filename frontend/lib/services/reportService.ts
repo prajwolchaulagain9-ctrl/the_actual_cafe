@@ -43,6 +43,24 @@ export interface DailyTrendRow {
   revenue: number;
 }
 
+export interface CafeComparisonRow {
+  rank: number;
+  id: string;
+  name: string;
+  is_active: boolean;
+  plan_tier: string;
+  orders: number;
+  revenue: number;
+  avg_order_value: number;
+  customers: number;
+  tables: number;
+  menu_items: number;
+  revenue_share_pct: number;
+  orders_share_pct: number;
+  revenue_vs_platform_avg_pct: number;
+  orders_vs_platform_avg_pct: number;
+}
+
 export interface ReviewStats {
   distribution: Record<number, number>;
   total: number;
@@ -95,6 +113,9 @@ export interface PlatformAnalytics {
   total_revenue: number;
   total_orders: number;
   avg_order_value: number;
+  avg_revenue_per_cafe: number;
+  avg_orders_per_cafe: number;
+  cafe_comparison: CafeComparisonRow[];
 }
 
 export interface PlatformUser {

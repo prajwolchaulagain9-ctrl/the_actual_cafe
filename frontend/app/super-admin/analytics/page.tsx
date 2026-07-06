@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Area,
   AreaChart,
@@ -27,11 +28,8 @@ import {
   Users,
 } from 'lucide-react';
 import { PriceTag } from '@/components/shared';
-import { ROLE_CHART_COLORS, roleLabel } from '@/lib/display';
-import {
-  getPlatformAnalytics,
-  type PlatformAnalytics,
-} from '@/lib/services/reportService';
+import { ROLE_CHART_COLORS, planLabel, roleLabel } from '@/lib/display';
+import { getPlatformAnalytics, type PlatformAnalytics } from '@/lib/services/reportService';
 
 
 const formatDay = (day: string) => {
@@ -40,12 +38,19 @@ const formatDay = (day: string) => {
 };
 
 export default function SuperAdminAnalyticsPage() {
+  const router = useRouter();
   const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [focusCafeId, setFocusCafeId] = useState('');
+  const [selectedCafeIds, setSelectedCafeIds] = useState<string[]>([]);
 
   useEffect(() => {
     getPlatformAnalytics()
-      .then(setAnalytics)
+      .then((analyticsData) => {
+        setAnalytics(analyticsData);
+        setFocusCafeId((current) => current || analyticsData.cafe_comparison[0]?.id || '');
+        setSelectedCafeIds((current) => (current.length >= 2 ? current : analyticsData.cafe_comparison.slice(0, 2).map((row) => row.id)));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -69,6 +74,18 @@ export default function SuperAdminAnalyticsPage() {
 
   const totalRevenue30d = (analytics?.daily_trend ?? []).reduce((s, r) => s + r.revenue, 0);
   const totalOrders30d = (analytics?.daily_trend ?? []).reduce((s, r) => s + r.orders, 0);
+  const cafeComparison = analytics?.cafe_comparison ?? [];
+  const topCafe = cafeComparison[0] ?? null;
+  const avgRevenuePerCafe = analytics?.avg_revenue_per_cafe ?? 0;
+  const avgOrdersPerCafe = analytics?.avg_orders_per_cafe ?? 0;
+  const focusCafe = cafeComparison.find((row) => row.id === focusCafeId) ?? null;
+  const selectedCafeRows = cafeComparison.filter((row) => selectedCafeIds.includes(row.id));
+  const selectedCafeCount = selectedCafeRows.length;
+  const selectedRevenue = selectedCafeRows.reduce((sum, row) => sum + row.revenue, 0);
+  const selectedOrders = selectedCafeRows.reduce((sum, row) => sum + row.orders, 0);
+  const selectedCustomers = selectedCafeRows.reduce((sum, row) => sum + row.customers, 0);
+  const compareAverageRevenue = selectedCafeCount > 0 ? selectedRevenue / selectedCafeCount : 0;
+  const compareAverageOrders = selectedCafeCount > 0 ? selectedOrders / selectedCafeCount : 0;
 
   if (loading) {
     return (
@@ -186,6 +203,193 @@ export default function SuperAdminAnalyticsPage() {
           </div>
         </div>
 
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5 xl:col-span-2 space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Cafe Drilldown</p>
+                <h2 className="text-base font-bold text-ink font-fraunces mt-1">Filter and compare cafes</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => { if (focusCafe) router.push(`/super-admin/cafes/${focusCafe.id}`); }}
+                disabled={!focusCafe}
+                className="min-h-10 rounded-xl border border-saffron/30 px-3 text-sm font-semibold text-saffron hover:bg-saffron/5 transition-colors disabled:opacity-50"
+              >
+                Open cafe details
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="block">
+                <span className="text-xs font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Focus cafe</span>
+                <select
+                  value={focusCafeId}
+                  onChange={(e) => setFocusCafeId(e.target.value)}
+                  className="mt-2 h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-ink outline-none focus:border-saffron"
+                >
+                  <option value="">All cafes</option>
+                  {cafeComparison.map((row) => (
+                    <option key={row.id} value={row.id}>{row.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="block">
+                <span className="text-xs font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Select cafes to compare</span>
+                <div className="mt-2 flex flex-wrap gap-2 max-h-28 overflow-auto rounded-xl border border-border bg-paper-dark p-2">
+                  {cafeComparison.map((row) => {
+                    const active = selectedCafeIds.includes(row.id);
+                    return (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => setSelectedCafeIds((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'border-saffron bg-saffron text-white' : 'border-border bg-white text-ink-soft hover:text-ink'}`}
+                      >
+                        <span>{row.name}</span>
+                        <span className="opacity-80">{planLabel(row.plan_tier)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[
+                { label: 'Selected cafes', value: selectedCafeCount.toString(), sub: selectedCafeCount >= 2 ? 'Ready to compare' : 'Select at least 2' },
+                { label: 'Combined revenue', value: <PriceTag amount={selectedRevenue} />, sub: `${selectedCafeCount} cafes` },
+                { label: 'Combined orders', value: selectedOrders.toLocaleString(), sub: `${selectedCustomers.toLocaleString()} customers` },
+              ].map((card) => (
+                <div key={card.label} className="rounded-2xl bg-paper-dark p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">{card.label}</p>
+                  <div className="mt-2 text-xl font-bold text-ink">{card.value}</div>
+                  <p className="text-[11px] text-ink-soft font-jakarta mt-1">{card.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            {selectedCafeRows.length >= 2 && (
+              <div className="rounded-2xl border border-saffron/20 bg-saffron-light p-4">
+                <p className="text-xs font-bold uppercase tracking-widest text-ink font-jakarta">Selected Comparison</p>
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {selectedCafeRows.map((row) => (
+                    <div key={row.id} className="rounded-xl bg-white border border-border p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-ink">{row.name}</p>
+                          <p className="text-[11px] text-ink-soft">{planLabel(row.plan_tier)}{row.is_active ? '' : ' · inactive'}</p>
+                        </div>
+                        <button type="button" onClick={() => router.push(`/super-admin/cafes/${row.id}`)} className="text-[11px] font-semibold text-saffron hover:underline">Open</button>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                        <div><p className="text-ink-soft">Revenue</p><p className="font-semibold text-ink"><PriceTag amount={row.revenue} /></p></div>
+                        <div><p className="text-ink-soft">Orders</p><p className="font-semibold text-ink">{row.orders.toLocaleString()}</p></div>
+                        <div><p className="text-ink-soft">Revenue share</p><p className="font-semibold text-ink">{row.revenue_share_pct.toFixed(1)}%</p></div>
+                        <div><p className="text-ink-soft">Orders share</p><p className="font-semibold text-ink">{row.orders_share_pct.toFixed(1)}%</p></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 text-xs text-ink-soft font-jakarta">
+                  Average revenue: <span className="font-semibold text-ink">Rs {compareAverageRevenue.toFixed(0)}</span> · Average orders: <span className="font-semibold text-ink">{compareAverageOrders.toFixed(1)}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left">
+                <thead>
+                  <tr className="border-b border-border text-[10px] uppercase tracking-widest text-ink-soft/60">
+                    <th className="py-3 pr-3 w-10"></th>
+                    <th className="py-3 pr-4">Rank</th>
+                    <th className="py-3 pr-4">Cafe</th>
+                    <th className="py-3 pr-4">Revenue</th>
+                    <th className="py-3 pr-4">Orders</th>
+                    <th className="py-3 pr-4">Customers</th>
+                    <th className="py-3 pr-4">Vs Avg Revenue</th>
+                    <th className="py-3 pr-4">Vs Avg Orders</th>
+                    <th className="py-3 pr-4"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cafeComparison.map((row) => {
+                    const selected = selectedCafeIds.includes(row.id);
+                    const focused = focusCafeId === row.id;
+                    return (
+                      <tr key={row.id} className={`border-b border-border/70 last:border-0 ${focused ? 'bg-saffron-light/40' : ''}`}>
+                        <td className="py-3 pr-3 align-top">
+                          <button
+                            type="button"
+                            aria-label={`Toggle ${row.name} for comparison`}
+                            onClick={() => setSelectedCafeIds((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])}
+                            className={`mt-0.5 h-5 w-5 rounded border flex items-center justify-center ${selected ? 'border-saffron bg-saffron text-white' : 'border-border bg-white text-transparent'}`}
+                          >
+                            ✓
+                          </button>
+                        </td>
+                        <td className="py-3 pr-4 text-sm font-bold text-ink">#{row.rank}</td>
+                        <td className="py-3 pr-4">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-semibold text-ink">{row.name}</span>
+                            <span className="text-[11px] text-ink-soft">{planLabel(row.plan_tier)}{row.is_active ? '' : ' · inactive'}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4 text-sm font-semibold text-ink"><PriceTag amount={row.revenue} /></td>
+                        <td className="py-3 pr-4 text-sm font-semibold text-ink">{row.orders.toLocaleString()}</td>
+                        <td className="py-3 pr-4 text-sm font-semibold text-ink">{row.customers.toLocaleString()}</td>
+                        <td className={`py-3 pr-4 text-sm font-semibold ${row.revenue_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{row.revenue_vs_platform_avg_pct >= 0 ? '+' : ''}{row.revenue_vs_platform_avg_pct.toFixed(1)}%</td>
+                        <td className={`py-3 pr-4 text-sm font-semibold ${row.orders_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{row.orders_vs_platform_avg_pct >= 0 ? '+' : ''}{row.orders_vs_platform_avg_pct.toFixed(1)}%</td>
+                        <td className="py-3 pr-4 text-right">
+                          <button type="button" onClick={() => router.push(`/super-admin/cafes/${row.id}`)} className="text-xs font-semibold text-saffron hover:underline">Details</button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-paper rounded-2xl border border-border shadow-card p-5 space-y-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Platform Average</p>
+              <div className="mt-2 space-y-3">
+                <div>
+                  <p className="text-xs text-ink-soft">Revenue / cafe</p>
+                  <p className="text-2xl font-bold text-ink font-jakarta"><PriceTag amount={avgRevenuePerCafe} /></p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-soft">Orders / cafe</p>
+                  <p className="text-2xl font-bold text-ink font-jakarta">{avgOrdersPerCafe.toFixed(1)}</p>
+                </div>
+              </div>
+            </div>
+            <div className="pt-4 border-t border-border">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Focused cafe</p>
+              {focusCafe ? (
+                <div className="mt-2 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Name</span><span className="font-semibold text-ink">{focusCafe.name}</span></div>
+                  <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Revenue</span><span className="font-semibold text-ink"><PriceTag amount={focusCafe.revenue} /></span></div>
+                  <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Orders</span><span className="font-semibold text-ink">{focusCafe.orders.toLocaleString()}</span></div>
+                  <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Revenue vs avg</span><span className={`font-semibold ${focusCafe.revenue_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{focusCafe.revenue_vs_platform_avg_pct >= 0 ? '+' : ''}{focusCafe.revenue_vs_platform_avg_pct.toFixed(1)}%</span></div>
+                  <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Orders vs avg</span><span className={`font-semibold ${focusCafe.orders_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{focusCafe.orders_vs_platform_avg_pct >= 0 ? '+' : ''}{focusCafe.orders_vs_platform_avg_pct.toFixed(1)}%</span></div>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-ink-soft">Pick a cafe to see its details here.</p>
+              )}
+            </div>
+            <div className="pt-4 border-t border-border">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Leaders</p>
+              <div className="mt-2 space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Top revenue</span><span className="font-semibold text-ink">{topCafe?.name ?? 'N/A'}</span></div>
+                <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Revenue share</span><span className="font-semibold text-ink">{topCafe ? `${topCafe.revenue_share_pct.toFixed(1)}%` : '0%'}</span></div>
+                <div className="flex items-center justify-between gap-3"><span className="text-ink-soft">Orders share</span><span className="font-semibold text-ink">{topCafe ? `${topCafe.orders_share_pct.toFixed(1)}%` : '0%'}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
         {/* Users by Role + Platform Health */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
