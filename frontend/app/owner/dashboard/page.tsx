@@ -107,53 +107,54 @@ export default function OwnerDashboardPage() {
       {/* Today's KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Today Revenue */}
-        <div className="bg-paper border border-border border-l-4 border-l-saffron rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
-          <div className="w-10 h-10 rounded-xl bg-saffron/10 flex items-center justify-center mb-4">
-            <DollarSign size={18} className="text-saffron" />
+        <div className="bg-paper border border-border border-t-4 border-t-saffron rounded-2xl p-5 shadow-[0_4px_16px_rgba(28,18,8,0.04)] hover:-translate-y-1 hover:shadow-elevated transition-all duration-300 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-saffron/5 rounded-full blur-xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+          <div className="w-11 h-11 rounded-2xl bg-saffron/10 flex items-center justify-center mb-4">
+            <DollarSign size={20} className="text-saffron" />
           </div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Today&apos;s Revenue</p>
-          <PriceTag amount={data?.today_revenue ?? 0} className="text-2xl font-bold text-ink" />
-          <div className="flex items-center gap-1.5 mt-1">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/70 mb-1">Today&apos;s Revenue</p>
+          <PriceTag amount={data?.today_revenue ?? 0} className="text-3xl font-bold text-ink tracking-tight" />
+          <div className="flex items-center gap-2 mt-2">
             <DeltaBadge today={data?.today_revenue ?? 0} yesterday={data?.yesterday_revenue ?? 0} />
-            <span className="text-xs text-ink-soft">vs yesterday</span>
+            <span className="text-xs font-medium text-ink-soft">vs yesterday</span>
           </div>
         </div>
 
         {/* Today Orders */}
-        <div className="bg-paper border border-border border-l-4 border-l-turmeric rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
-          <div className="w-10 h-10 rounded-xl bg-turmeric/10 flex items-center justify-center mb-4">
-            <ShoppingBag size={18} className="text-turmeric" />
+        <div className="bg-paper border border-border border-t-4 border-t-turmeric rounded-2xl p-5 shadow-[0_4px_16px_rgba(28,18,8,0.04)] hover:-translate-y-1 hover:shadow-elevated transition-all duration-300">
+          <div className="w-11 h-11 rounded-2xl bg-turmeric/10 flex items-center justify-center mb-4">
+            <ShoppingBag size={20} className="text-turmeric" />
           </div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Today&apos;s Orders</p>
-          <p className="text-2xl font-bold text-ink">{data?.today_orders ?? 0}</p>
-          <div className="flex items-center gap-1.5 mt-1">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/70 mb-1">Today&apos;s Orders</p>
+          <p className="text-3xl font-bold text-ink tracking-tight">{data?.today_orders ?? 0}</p>
+          <div className="flex items-center gap-2 mt-2">
             <DeltaBadge today={data?.today_orders ?? 0} yesterday={data?.yesterday_orders ?? 0} />
-            <span className="text-xs text-ink-soft">vs yesterday</span>
+            <span className="text-xs font-medium text-ink-soft">vs yesterday</span>
           </div>
         </div>
 
         {/* Pending Orders */}
-        <div className={`bg-paper border border-border border-l-4 rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200 ${(data?.pending_orders ?? 0) > 0 ? 'border-l-orange-400' : 'border-l-forest'}`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${(data?.pending_orders ?? 0) > 0 ? 'bg-orange-50' : 'bg-forest/10'}`}>
-            <Clock size={18} className={(data?.pending_orders ?? 0) > 0 ? 'text-orange-500' : 'text-forest'} />
+        <div className={`bg-paper border border-border border-t-4 rounded-2xl p-5 shadow-[0_4px_16px_rgba(28,18,8,0.04)] hover:-translate-y-1 hover:shadow-elevated transition-all duration-300 ${(data?.pending_orders ?? 0) > 0 ? 'border-t-crimson' : 'border-t-forest'}`}>
+          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center mb-4 ${(data?.pending_orders ?? 0) > 0 ? 'bg-crimson/10' : 'bg-forest/10'}`}>
+            <Clock size={20} className={(data?.pending_orders ?? 0) > 0 ? 'text-crimson' : 'text-forest'} />
           </div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Pending Orders</p>
-          <p className={`text-2xl font-bold ${(data?.pending_orders ?? 0) > 0 ? 'text-orange-500' : 'text-ink'}`}>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/70 mb-1">Pending Orders</p>
+          <p className={`text-3xl font-bold tracking-tight ${(data?.pending_orders ?? 0) > 0 ? 'text-crimson' : 'text-ink'}`}>
             {data?.pending_orders ?? 0}
           </p>
-          <p className="text-xs text-ink-soft mt-1">
-            {(data?.pending_orders ?? 0) > 0 ? 'Needs attention' : 'All clear'}
+          <p className="text-xs font-medium text-ink-soft mt-2">
+            {(data?.pending_orders ?? 0) > 0 ? 'Needs immediate attention' : 'All clear'}
           </p>
         </div>
 
         {/* Total Customers */}
-        <div className="bg-paper border border-border border-l-4 border-l-forest rounded-2xl p-5 shadow-card hover:-translate-y-0.5 hover:shadow-elevated transition-all duration-200">
-          <div className="w-10 h-10 rounded-xl bg-forest/10 flex items-center justify-center mb-4">
-            <Users size={18} className="text-forest" />
+        <div className="bg-paper border border-border border-t-4 border-t-ink rounded-2xl p-5 shadow-[0_4px_16px_rgba(28,18,8,0.04)] hover:-translate-y-1 hover:shadow-elevated transition-all duration-300">
+          <div className="w-11 h-11 rounded-2xl bg-paper-dark border border-border flex items-center justify-center mb-4">
+            <Users size={20} className="text-ink" />
           </div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Total Customers</p>
-          <p className="text-2xl font-bold text-ink">{(data?.total_customers ?? 0).toLocaleString()}</p>
-          <p className="text-xs text-ink-soft mt-1">Registered guests</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/70 mb-1">Total Customers</p>
+          <p className="text-3xl font-bold text-ink tracking-tight">{(data?.total_customers ?? 0).toLocaleString()}</p>
+          <p className="text-xs font-medium text-ink-soft mt-2">Registered guests</p>
         </div>
       </div>
 

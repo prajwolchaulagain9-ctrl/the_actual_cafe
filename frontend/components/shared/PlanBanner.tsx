@@ -12,11 +12,11 @@ function tierLabel(tier?: string | null): string {
 }
 
 function bannerClasses(daysRemaining?: number | null): string {
-  if (daysRemaining === null || daysRemaining === undefined) return 'border-sky-200 bg-sky-50 text-sky-800';
+  if (daysRemaining === null || daysRemaining === undefined) return 'border-saffron/20 bg-saffron/5 text-saffron-dark';
   if (daysRemaining <= 0) return 'border-crimson/25 bg-crimson-light text-crimson';
-  if (daysRemaining <= 3) return 'border-orange-200 bg-orange-50 text-orange-800';
-  if (daysRemaining <= 7) return 'border-amber-200 bg-amber-50 text-amber-800';
-  return 'border-sky-200 bg-sky-50 text-sky-800';
+  if (daysRemaining <= 3) return 'border-turmeric/30 bg-turmeric-light text-turmeric';
+  if (daysRemaining <= 7) return 'border-saffron/30 bg-saffron/10 text-saffron-dark';
+  return 'border-saffron/20 bg-saffron/5 text-saffron-dark';
 }
 
 export default function PlanBanner({ daysRemaining, tier, expiresAt }: PlanBannerProps) {
