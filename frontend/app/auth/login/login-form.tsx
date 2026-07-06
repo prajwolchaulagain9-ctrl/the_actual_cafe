@@ -138,54 +138,79 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         )}
       </AnimatePresence>
 
-      <div className="w-full flex flex-col items-center mb-6">
-        <div className="w-20 h-20 bg-saffron rounded-full flex items-center justify-center mb-4 shadow-elevated overflow-hidden border-4 border-white">
-          <span className="text-white font-fraunces text-2xl font-bold">SL</span>
-        </div>
-        <h1 className="font-fraunces text-[28px] text-ink font-semibold">{cafeName || 'Swad Link'}</h1>
+      <div className="w-full flex flex-col items-center mb-8">
+        <motion.div 
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.5, type: 'spring' }}
+          className="w-24 h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-3xl flex items-center justify-center mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
+        >
+          <span className="text-white font-fraunces text-3xl font-bold tracking-tight">SL</span>
+        </motion.div>
+        <motion.h1 
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="font-fraunces text-[32px] text-ink font-bold tracking-tight"
+        >
+          {cafeName || 'Swad Link'}
+        </motion.h1>
       </div>
 
       {!forcedMode && (
-        <div className="w-full bg-paper-dark rounded-2xl p-1 flex mb-5 gap-1">
+        <motion.div 
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="w-full bg-paper-dark/60 backdrop-blur-sm rounded-2xl p-1.5 flex mb-8 gap-1.5 shadow-inner"
+        >
           <button
             id="login-mode-customer"
             type="button"
             onClick={() => { setMode('customer'); setError(null); }}
-            className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
+            className={`flex-1 h-12 rounded-xl flex items-center justify-center gap-2 font-bold text-sm transition-all duration-300 ${
               mode === 'customer'
-                ? 'bg-paper text-ink shadow-sm'
-                : 'text-ink-soft hover:text-ink'
+                ? 'bg-paper text-ink shadow-[0_2px_10px_rgba(0,0,0,0.06)]'
+                : 'text-ink-soft hover:text-ink hover:bg-paper/50'
             }`}
           >
-            <User size={16} />
+            <User size={18} />
             Customer
           </button>
           <button
             id="login-mode-staff"
             type="button"
             onClick={() => { setMode('staff'); setError(null); }}
-            className={`flex-1 h-11 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm transition-all ${
+            className={`flex-1 h-12 rounded-xl flex items-center justify-center gap-2 font-bold text-sm transition-all duration-300 ${
               mode === 'staff'
-                ? 'bg-ink text-white shadow-sm'
-                : 'text-ink-soft hover:text-ink'
+                ? 'bg-ink text-white shadow-[0_4px_12px_rgba(0,0,0,0.15)]'
+                : 'text-ink-soft hover:text-ink hover:bg-paper/50'
             }`}
           >
-            <ChefHat size={16} />
+            <ChefHat size={18} />
             Staff / Owner
           </button>
-        </div>
+        </motion.div>
       )}
 
-      <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
+      <motion.div 
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.3 }}
+        className="w-full bg-paper/90 backdrop-blur-xl rounded-[2rem] shadow-[0_8px_40px_rgba(0,0,0,0.06)] p-8 sm:p-10 border border-border/60 relative overflow-hidden"
+      >
+        <div className="absolute top-0 right-0 w-32 h-32 bg-saffron/5 rounded-full blur-3xl -z-10" />
+        <div className="absolute bottom-0 left-0 w-40 h-40 bg-turmeric/5 rounded-full blur-3xl -z-10" />
+        
         <motion.h2
           key={mode}
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="font-jakarta text-[20px] font-bold text-ink mb-1 text-center"
+          className="font-fraunces text-2xl sm:text-[28px] font-bold text-ink mb-2 text-center tracking-tight"
         >
-          {mode === 'super_admin' ? 'Super Admin Login' : isStaffMode ? 'Staff & Owner Login' : 'Welcome back'}
+          {mode === 'super_admin' ? 'Super Admin Login' : isStaffMode ? 'Staff & Owner Login' : 'Welcome Back'}
         </motion.h2>
-        <p className="text-center text-xs text-ink-soft mb-5">
+        <p className="text-center text-sm font-medium text-ink-soft mb-8">
           {mode === 'super_admin'
             ? 'Access the global management portal.'
             : isStaffMode
@@ -194,46 +219,50 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         </p>
 
         {reason === 'expired' && (
-          <div className="mb-4 bg-turmeric-light text-ink-soft text-sm p-3 rounded-xl flex items-center gap-2 border border-turmeric">
-            <AlertCircle size={16} className="text-turmeric" />
-            <span>Your session expired. Please log in again.</span>
+          <div className="mb-6 bg-turmeric-light/50 text-ink-soft text-sm p-4 rounded-xl flex items-center gap-3 border border-turmeric/30 shadow-sm">
+            <AlertCircle size={18} className="text-turmeric shrink-0" />
+            <span className="font-medium">Your session expired. Please log in again.</span>
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-email">Email Address</label>
             <input
               id="login-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={mode !== 'customer' ? 'Work email address' : 'Email address'}
-              className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
+              placeholder={mode !== 'customer' ? 'name@cafe.com' : 'you@example.com'}
+              className="w-full h-14 px-5 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50"
             />
           </div>
 
-          <div className="relative">
-            <input
-              id="login-password"
-              type={showPassword ? 'text' : 'password'}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              className="w-full h-[52px] px-4 pr-12 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink transition-colors"
-            >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
+          <div className="space-y-1.5 relative">
+            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-password">Password</label>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-14 px-5 pr-14 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50 tracking-wider"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink transition-colors"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
 
-          <div className="flex justify-end">
-            <Link href="/auth/forgot-password" className="text-xs text-ink-soft hover:text-saffron transition-colors">
+          <div className="flex justify-end pt-1">
+            <Link href="/auth/forgot-password" className="text-sm font-semibold text-ink-soft hover:text-saffron transition-colors">
               Forgot password?
             </Link>
           </div>
@@ -242,10 +271,10 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
             id="login-submit"
             type="submit"
             disabled={isLoading}
-            className={`w-full h-[52px] rounded-xl font-semibold text-base transition-colors flex items-center justify-center disabled:opacity-80 ${
+            className={`w-full h-14 mt-2 rounded-2xl font-bold text-base transition-all duration-300 flex items-center justify-center disabled:opacity-80 disabled:scale-100 active:scale-[0.98] ${
               mode !== 'customer'
-                ? 'bg-ink text-white active:bg-ink/80'
-                : 'bg-saffron text-white active:bg-saffron-dark'
+                ? 'bg-ink text-white hover:bg-ink/90 shadow-[0_8px_20px_rgba(28,18,8,0.15)] hover:shadow-[0_12px_24px_rgba(28,18,8,0.2)]'
+                : 'bg-gradient-to-r from-saffron to-saffron-dark text-white shadow-[0_8px_24px_#92400E40] hover:shadow-[0_12px_30px_#92400E59] hover:-translate-y-0.5'
             }`}
           >
             {isLoading ? <Loader2 size={24} className="animate-spin" /> : 'Log In'}
@@ -254,22 +283,28 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
 
         {mode === 'customer' && (
           <>
-            <div className="my-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-border" />
-              <span className="text-xs font-semibold uppercase text-ink-soft">or</span>
-              <div className="h-px flex-1 bg-border" />
+            <div className="my-8 flex items-center gap-4">
+              <div className="h-px flex-1 bg-border/60" />
+              <span className="text-xs font-bold uppercase text-ink-soft tracking-widest">or</span>
+              <div className="h-px flex-1 bg-border/60" />
             </div>
 
             <a
               href={`${apiOrigin()}/api/v1/auth/google/start`}
-              className="w-full h-[52px] border border-border rounded-xl font-semibold text-ink flex items-center justify-center hover:border-saffron transition-colors"
+              className="w-full h-14 bg-white border border-border/80 rounded-2xl font-bold text-ink flex items-center justify-center hover:border-border-strong hover:bg-paper-dark transition-all duration-300 shadow-sm hover:shadow-md group"
             >
+              <svg className="w-5 h-5 mr-3 transition-transform group-hover:scale-110" viewBox="0 0 24 24">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+              </svg>
               Continue with Google
             </a>
 
-            <p className="mt-5 text-center text-sm text-ink-soft">
+            <p className="mt-8 text-center text-sm font-medium text-ink-soft">
               New customer?{' '}
-              <Link href="/auth/register" className="font-semibold text-saffron hover:text-saffron-dark">
+              <Link href="/auth/register" className="font-bold text-saffron hover:text-saffron-dark transition-colors border-b border-transparent hover:border-saffron-dark">
                 Create an account
               </Link>
             </p>
@@ -277,8 +312,8 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         )}
 
         {isStaffMode && (
-          <p className="mt-5 text-center text-xs text-ink-soft">
-            Staff accounts are created by your cafe administrator.
+          <p className="mt-8 text-center text-sm font-medium text-ink-soft">
+            Staff accounts are created by your cafe admin.
             <br />Contact your manager if you need access.
           </p>
         )}
@@ -286,21 +321,26 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLoginToken
         <AnimatePresence mode="wait">
           {error && (
             <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className={`mt-4 text-sm p-3 rounded-xl border flex items-start gap-3 ${
+              initial={{ opacity: 0, y: 10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.3 }}
+              className={`mt-6 text-sm p-4 rounded-2xl border flex items-start gap-3 font-medium shadow-sm ${
                 error.type === 'locked'
-                  ? 'bg-turmeric-light text-ink-soft border-turmeric/30'
-                  : 'bg-crimson-light text-crimson text-center border-crimson/20'
+                  ? 'bg-turmeric-light/40 text-ink-soft border-turmeric/30'
+                  : 'bg-crimson-light/40 text-crimson text-left border-crimson/20'
               }`}
             >
-              {error.type === 'locked' && <Lock size={18} className="text-turmeric shrink-0 mt-0.5" />}
-              <span className="text-left">{error.message}</span>
+              {error.type === 'locked' ? (
+                <Lock size={20} className="text-turmeric shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle size={20} className="text-crimson shrink-0 mt-0.5" />
+              )}
+              <span className="text-left leading-snug">{error.message}</span>
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </motion.div>
     </>
   );
 }
