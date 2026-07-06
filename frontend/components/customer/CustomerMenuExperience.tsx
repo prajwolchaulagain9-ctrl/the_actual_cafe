@@ -1,10 +1,11 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, LogIn, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -321,6 +322,15 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               {data.table ? `Table ${data.table.name}` : 'Browse & order'}
             </p>
           </div>
+          {!isLoggedIn && (
+            <Link
+              href="/auth/login"
+              className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-saffron px-3 text-xs font-bold text-white transition-colors hover:bg-saffron-dark"
+            >
+              <LogIn size={14} />
+              Sign in
+            </Link>
+          )}
         </div>
       </header>
 

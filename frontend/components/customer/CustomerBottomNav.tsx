@@ -6,7 +6,13 @@ import { Home, UtensilsCrossed, ReceiptText, Gift } from 'lucide-react';
 import { getScanSession } from '@/lib/qrSession';
 import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
-export default function CustomerBottomNav() {
+type Props = {
+  isLoggedIn?: boolean;
+};
+
+const LOGIN_REQUIRED_ROUTE = '/customer/login-required';
+
+export default function CustomerBottomNav({ isLoggedIn = false }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const { summary } = useCustomerPortal();
@@ -17,16 +23,18 @@ export default function CustomerBottomNav() {
     return session ? `/customer/tables/${session.tableId}/menu` : null;
   })();
 
+  const protectedHref = (href: string) => (isLoggedIn ? href : `${LOGIN_REQUIRED_ROUTE}?next=${encodeURIComponent(href)}`);
+
   const navItems = [
-    { href: '/customer/dashboard', icon: Home, label: 'Home', onClick: undefined as (() => void) | undefined },
+    { href: protectedHref('/customer/dashboard'), icon: Home, label: 'Home', onClick: undefined as (() => void) | undefined },
     {
       href: menuHref ?? '/qr-gate',
       icon: UtensilsCrossed,
       label: 'Menu',
       onClick: !menuHref ? () => router.push('/qr-gate') : undefined,
     },
-    { href: '/customer/orders', icon: ReceiptText, label: 'Orders', onClick: undefined },
-    { href: '/customer/loyalty', icon: Gift, label: 'Rewards', onClick: undefined },
+    { href: protectedHref('/customer/orders'), icon: ReceiptText, label: 'Orders', onClick: undefined },
+    { href: protectedHref('/customer/loyalty'), icon: Gift, label: 'Rewards', onClick: undefined },
   ];
 
   return (
@@ -40,8 +48,8 @@ export default function CustomerBottomNav() {
           const active =
             pathname === href ||
             (label === 'Menu' && (pathname.startsWith('/customer/menu') || pathname.startsWith('/customer/tables'))) ||
-            (label === 'Orders' && pathname.startsWith('/customer/track')) ||
-            (label !== 'Menu' && label !== 'Home' && pathname.startsWith(href));
+            (isLoggedIn && label === 'Orders' && pathname.startsWith('/customer/track')) ||
+            (isLoggedIn && label !== 'Menu' && label !== 'Home' && pathname.startsWith(href));
           return (
             <Link
               key={label}
@@ -57,7 +65,7 @@ export default function CustomerBottomNav() {
               )}
               <span className="relative">
                 <Icon size={22} strokeWidth={active ? 2.5 : 1.75} aria-hidden="true" />
-                {label === 'Rewards' && points !== null && points > 0 && (
+                {isLoggedIn && label === 'Rewards' && points !== null && points > 0 && (
                   <span className="absolute -top-2 -right-4 min-w-7 rounded-full bg-saffron px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
                     {points > 999 ? '999+' : points}
                   </span>

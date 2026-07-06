@@ -8,15 +8,22 @@ import CustomerBottomNav from '@/components/customer/CustomerBottomNav';
 import { CustomerPortalProvider, CustomerPortalSummaryBar } from '@/components/customer/CustomerPortalProvider';
 
 const COMPLETE_PROFILE_ROUTE = '/customer/complete-profile';
-const SESSION_FREE_ROUTES = ['/customer/dashboard', '/customer/orders', '/customer/loyalty', '/customer/track', COMPLETE_PROFILE_ROUTE];
+const LOGIN_REQUIRED_ROUTE = '/customer/login-required';
+const GUEST_ALLOWED_ROUTES = ['/customer/menu', '/customer/tables', '/customer/track', LOGIN_REQUIRED_ROUTE];
+
+function startsWithAny(pathname: string, routes: string[]): boolean {
+  return routes.some((route) => pathname.startsWith(route));
+}
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [authorized, setAuthorized] = useState(false);
+  const [isLoggedInCustomer, setIsLoggedInCustomer] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setAuthorized(false);
 
     async function checkAccess() {
       const session = getScanSession();
@@ -32,20 +39,26 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           return;
         }
 
-        const isSessionFree = SESSION_FREE_ROUTES.some((route) => pathname.startsWith(route));
-        if (session || isSessionFree) {
-          if (!cancelled) setAuthorized(true);
-          return;
+        if (!cancelled) {
+          setIsLoggedInCustomer(true);
+          setAuthorized(true);
         }
+        return;
       } catch {
-        if (session) {
-          if (!cancelled) setAuthorized(true);
+        if (session && startsWithAny(pathname, GUEST_ALLOWED_ROUTES)) {
+          if (!cancelled) {
+            setIsLoggedInCustomer(false);
+            setAuthorized(true);
+          }
           return;
         }
       }
 
       if (!cancelled) {
-        router.replace('/qr-gate');
+        const destination = session
+          ? `${LOGIN_REQUIRED_ROUTE}?next=${encodeURIComponent(pathname)}`
+          : '/qr-gate';
+        router.replace(destination);
       }
     }
 
@@ -58,14 +71,16 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   if (!authorized) return null;
 
   const isCompleteProfile = pathname === COMPLETE_PROFILE_ROUTE;
+  const isLoginRequired = pathname === LOGIN_REQUIRED_ROUTE;
+  const portalEnabled = isLoggedInCustomer && !isCompleteProfile && !isLoginRequired;
 
   return (
-    <CustomerPortalProvider enabled={!isCompleteProfile}>
+    <CustomerPortalProvider enabled={portalEnabled}>
       <div style={{ paddingBottom: isCompleteProfile ? 0 : 'calc(64px + env(safe-area-inset-bottom))' }}>
-        {!isCompleteProfile && <CustomerPortalSummaryBar />}
+        {portalEnabled && <CustomerPortalSummaryBar />}
         {children}
       </div>
-      {!isCompleteProfile && <CustomerBottomNav />}
+      {!isCompleteProfile && !isLoginRequired && <CustomerBottomNav isLoggedIn={isLoggedInCustomer} />}
     </CustomerPortalProvider>
   );
 }
