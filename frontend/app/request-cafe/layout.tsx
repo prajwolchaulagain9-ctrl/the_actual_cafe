@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: 'Request a Cafe Account — Free 14-Day Trial',
-  description: 'Request a Swad Link account for your cafe. Approved within 24 hours. 14-day free trial with full Growth features — QR ordering, POS, kitchen display, loyalty, and more.',
+  title: 'Request a Cafe Account — Choose Plan or Free Trial',
+  description: 'Choose Starter, Growth, Business, or a free trial before requesting your Swad Link cafe account. Approved within 24 hours.',
   openGraph: {
     title: 'Request a Cafe Account — Swad Link',
-    description: '14-day free trial. QR ordering, POS, kitchen display, loyalty & more. Approved within 24 hours.',
+    description: 'Choose a paid plan or a free trial before submitting your cafe request. Approved within 24 hours.',
     type: 'website',
   },
 };

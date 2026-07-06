@@ -3,47 +3,95 @@
 import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
 import {
-  BarChart3, ChefHat, ClipboardList, Palette, Package, QrCode,
-  ShieldCheck, Star, Ticket, UserCog, Users, WalletCards,
+  ChefHat, ClipboardList, Palette, Package, QrCode,
+  Star, Ticket, UserCog, Users,
 } from 'lucide-react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const FEATURES = [
-  { icon: QrCode, title: 'QR menu and table sessions', text: 'Guests scan table QR codes, enter a timed session, browse the live menu, and order without installing an app.', accent: '#3B82F6' },
-  { icon: ClipboardList, title: 'Owner and admin portals', text: 'Cafe owners manage dashboard, menu, tables, staff, customer profile, analytics, reviews, and plan-gated modules.', accent: '#92400E' },
-  { icon: ChefHat, title: 'Staff POS and kitchen flow', text: 'Waiters, cashiers, and kitchen staff get role-specific pages for POS, KOT, orders, billing, and payment status.', accent: '#F97316' },
-  { icon: Users, title: 'Customer accounts', text: 'Customers can register, view active orders, track past orders, manage loyalty, and continue from QR context.', accent: '#06B6D4' },
-  { icon: WalletCards, title: 'Subscriptions and plan gates', text: 'Starter, Growth, Business, and Trial tiers unlock the right workflows with upgrade prompts in owner/admin portals.', accent: '#15803D' },
-  { icon: Palette, title: 'Business customer themes', text: 'Business cafes can choose presets, fonts, layouts, and colors for the customer menu and checkout experience.', accent: '#DC2626' },
-  { icon: Package, title: 'Inventory and stock', text: 'Business cafes track inventory, stock thresholds, unit costs, and operational supply levels from the owner portal.', accent: '#EAB308' },
-  { icon: Ticket, title: 'Coupons, loyalty, and streaks', text: 'Create promo codes, reward repeat customers, and run streak-based visit campaigns on Business plans.', accent: '#8B5CF6' },
-  { icon: ShieldCheck, title: 'Platform control center', text: 'Platform admins review cafe requests, manage cafes, subscriptions, users, analytics, and activity logs.', accent: '#0F766E' },
-  { icon: BarChart3, title: 'Reports and analytics', text: 'Track revenue, order volume, hourly traffic, staff performance, reviews, and platform-level summaries.', accent: '#7C3AED' },
-  { icon: Star, title: 'Reviews and replies', text: 'Customers leave post-order reviews, while owners moderate, publish, hide, and reply to feedback.', accent: '#EC4899' },
-  { icon: UserCog, title: 'Role-based access', text: 'Separate paths for platform admin, cafe owner, admin, waiter, kitchen staff, cashier, and customer users.', accent: '#475569' },
+const FEATURE_GROUPS = [
+  {
+    group: 'For Guests',
+    color: '#3B82F6',
+    items: [
+      { icon: QrCode, title: 'QR Table Sessions', text: 'Scan any table QR, enter a live session, browse the menu, and order — no app install needed.' },
+      { icon: Star, title: 'Reviews & Loyalty', text: 'Guests leave post-order reviews, earn loyalty points, and track streaks across visits.' },
+      { icon: Users, title: 'Customer Accounts', text: 'Register, view active orders, track history, redeem loyalty, and continue from QR context.' },
+    ],
+  },
+  {
+    group: 'For Cafe Owners',
+    color: '#92400E',
+    items: [
+      { icon: ClipboardList, title: 'Owner Dashboard', text: 'Live revenue, pending orders, 7-day sparkline, top items, and quick-access shortcuts.' },
+      { icon: Palette, title: 'Branded Customer UI', text: 'Business cafes configure presets, fonts, layouts, and color themes for their customer menu.' },
+      { icon: Package, title: 'Inventory & Stock', text: 'Track ingredient levels, stock thresholds, unit costs, and supply from the owner portal.' },
+    ],
+  },
+  {
+    group: 'For Staff',
+    color: '#F97316',
+    items: [
+      { icon: ChefHat, title: 'Kitchen & POS', text: 'Waiter POS, kitchen display, order queue, billing, and payment status pages per role.' },
+      { icon: Ticket, title: 'Coupons & Streaks', text: 'Create promo codes, reward repeat customers, and run streak-based visit campaigns.' },
+      { icon: UserCog, title: 'Role-Based Access', text: 'Separate flows for owner, admin, waiter, kitchen, cashier, and customer — each scoped correctly.' },
+    ],
+  },
 ];
 
-function FeatureCard({ icon: Icon, title, text, accent, index }: typeof FEATURES[0] & { index: number }) {
+type FeatureItem = { icon: typeof QrCode; title: string; text: string };
+
+function FeatureCard({ icon: Icon, title, text, color, index }: FeatureItem & { color: string; index: number }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: '-60px' });
+  const inView = useInView(ref, { once: true, margin: '-40px' });
 
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 40 }}
+      initial={{ opacity: 0, y: 28 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.7, ease: EASE, delay: (index % 4) * 0.08 }}
-      whileHover={{ y: -4, transition: { duration: 0.25 } }}
-      className="group relative bg-white rounded-2xl p-5 border border-[#F0E3CC] hover:border-[#E0CBA3] hover:shadow-xl hover:shadow-[#92400E]/5 transition-all duration-300 cursor-default"
+      transition={{ duration: 0.6, ease: EASE, delay: (index % 3) * 0.08 }}
+      whileHover={{ y: -3, transition: { duration: 0.2 } }}
+      className="group relative bg-white rounded-2xl p-5 border border-[#F0E3CC] hover:border-[#D4B896] hover:shadow-[0_8px_32px_rgba(146,64,14,0.08)] transition-all duration-300 cursor-default"
     >
-      <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" style={{ background: `radial-gradient(ellipse at 0% 0%, ${accent}10 0%, transparent 60%)` }} />
-      <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 transition-transform group-hover:scale-110 duration-300" style={{ background: `${accent}15` }}>
-        <Icon size={20} style={{ color: accent }} />
+      <div
+        className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+        style={{ background: `radial-gradient(ellipse at 0% 0%, ${color}0d 0%, transparent 55%)` }}
+      />
+      <div
+        className="w-10 h-10 rounded-xl flex items-center justify-center mb-4 transition-transform group-hover:scale-110 duration-300"
+        style={{ background: `${color}15` }}
+      >
+        <Icon size={19} style={{ color }} />
       </div>
-      <h3 className="font-satoshi font-bold text-[#111111] text-base mb-2">{title}</h3>
-      <p className="text-sm text-[#6B4220] font-satoshi leading-relaxed">{text}</p>
+      <h3 className="font-jakarta font-bold text-[#1C1208] text-[15px] mb-1.5 leading-snug">{title}</h3>
+      <p className="text-sm text-[#6B4220]/80 font-jakarta leading-relaxed">{text}</p>
     </motion.div>
+  );
+}
+
+function FeatureGroup({ group, color, items, globalOffset }: { group: string; color: string; items: FeatureItem[]; globalOffset: number }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin: '-60px' });
+
+  return (
+    <div>
+      <motion.div
+        ref={ref}
+        initial={{ opacity: 0, x: -20 }}
+        animate={inView ? { opacity: 1, x: 0 } : {}}
+        transition={{ duration: 0.6, ease: EASE }}
+        className="flex items-center gap-3 mb-6"
+      >
+        <span className="h-px w-10" style={{ background: color, opacity: 0.35 }} />
+        <span className="text-xs font-jakarta font-bold uppercase tracking-[0.15em]" style={{ color }}>{group}</span>
+      </motion.div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {items.map((f, i) => (
+          <FeatureCard key={f.title} {...f} color={color} index={globalOffset + i} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -54,18 +102,28 @@ export default function Features() {
   return (
     <section id="features" className="bg-[#FFFBF3] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-5 md:px-10">
-        <motion.div ref={headRef} initial={{ opacity: 0, y: 30 }} animate={headInView ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.8, ease: EASE }} className="text-center mb-16">
-          <span className="inline-block text-xs font-satoshi font-bold uppercase tracking-[0.15em] text-[#92400E] mb-4">Current system modules</span>
-          <h2 className="text-4xl md:text-5xl font-satoshi font-bold text-[#111111] tracking-tight mb-4">
-            Built as connected pages,<br className="hidden sm:block" /> not a single dashboard.
+        <motion.div
+          ref={headRef}
+          initial={{ opacity: 0, y: 30 }}
+          animate={headInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.8, ease: EASE }}
+          className="text-center mb-20"
+        >
+          <span className="inline-flex items-center gap-2 bg-[#92400E]/8 border border-[#92400E]/15 rounded-full px-4 py-1.5 text-xs font-jakarta font-bold uppercase tracking-[0.15em] text-[#92400E] mb-5">
+            Every role, every flow
+          </span>
+          <h2 className="text-4xl md:text-5xl font-fraunces font-bold text-[#1C1208] tracking-tight mb-4">
+            Built for every person<br className="hidden sm:block" /> in your cafe.
           </h2>
-          <p className="text-[#6B4220] font-satoshi max-w-2xl mx-auto leading-relaxed">
-            Swad Link separates every job into the right page: public request flow, QR customer menu, owner/admin operations, staff execution, and platform control.
+          <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
+            Swad Link separates every job into the right page — from the guest scanning a QR code to the platform admin approving a new cafe.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {FEATURES.map((f, i) => <FeatureCard key={f.title} {...f} index={i} />)}
+        <div className="flex flex-col gap-16">
+          {FEATURE_GROUPS.map((group, gi) => (
+            <FeatureGroup key={group.group} {...group} globalOffset={gi * 3} />
+          ))}
         </div>
       </div>
     </section>

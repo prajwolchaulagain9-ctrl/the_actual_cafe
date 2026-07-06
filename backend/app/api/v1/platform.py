@@ -90,8 +90,8 @@ async def approve_cafe_request(
             slug=slug,
             admin_login_token=admin_login_token,
             is_active=True,
-            plan_tier="trial",
-            plan_expires_at=trial_expires_at(),
+            plan_tier=cafe_request.requested_plan_tier,
+            plan_expires_at=trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else None,
         )
         db.add(cafe)
         await db.flush()
@@ -120,6 +120,9 @@ async def approve_cafe_request(
             owner_password=payload.temp_password,
             owner_phone=cafe_request.owner_phone,
         )
+        cafe.plan_tier = cafe_request.requested_plan_tier
+        cafe.plan_expires_at = trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else None
+        cafe.is_active = True
     cafe_request.status = CafeRequestStatus.approved
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = utc_now()

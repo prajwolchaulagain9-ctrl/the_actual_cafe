@@ -163,6 +163,7 @@ class CafeRequest(Base):
     whatsapp_number: Mapped[str | None] = mapped_column(String(32))
     location: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(String(1000))
+    requested_plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="trial")
     status: Mapped[CafeRequestStatus] = mapped_column(
         Enum(CafeRequestStatus, name="cafe_request_status"),
         nullable=False,

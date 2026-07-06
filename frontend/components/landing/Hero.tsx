@@ -90,18 +90,18 @@ export default function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: EASE, delay: 0.35 }}
-          className="mt-5 text-xl md:text-2xl font-jakarta text-white/82 leading-relaxed max-w-3xl"
+          className="mt-5 text-xl md:text-2xl font-jakarta text-white/80 leading-relaxed max-w-3xl"
         >
           QR ordering, owner controls, staff workflows, customer accounts, and platform administration in one connected web system.
         </motion.p>
 
-        <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/68 font-jakarta leading-relaxed mt-6 mb-10">
+        <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/70 font-jakarta leading-relaxed mt-6 mb-10">
           Owners manage menus, tables, branding, subscriptions, loyalty, reports, and customer-theme settings. Guests scan, order, pay, review, and track from a mobile-first customer experience.
         </motion.p>
 
         <motion.div {...fadeUp(0.7)} className="flex flex-col sm:flex-row items-center gap-3 mb-8">
-          <motion.a href="/request-cafe" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="flex items-center gap-2 bg-[#92400E] hover:bg-[#78350F] text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg shadow-2xl shadow-[#92400E]/40 transition-colors">
-            <Coffee size={18} /> Request a cafe account
+          <motion.a href="/pricing" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="flex items-center gap-2 bg-[#92400E] hover:bg-[#78350F] text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg shadow-2xl shadow-[#92400E]/40 transition-colors">
+            <Coffee size={18} /> Choose a plan
           </motion.a>
           <motion.a href="/how-it-works" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} className="flex items-center gap-2 border border-white/40 text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg hover:bg-white/10 backdrop-blur-sm transition-colors">
             See the system flow
@@ -109,7 +109,7 @@ export default function Hero() {
         </motion.div>
 
         <motion.div {...fadeUp(0.85)}>
-          <Link href="/qr-gate" className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/25 text-white/82 font-jakarta font-semibold text-sm hover:bg-white/10 transition-all backdrop-blur-sm">
+          <Link href="/qr-gate" className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/20 text-white/80 font-jakarta font-semibold text-sm hover:bg-white/10 transition-all backdrop-blur-sm">
             <Scan size={15} /> I&apos;m at a cafe: scan and order
           </Link>
         </motion.div>

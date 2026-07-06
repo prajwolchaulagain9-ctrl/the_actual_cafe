@@ -11,6 +11,7 @@ export interface CafeRequestPayload {
   location?: string;
   notes?: string;
   table_count?: number;
+  requested_plan_tier: 'trial' | 'starter' | 'growth' | 'business';
 }
 
 export interface CafeRequest {
@@ -23,6 +24,7 @@ export interface CafeRequest {
   location: string | null;
   notes: string | null;
   table_count: number | null;
+  requested_plan_tier: 'trial' | 'starter' | 'growth' | 'business';
   admin_message: string | null;
   status: CafeRequestStatus;
   reviewed_by: string | null;

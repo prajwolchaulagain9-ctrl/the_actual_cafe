@@ -441,6 +441,7 @@ async def submit_cafe_request(
         whatsapp_number=payload.whatsapp_number,
         location=payload.location,
         notes=payload.notes,
+        requested_plan_tier=payload.requested_plan_tier,
     )
     db.add(cafe_request)
     await db.flush()

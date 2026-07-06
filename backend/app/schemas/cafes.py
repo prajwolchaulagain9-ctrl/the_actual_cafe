@@ -130,6 +130,15 @@ class CafeRequestCreate(BaseModel):
     whatsapp_number: str | None = Field(default=None, max_length=32)
     location: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=1000)
+    requested_plan_tier: str = Field(default="trial", max_length=20)
+
+    @field_validator("requested_plan_tier")
+    @classmethod
+    def validate_requested_plan_tier(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"trial", "starter", "growth", "business"}:
+            raise ValueError("Requested plan tier must be trial, starter, growth, or business")
+        return normalized
 
     @field_validator("location")
     @classmethod
@@ -151,6 +160,7 @@ class CafeRequestResponse(BaseModel):
     whatsapp_number: str | None
     location: str | None
     notes: str | None
+    requested_plan_tier: str
     admin_message: str | None = None
     status: str
     reviewed_by: uuid.UUID | None = None

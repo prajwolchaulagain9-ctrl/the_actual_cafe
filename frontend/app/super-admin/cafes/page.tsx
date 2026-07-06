@@ -9,13 +9,21 @@ import { useRouter } from 'next/navigation';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
 import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
-import { apiErrorMessage } from '@/lib/display';
+import { PLAN_CHIP_COLORS, PLAN_DOT_COLORS, apiErrorMessage, planLabel } from '@/lib/display';
 
 
 function statusClass(status: CafeRequestStatus) {
   if (status === 'approved') return 'bg-forest/10 text-forest border-forest/20';
   if (status === 'rejected') return 'bg-crimson-light text-crimson border-crimson/20';
   return 'bg-turmeric-light text-turmeric border-turmeric/20';
+}
+
+function planClass(plan: string) {
+  return PLAN_CHIP_COLORS[plan] ?? 'bg-paper-dark text-ink-soft border-border';
+}
+
+function planDotClass(plan: string) {
+  return PLAN_DOT_COLORS[plan] ?? 'bg-ink-soft/40';
 }
 
 function generatePassword(): string {
@@ -330,6 +338,7 @@ export default function SuperAdminCafesPage() {
                   <th className="px-4 py-3">Owner</th>
                   <th className="px-4 py-3">Contact</th>
                   <th className="px-4 py-3">Location</th>
+                  <th className="px-4 py-3">Plan</th>
                   <th className="px-4 py-3">Tables</th>
                   <th className="px-4 py-3">Notes</th>
                   {activeTab === 'history' && <th className="px-4 py-3">Admin Message</th>}
@@ -350,6 +359,12 @@ export default function SuperAdminCafesPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-soft min-w-40">
                       {request.location ? <span className="inline-flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" />{request.location}</span> : '-'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${planClass(request.requested_plan_tier)}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${planDotClass(request.requested_plan_tier)}`} />
+                        {planLabel(request.requested_plan_tier)}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-ink-soft">{request.table_count ?? '-'}</td>
                     <td className="px-4 py-3 text-ink-soft max-w-xs">{request.notes || '-'}</td>
@@ -398,6 +413,10 @@ export default function SuperAdminCafesPage() {
             <h2 className="text-lg font-bold text-ink">Approve {approveTarget.cafe_name}</h2>
             <p className="mt-1.5 text-sm text-ink-soft">
               A temporary password will be sent to <strong>{approveTarget.owner_email}</strong>.
+              <span className={`ml-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize ${planClass(approveTarget.requested_plan_tier)}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${planDotClass(approveTarget.requested_plan_tier)}`} />
+                {planLabel(approveTarget.requested_plan_tier)}
+              </span>
               {approveTarget.table_count ? ` ${approveTarget.table_count} tables will be created automatically.` : ''}
             </p>
             <div className="mt-4 relative">
