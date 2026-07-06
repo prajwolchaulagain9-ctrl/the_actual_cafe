@@ -7,7 +7,7 @@ import { logoutRouteForRole } from '@/lib/routes';
 
 export default function SessionManager() {
   const router = useRouter();
-  const { logout } = useAuthStore();
+  const { logout, clearAuth } = useAuthStore();
   const validated = useRef(false);
 
   useEffect(() => {
@@ -17,7 +17,7 @@ export default function SessionManager() {
     const isAuthed = useAuthStore.getState().isAuthenticated;
     if (isAuthed) {
       getMe().catch(() => {
-        logout();
+        clearAuth();
       });
     }
 
@@ -30,7 +30,7 @@ export default function SessionManager() {
 
     window.addEventListener('session_expired', handleSessionExpired);
     return () => window.removeEventListener('session_expired', handleSessionExpired);
-  }, [logout, router]);
+  }, [logout, clearAuth, router]);
 
   return null;
 }

@@ -20,6 +20,7 @@ interface AuthState {
   setCafeLoginToken: (token: string | null) => void;
   setLocked: (locked: boolean) => void;
   logout: () => void;
+  clearAuth: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -36,6 +37,14 @@ export const useAuthStore = create<AuthState>()(
         // Best-effort server-side session cleanup (blacklists refresh token).
         // Fire-and-forget — we clear local state immediately regardless.
         apiLogout().catch(() => undefined);
+        set({ user: null, isAuthenticated: false, isLocked: false, cafeLoginToken: null });
+        useCartStore.getState().clearCart();
+      },
+      clearAuth: () => {
+        // Silently clear local auth state without calling the logout API.
+        // Used during stale session detection on page load — avoids a race
+        // where the async getMe() check resolves after the user already logged
+        // back in, which would blacklist the fresh access token.
         set({ user: null, isAuthenticated: false, isLocked: false, cafeLoginToken: null });
         useCartStore.getState().clearCart();
       },
