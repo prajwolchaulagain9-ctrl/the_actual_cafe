@@ -414,11 +414,14 @@ async def resolve_cafe_by_login_token(
             status_code=404,
             detail={"code": "CAFE_NOT_FOUND", "message": "Invalid cafe login link."},
         )
+    settings = await get_cafe_settings(db, cafe.id)
+
     return CafeLoginResolveResponse(
         cafe_id=cafe.id,
         cafe_name=cafe.name,
         slug=cafe.slug,
         is_active=cafe.is_active,
+        logo_url=settings.logo_url if settings else None,
     )
 
 

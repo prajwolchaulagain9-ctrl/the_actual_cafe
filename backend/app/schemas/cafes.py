@@ -118,6 +118,7 @@ class CafeLoginResolveResponse(BaseModel):
     cafe_name: str
     slug: str
     is_active: bool
+    logo_url: str | None = None
 
 
 
