@@ -22,8 +22,10 @@ export default function SessionManager() {
     }
 
     const handleSessionExpired = () => {
-      const role = useAuthStore.getState().user?.role;
-      const cafeLoginToken = useAuthStore.getState().cafeLoginToken;
+      const state = useAuthStore.getState();
+      const role = state.user?.role;
+      const cafeLoginToken = state.cafeLoginToken;
+      if (!state.isAuthenticated) return;
       logout();
       router.push(logoutRouteForRole(role, cafeLoginToken));
     };

@@ -60,7 +60,9 @@ api.interceptors.response.use(
       requestUrl.includes('/auth/me') ||
       requestUrl.includes('/auth/refresh') ||
       requestUrl.includes('/auth/google') ||
-      requestUrl.includes('/auth/logout');
+      requestUrl.includes('/auth/logout') ||
+      requestUrl.includes('/customers/me/') ||
+      requestUrl.includes('/scans/');
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthRequest) {
       originalRequest._retry = true;
