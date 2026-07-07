@@ -147,7 +147,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
     let cancelled = false;
     setCouponsLoading(true);
-    getMyCoupons()
+    getMyCoupons(data?.cafe?.id)
       .then((coupons) => {
         if (!cancelled) setOwnedCoupons(coupons);
       })
@@ -185,11 +185,9 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const finalTotal = Math.max(0, subtotal + vatAmount - promoDiscount);
 
   const eligibleCoupons = useMemo(() => {
-    const cafeId = data?.cafe?.id ?? null;
     const now = Date.now();
     return ownedCoupons.filter((coupon) => {
       if (!coupon.is_active) return false;
-      if (cafeId && coupon.cafe_id !== cafeId) return false;
       const startsAt = new Date(coupon.valid_from).getTime();
       const endsAt = new Date(coupon.valid_to).getTime();
       if (Number.isFinite(startsAt) && startsAt > now) return false;
@@ -198,7 +196,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       if (coupon.max_uses != null && coupon.uses_count >= coupon.max_uses) return false;
       return true;
     });
-  }, [ownedCoupons, data?.cafe?.id, subtotal]);
+  }, [ownedCoupons, subtotal]);
 
   const applyPromo = async (explicitCode?: string) => {
     const code = (explicitCode || promoCode).trim().toUpperCase();

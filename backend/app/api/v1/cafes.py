@@ -297,52 +297,39 @@ async def update_cafe_profile(
     return _profile_from_settings(settings, cafe)
 
 
-@router.get("/dashboard-overview")
-async def get_dashboard_overview(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_staff),
-) -> dict:
-    """Lightweight dashboard overview — available at analytics_basic tier (all plans)."""
-    cafe_id = await _resolve_active_branch_id(db, user, request)
+async def _dashboard_overview_for_cafes(db: AsyncSession, cafe_ids: list[uuid.UUID]) -> dict:
     paid_statuses = [OrderStatus.completed, OrderStatus.billed]
 
     today_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday_start = today_start - timedelta(days=1)
 
-    # Today's stats
     today_row = (await db.execute(
         select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0))
-        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= today_start)
+        .where(Order.cafe_id.in_(cafe_ids), Order.status.in_(paid_statuses), Order.created_at >= today_start)
     )).one()
 
-    # Yesterday's stats for comparison
     yesterday_row = (await db.execute(
         select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0))
-        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses),
+        .where(Order.cafe_id.in_(cafe_ids), Order.status.in_(paid_statuses),
                Order.created_at >= yesterday_start, Order.created_at < today_start)
     )).one()
 
-    # Pending orders (placed but not completed)
     pending_count = await db.scalar(
         select(func.count(Order.id)).where(
-            Order.cafe_id == cafe_id,
+            Order.cafe_id.in_(cafe_ids),
             Order.status.not_in(paid_statuses + [OrderStatus.cancelled])
         )
     ) or 0
 
-    # All-time totals
     alltime_row = (await db.execute(
         select(func.count(Order.id), func.coalesce(func.sum(Order.grand_total), 0), func.coalesce(func.avg(Order.grand_total), 0))
-        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses))
+        .where(Order.cafe_id.in_(cafe_ids), Order.status.in_(paid_statuses))
     )).one()
 
-    # Total customers
     total_customers = await db.scalar(
-        select(func.count(Customer.id)).where(Customer.cafe_id == cafe_id)
+        select(func.count(Customer.id)).where(Customer.cafe_id.in_(cafe_ids))
     ) or 0
 
-    # 7-day sparkline
     seven_days_ago = today_start - timedelta(days=6)
     order_day = func.date_trunc(literal_column("'day'"), Order.created_at)
     spark_rows = (await db.execute(
@@ -351,12 +338,11 @@ async def get_dashboard_overview(
             func.count(Order.id).label("orders"),
             func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
         )
-        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= seven_days_ago)
+        .where(Order.cafe_id.in_(cafe_ids), Order.status.in_(paid_statuses), Order.created_at >= seven_days_ago)
         .group_by(order_day)
         .order_by(order_day)
     )).all()
 
-    # Fill missing days
     spark_map = {row.day.date(): {"orders": row.orders, "revenue": float(row.revenue)} for row in spark_rows}
     sparkline = []
     for i in range(7):
@@ -364,12 +350,11 @@ async def get_dashboard_overview(
         entry = spark_map.get(d, {"orders": 0, "revenue": 0.0})
         sparkline.append({"day": d.strftime("%a"), "date": d.isoformat(), **entry})
 
-    # Top item today
     top_item_row = (await db.execute(
         select(MenuItem.name_en, func.sum(OrderItem.quantity).label("qty"))
         .join(OrderItem, OrderItem.menu_item_id == MenuItem.id)
         .join(Order, OrderItem.order_id == Order.id)
-        .where(Order.cafe_id == cafe_id, Order.status.in_(paid_statuses), Order.created_at >= today_start)
+        .where(Order.cafe_id.in_(cafe_ids), Order.status.in_(paid_statuses), Order.created_at >= today_start)
         .group_by(MenuItem.name_en)
         .order_by(func.sum(OrderItem.quantity).desc())
         .limit(1)
@@ -390,6 +375,32 @@ async def get_dashboard_overview(
     }
 
 
+@router.get("/dashboard-overview")
+async def get_dashboard_overview(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> dict:
+    """Lightweight dashboard overview — available at analytics_basic tier (all plans)."""
+    cafe_id = await _resolve_active_branch_id(db, user, request)
+    if cafe_id is None:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Branch not found."})
+    return await _dashboard_overview_for_cafes(db, [cafe_id])
+
+
+@router.get("/brand-overview")
+async def get_brand_overview(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> dict:
+    brand = await _get_brand_for_user(db, user)
+    if not brand:
+        raise HTTPException(status_code=404, detail={"code": "NO_BRAND", "message": "No cafe brand is configured."})
+    cafe_ids = list((await db.execute(select(Cafe.id).where(Cafe.brand_id == brand.id))).scalars().all())
+    return await _dashboard_overview_for_cafes(db, cafe_ids)
+
+
 @router.get("/public-menu", response_model=PublicMenuResponse)
 async def get_public_menu(
     table_id: uuid.UUID | None = None,
@@ -406,10 +417,11 @@ async def get_public_menu(
     settings = await get_cafe_settings(db, cafe_id)
     if cafe_id is None and settings is not None:
         cafe_id = settings.cafe_id
-    cafe = await db.get(Cafe, cafe_id) if cafe_id is not None else None
+    cafe = (await db.execute(select(Cafe).options(selectinload(Cafe.brand)).where(Cafe.id == cafe_id))).scalar_one_or_none() if cafe_id is not None else None
     if cafe:
         sync_plan_status(cafe)
     public_theme = normalize_customer_theme(settings.customer_theme if settings and cafe and cafe.is_active and can_use_feature(cafe.plan_tier, "customer_theme") else None)
+    public_cafe_name = cafe.brand.name if cafe and cafe.brand else (settings.cafe_name if settings else None)
 
     categories_query = (
         select(Category)
@@ -447,7 +459,7 @@ async def get_public_menu(
     return PublicMenuResponse(
         cafe=CafePublicResponse(
             id=cafe.id if cafe else settings.cafe_id,
-            name=settings.cafe_name,
+            name=public_cafe_name,
             name_ne=settings.cafe_name_ne,
             description=settings.description,
             address=settings.address,

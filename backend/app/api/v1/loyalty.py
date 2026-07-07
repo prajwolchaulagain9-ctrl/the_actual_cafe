@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Request
+import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -107,13 +108,20 @@ async def redeem_points_for_coupon_route(
 
 @router.get("/my-coupons", response_model=list[CustomerCouponResponse])
 async def my_coupons(
+    cafe_id: uuid.UUID | None = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[Discount]:
+    resolved_cafe_id = cafe_id or user.cafe_id
+    if resolved_cafe_id is None:
+        return []
+    cafe_ids = await _brand_cafe_ids(db, resolved_cafe_id)
+    if not cafe_ids:
+        return []
     rows = (
         await db.execute(
             select(Discount)
-            .where(Discount.customer_user_id == user.id)
+            .where(Discount.customer_user_id == user.id, Discount.cafe_id.in_(cafe_ids))
             .order_by(Discount.valid_from.desc())
         )
     ).scalars().all()

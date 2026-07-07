@@ -97,7 +97,7 @@ export async function redeemCoupon(points: number, cafeId?: string | null): Prom
   return res.data;
 }
 
-export async function getMyCoupons(): Promise<CustomerCoupon[]> {
-  const res = await api.get('/loyalty/my-coupons');
+export async function getMyCoupons(cafeId?: string | null): Promise<CustomerCoupon[]> {
+  const res = await api.get('/loyalty/my-coupons', { params: cafeId ? { cafe_id: cafeId } : {} });
   return res.data;
 }

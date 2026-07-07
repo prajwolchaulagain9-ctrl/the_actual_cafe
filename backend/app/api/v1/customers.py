@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, literal, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -170,7 +170,7 @@ async def _cafe_context(db: AsyncSession, table_id: uuid.UUID | None) -> tuple[u
     table = await db.get(Table, table_id)
     if not table:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
-    cafe = await db.get(Cafe, table.cafe_id)
+    cafe = (await db.execute(select(Cafe).options(selectinload(Cafe.brand)).where(Cafe.id == table.cafe_id))).scalar_one_or_none()
     settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == table.cafe_id))).scalar_one_or_none()
     return table.cafe_id, cafe, settings
 
@@ -180,7 +180,7 @@ def _serialize_public_cafe(cafe: Cafe | None, settings: CafeSettings | None) -> 
         return None
     return CafePublicResponse(
         id=cafe.id,
-        name=settings.cafe_name,
+        name=cafe.brand.name if cafe.brand else settings.cafe_name,
         name_ne=settings.cafe_name_ne,
         description=settings.description,
         address=settings.address,

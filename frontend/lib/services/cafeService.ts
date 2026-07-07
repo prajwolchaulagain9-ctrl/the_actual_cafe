@@ -114,7 +114,7 @@ export async function getBrandBranches(): Promise<CafeBrandBranches> {
   return res.data;
 }
 
-export async function createBranch(payload: { name: string; address?: string | null; phone?: string | null; email?: string | null }): Promise<CafeBranch> {
+export async function createBranch(payload: { name: string; address?: string | null; phone?: string | null }): Promise<CafeBranch> {
   const res = await api.post('/cafe/branches', payload, { headers: branchRequestHeaders() });
   return res.data;
 }
@@ -186,6 +186,11 @@ export interface DashboardOverview {
 
 export async function getDashboardOverview(): Promise<DashboardOverview> {
   const res = await api.get('/cafe/dashboard-overview');
+  return res.data;
+}
+
+export async function getBrandOverview(): Promise<DashboardOverview> {
+  const res = await api.get('/cafe/brand-overview');
   return res.data;
 }
 

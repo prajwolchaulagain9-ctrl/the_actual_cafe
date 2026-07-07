@@ -23,12 +23,14 @@ export default function CustomerLoyaltyPage() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
+  const cafeId = summary?.cafe?.id ?? null;
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [s, c] = await Promise.all([
         getMyLoyalty().catch(() => null),
-        getMyCoupons().catch(() => []),
+        getMyCoupons(cafeId).catch(() => []),
       ]);
       setSummary(s);
       setCoupons(c);
@@ -40,7 +42,7 @@ export default function CustomerLoyaltyPage() {
     } finally {
       setLoading(false);
     }
-  }, [refreshSummary]);
+  }, [refreshSummary, cafeId]);
 
   useEffect(() => { void load(); }, [load]);
 
