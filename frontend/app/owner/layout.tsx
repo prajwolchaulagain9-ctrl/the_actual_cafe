@@ -149,6 +149,10 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   const [upgradeModal, setUpgradeModal] = useState<{ label: string; tier: string } | null>(null);
   const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [activeBranchId, setActiveBranchIdState] = useState<string | null>(null);
+  const [branchForm, setBranchForm] = useState({ name: '', address: '', phone: '', email: '' });
+  const [branchFormOpen, setBranchFormOpen] = useState(false);
+  const [branchSaving, setBranchSaving] = useState(false);
+  const [branchError, setBranchError] = useState<string | null>(null);
 
   // Fetch plan + cafe name once
   useEffect(() => {
@@ -211,13 +215,31 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   };
 
   const handleBranchCreate = async () => {
-    const name = window.prompt('Branch name');
-    if (!name) return;
-    const created = await createBranch({ name });
-    setBranches((current) => [...current, created]);
-    setActiveBranchId(created.id);
-    setActiveBranchIdState(created.id);
-    router.refresh();
+    const name = branchForm.name.trim();
+    if (!name) {
+      setBranchError('Branch name is required.');
+      return;
+    }
+    setBranchSaving(true);
+    setBranchError(null);
+    try {
+      const created = await createBranch({
+        name,
+        address: branchForm.address.trim() || null,
+        phone: branchForm.phone.trim() || null,
+        email: branchForm.email.trim() || null,
+      });
+      setBranches((current) => [...current, created]);
+      setActiveBranchId(created.id);
+      setActiveBranchIdState(created.id);
+      setBranchForm({ name: '', address: '', phone: '', email: '' });
+      setBranchFormOpen(false);
+      router.refresh();
+    } catch (error) {
+      setBranchError(error instanceof Error ? error.message : 'Failed to create branch.');
+    } finally {
+      setBranchSaving(false);
+    }
   };
 
   // ── Logo ──
@@ -307,12 +329,12 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         )}
-        {branches.length > 0 && (
-          <div className="p-3 border border-border rounded-xl bg-paper-dark/30">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Branches</p>
-              <button onClick={handleBranchCreate} className="text-[10px] font-bold text-saffron">Add</button>
-            </div>
+        <div className="p-3 border border-border rounded-xl bg-paper-dark/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Branches</p>
+            <button onClick={() => setBranchFormOpen((open) => !open)} className="text-[10px] font-bold text-saffron">{branchFormOpen ? 'Close' : 'Add'}</button>
+          </div>
+          {branches.length > 0 ? (
             <div className="space-y-1">
               {branches.map((branch) => (
                 <button key={branch.id} onClick={() => handleBranchChange(branch.id)} className={`w-full text-left px-3 py-2 rounded-xl text-sm ${activeBranchId === branch.id ? 'bg-saffron/10 text-saffron font-semibold' : 'text-ink-soft hover:bg-paper-dark'}`}>
@@ -320,8 +342,35 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="rounded-xl border border-dashed border-border bg-paper p-3 text-xs text-ink-soft">No branches yet. Create the first branch below.</div>
+          )}
+          {branchFormOpen && (
+            <div className="rounded-xl border border-border bg-paper p-3 space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Branch Name</label>
+                <input value={branchForm.name} onChange={(e) => setBranchForm((current) => ({ ...current, name: e.target.value }))} placeholder="Branch 1" className="w-full h-10 px-3 rounded-lg border border-border focus:border-saffron outline-none text-sm" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Address</label>
+                <input value={branchForm.address} onChange={(e) => setBranchForm((current) => ({ ...current, address: e.target.value }))} placeholder="Putalisadak, Kathmandu" className="w-full h-10 px-3 rounded-lg border border-border focus:border-saffron outline-none text-sm" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Phone</label>
+                <input value={branchForm.phone} onChange={(e) => setBranchForm((current) => ({ ...current, phone: e.target.value }))} placeholder="9800000000" className="w-full h-10 px-3 rounded-lg border border-border focus:border-saffron outline-none text-sm" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Email</label>
+                <input value={branchForm.email} onChange={(e) => setBranchForm((current) => ({ ...current, email: e.target.value }))} placeholder="branch1@example.com" className="w-full h-10 px-3 rounded-lg border border-border focus:border-saffron outline-none text-sm" />
+              </div>
+              {branchError && <p className="text-xs text-crimson font-medium">{branchError}</p>}
+              <div className="flex gap-2">
+                <button onClick={() => { setBranchFormOpen(false); setBranchError(null); }} className="flex-1 h-10 rounded-lg border border-border text-sm font-semibold text-ink-soft hover:bg-paper-dark transition-colors">Cancel</button>
+                <button onClick={handleBranchCreate} disabled={branchSaving} className="flex-1 h-10 rounded-lg bg-saffron text-white text-sm font-semibold hover:bg-saffron/90 transition-colors disabled:opacity-60">{branchSaving ? 'Creating…' : 'Create Branch'}</button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* User */}
         <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-paper-dark">

@@ -47,6 +47,7 @@ export default function AdminMenuManagementPage() {
 
   // Item modal state
   const [itemModal, setItemModal] = useState<{ open: boolean; editing: MenuItem | null }>({ open: false, editing: null });
+  const [itemDraftMode, setItemDraftMode] = useState<'item' | 'special'>('item');
   const [itemForm, setItemForm] = useState(EMPTY_ITEM);
   const [imgPreview, setImgPreview] = useState<string | null>(null);
   const [imgFile, setImgFile] = useState<File | null>(null);
@@ -108,12 +109,18 @@ export default function AdminMenuManagementPage() {
   };
 
   // ── Item CRUD ──
-  const openItemModal = (item?: MenuItem) => {
-    setItemForm(item ? { ...item } : { ...EMPTY_ITEM, category_id: filterCat !== 'all' ? filterCat : '' });
+  const openItemModal = (item?: MenuItem, presetSpecial = false) => {
+    setItemForm(item ? { ...item } : { ...EMPTY_ITEM, category_id: filterCat !== 'all' ? filterCat : '', is_todays_special: presetSpecial });
+    if (presetSpecial && !item) {
+      setItemForm((current) => ({ ...current, is_todays_special: true }));
+    }
     setImgPreview(item?.image_url || null);
     setImgFile(null);
+    setItemDraftMode(presetSpecial && !item ? 'special' : 'item');
     setItemModal({ open: true, editing: item || null });
   };
+
+  const openSpecialItemModal = () => openItemModal(undefined, true);
 
   const saveItem = async () => {
     if (!itemForm.name_en || !itemForm.category_id || !itemForm.price) {
@@ -243,12 +250,31 @@ export default function AdminMenuManagementPage() {
           <h1 className="text-2xl font-bold text-ink font-fraunces">Cafe Menu</h1>
           <p className="text-ink-soft text-sm mt-1">Edit your cafe categories and items, upload photos</p>
         </div>
-        <button
-          onClick={() => tab === 'items' ? openItemModal() : openCatModal()}
-          className="flex items-center gap-2 bg-forest text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-forest-dark transition-colors shadow-sm"
-        >
-          <Plus size={16} /> {tab === 'items' ? 'Add Item' : 'Add Category'}
-        </button>
+        <div className="flex items-center gap-2">
+          {tab === 'items' ? (
+            <>
+              <button
+                onClick={() => openItemModal()}
+                className="flex items-center gap-2 bg-paper text-ink px-4 py-2.5 rounded-xl text-sm font-semibold border border-border hover:bg-paper-dark transition-colors shadow-sm"
+              >
+                <Plus size={16} /> Add Item
+              </button>
+              <button
+                onClick={openSpecialItemModal}
+                className="flex items-center gap-2 bg-forest text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-forest-dark transition-colors shadow-sm"
+              >
+                <Flame size={16} /> Add Special Item
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => openCatModal()}
+              className="flex items-center gap-2 bg-forest text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-forest-dark transition-colors shadow-sm"
+            >
+              <Plus size={16} /> Add Category
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
@@ -381,7 +407,7 @@ export default function AdminMenuManagementPage() {
         <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setItemModal({ open: false, editing: null }); }}>
           <div className="bg-paper rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-paper z-10">
-              <h2 className="font-bold text-ink text-lg">{itemModal.editing ? 'Edit Item' : 'New Item'}</h2>
+              <h2 className="font-bold text-ink text-lg">{itemModal.editing ? 'Edit Item' : itemDraftMode === 'special' ? 'New Special Item' : 'New Item'}</h2>
               <button onClick={() => setItemModal({ open: false, editing: null })} className="p-2 rounded-lg hover:bg-paper-dark">
                 <X size={18} />
               </button>
@@ -546,7 +572,7 @@ export default function AdminMenuManagementPage() {
                 </button>
                 <button onClick={saveItem} disabled={saving || imgUploading}
                   className="flex-1 h-11 rounded-xl bg-forest text-white text-sm font-semibold hover:bg-forest-dark transition-colors disabled:opacity-60">
-                  {saving ? 'Saving…' : itemModal.editing ? 'Update Item' : 'Create Item'}
+                  {saving ? 'Saving…' : itemModal.editing ? 'Update Item' : itemDraftMode === 'special' ? 'Create Special Item' : 'Create Item'}
                 </button>
               </div>
             </div>
