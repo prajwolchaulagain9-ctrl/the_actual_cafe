@@ -1,10 +1,12 @@
 from app.models.base import Base
 from app.models.domain import (
     AuditLog,
+    CafeBrand,
     CafeSettings,
     Category,
     Customer,
     Discount,
+    Expense,
     Inventory,
     CustomerStreak,
     KhataTransaction,
@@ -28,10 +30,12 @@ from app.models.domain import (
 __all__ = [
     "AuditLog",
     "Base",
+    "CafeBrand",
     "CafeSettings",
     "Category",
     "Customer",
     "Discount",
+    "Expense",
     "Inventory",
     "KhataTransaction",
     "CustomerStreak",

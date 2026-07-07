@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { logout as apiLogout } from '@/lib/services/authService';
+
+function clearBranchSelection() {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('swadlink-active-branch');
+  }
+}
 import { useCartStore } from '@/store/cartStore';
 
 interface User {
   id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
+  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'BRANCH_ADMIN' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
   cafe_id?: string | null;
 }
 
@@ -37,6 +43,8 @@ export const useAuthStore = create<AuthState>()(
         // Best-effort server-side session cleanup (blacklists refresh token).
         // Fire-and-forget — we clear local state immediately regardless.
         apiLogout().catch(() => undefined);
+        clearBranchSelection();
+        clearBranchSelection();
         set({ user: null, isAuthenticated: false, isLocked: false, cafeLoginToken: null });
         useCartStore.getState().clearCart();
       },
@@ -45,6 +53,7 @@ export const useAuthStore = create<AuthState>()(
         // Used during stale session detection on page load — avoids a race
         // where the async getMe() check resolves after the user already logged
         // back in, which would blacklist the fresh access token.
+        clearBranchSelection();
         set({ user: null, isAuthenticated: false, isLocked: false, cafeLoginToken: null });
         useCartStore.getState().clearCart();
       },

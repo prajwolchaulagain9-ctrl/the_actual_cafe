@@ -8,6 +8,7 @@ export interface PlanContextValue {
   expiresAt: string | null;
   cafeName: string | null;
   loading: boolean;
+  branchId: string | null;
 }
 
 export const PlanContext = createContext<PlanContextValue>({
@@ -16,6 +17,7 @@ export const PlanContext = createContext<PlanContextValue>({
   expiresAt: null,
   cafeName: null,
   loading: true,
+  branchId: null,
 });
 
 export function usePlanContext(): PlanContextValue {

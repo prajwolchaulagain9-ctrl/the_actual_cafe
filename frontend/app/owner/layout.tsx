@@ -5,13 +5,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
-  Lock, ArrowRight, CheckCircle2, SlidersHorizontal,
+  Lock, ArrowRight, CheckCircle2, SlidersHorizontal, ReceiptText,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import PlanBanner from '@/components/shared/PlanBanner';
 import { BrandLogo } from '@/components/shared';
-import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
+import { createBranch, getBrandBranches, getCafeProfile, setActiveBranchId, type CafeBranch, type CafeProfile } from '@/lib/services/cafeService';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
 import { PLAN_SIDEBAR_CHIP, TIER_INCLUDES, TIER_PRICES, TIER_STYLE } from '@/lib/display';
 import { PlanContext } from '@/contexts/PlanContext';
@@ -110,6 +110,7 @@ const navSections = [
       { label: 'Menu',       icon: FileText,         path: '/owner/menu',       feature: 'menu' },
       { label: 'Tables & QR',icon: QrCode,           path: '/owner/tables',     feature: 'tables' },
       { label: 'Inventory',  icon: Package,          path: '/owner/inventory',  feature: 'inventory' },
+      { label: 'Expenses',   icon: ReceiptText,      path: '/owner/expenses',   feature: 'expenses' },
     ],
   },
   {
@@ -146,18 +147,26 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   const [plan,         setPlan]         = useState<PlanState | null>(null);
   const [planLoading,  setPlanLoading]  = useState(true);
   const [upgradeModal, setUpgradeModal] = useState<{ label: string; tier: string } | null>(null);
+  const [branches, setBranches] = useState<CafeBranch[]>([]);
+  const [activeBranchId, setActiveBranchIdState] = useState<string | null>(null);
 
   // Fetch plan + cafe name once
   useEffect(() => {
-    getCafeProfile()
-      .then((profile) =>
+    Promise.all([getCafeProfile(), getBrandBranches()])
+      .then(([profile, brand]) => {
         setPlan({
           plan_tier:       profile.plan_tier,
           plan_expires_at: profile.plan_expires_at,
           days_remaining:  profile.days_remaining,
           name:            profile.name,
-        })
-      )
+        });
+        setBranches(brand.brand.branches);
+        setActiveBranchIdState(brand.active_branch_id);
+        if (!brand.active_branch_id && brand.brand.branches[0]) {
+          setActiveBranchId(brand.brand.branches[0].id);
+          setActiveBranchIdState(brand.brand.branches[0].id);
+        }
+      })
       .catch(() => {/* keep null */})
       .finally(() => setPlanLoading(false));
   }, []);
@@ -169,7 +178,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     expiresAt:    plan?.plan_expires_at ?? null,
     cafeName:     plan?.name ?? null,
     loading:      planLoading,
-  }), [plan, planLoading]);
+    branchId:     activeBranchId,
+  }), [plan, planLoading, activeBranchId]);
 
   const planTier = plan?.plan_tier ?? 'trial';
   const chipStyle = PLAN_SIDEBAR_CHIP[planTier] ?? PLAN_SIDEBAR_CHIP.trial;
@@ -193,6 +203,22 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   };
 
   const avatarLetter = user?.name ? user.name.charAt(0).toUpperCase() : 'O';
+
+  const handleBranchChange = (branchId: string) => {
+    setActiveBranchId(branchId);
+    setActiveBranchIdState(branchId);
+    router.refresh();
+  };
+
+  const handleBranchCreate = async () => {
+    const name = window.prompt('Branch name');
+    if (!name) return;
+    const created = await createBranch({ name });
+    setBranches((current) => [...current, created]);
+    setActiveBranchId(created.id);
+    setActiveBranchIdState(created.id);
+    router.refresh();
+  };
 
   // ── Logo ──
   const Logo = () => (
@@ -278,6 +304,21 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                   ? 'Plan expired'
                   : `${plan?.days_remaining}d remaining`}
               </p>
+            </div>
+          </div>
+        )}
+        {branches.length > 0 && (
+          <div className="p-3 border border-border rounded-xl bg-paper-dark/30">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Branches</p>
+              <button onClick={handleBranchCreate} className="text-[10px] font-bold text-saffron">Add</button>
+            </div>
+            <div className="space-y-1">
+              {branches.map((branch) => (
+                <button key={branch.id} onClick={() => handleBranchChange(branch.id)} className={`w-full text-left px-3 py-2 rounded-xl text-sm ${activeBranchId === branch.id ? 'bg-saffron/10 text-saffron font-semibold' : 'text-ink-soft hover:bg-paper-dark'}`}>
+                  {branch.name}
+                </button>
+              ))}
             </div>
           </div>
         )}

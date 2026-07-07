@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import (
     get_optional_current_user,
+    get_branch_context,
     hash_password,
     remember_password,
     require_cafe_manager,
@@ -23,6 +24,7 @@ from app.core.security import require_staff
 from app.models.domain import (
     AuditStatus,
     Cafe,
+    CafeBrand,
     CafeRequest,
     CafeRequestStatus,
     CafeSettings,
@@ -40,6 +42,10 @@ from app.models.domain import (
 )
 from app.schemas.auth import validate_password_policy
 from app.schemas.cafes import (
+    BrandBranchesResponse,
+    CafeBrandResponse,
+    CafeBranchCreate,
+    CafeBranchResponse,
     CafeLoginResolveResponse,
     CafeProfileResponse,
     CafeProfileUpdate,
@@ -62,6 +68,79 @@ from app.utils.background import fire_and_forget
 from app.utils.plans import can_use_feature, days_remaining, sync_plan_status, trial_expires_at
 
 router = APIRouter(prefix="/cafe", tags=["cafe"])
+
+
+async def _get_brand_for_user(db: AsyncSession, user: User) -> CafeBrand | None:
+    if user.cafe_id:
+        cafe = await db.get(Cafe, user.cafe_id)
+        return cafe.brand if cafe else None
+    return None
+
+
+async def _get_branch_for_user(db: AsyncSession, user: User, branch_id: uuid.UUID | None = None) -> Cafe | None:
+    resolved_id = branch_id or user.cafe_id
+    if resolved_id is None:
+        return None
+    return await db.get(Cafe, resolved_id)
+
+
+async def _resolve_active_branch_id(db: AsyncSession, user: User, request: Request | None = None) -> uuid.UUID | None:
+    if user.role == UserRole.branch_admin:
+        return user.cafe_id
+    requested_branch = get_branch_context(request) if request else None
+    if not requested_branch:
+        return user.cafe_id
+    branch = await db.get(Cafe, requested_branch)
+    if not branch:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Branch not found."})
+    if user.role == UserRole.platform_admin:
+        return branch.id
+    brand = await _get_brand_for_user(db, user)
+    if not brand or branch.brand_id != brand.id:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have access to that branch."})
+    return branch.id
+
+
+async def _branch_response(db: AsyncSession, cafe: Cafe) -> CafeBranchResponse:
+    settings = await get_cafe_settings(db, cafe.id)
+    return CafeBranchResponse(
+        id=cafe.id,
+        brand_id=cafe.brand_id,
+        name=cafe.name,
+        slug=cafe.slug,
+        admin_login_token=cafe.admin_login_token,
+        is_active=cafe.is_active,
+        plan_tier=cafe.plan_tier,
+        plan_expires_at=cafe.plan_expires_at,
+        days_remaining=days_remaining(cafe.plan_expires_at),
+        address=settings.address if settings else None,
+        phone=settings.phone if settings else None,
+        email=settings.email if settings else None,
+        created_at=cafe.created_at,
+    )
+
+
+async def _brand_payload(
+    db: AsyncSession,
+    brand: CafeBrand,
+    active_branch_id: uuid.UUID | None = None,
+    branch_limit: uuid.UUID | None = None,
+) -> BrandBranchesResponse:
+    branch_query = select(Cafe).where(Cafe.brand_id == brand.id).order_by(Cafe.created_at)
+    if branch_limit:
+        branch_query = branch_query.where(Cafe.id == branch_limit)
+    branch_rows = (await db.execute(branch_query)).scalars().all()
+    branches = [await _branch_response(db, cafe) for cafe in branch_rows]
+    return BrandBranchesResponse(
+        brand=CafeBrandResponse(
+            id=brand.id,
+            name=brand.name,
+            slug=brand.slug,
+            owner_user_id=brand.owner_user_id,
+            branches=branches,
+        ),
+        active_branch_id=active_branch_id,
+    )
 
 
 async def get_cafe_settings(db: AsyncSession, cafe_id: uuid.UUID | None = None) -> CafeSettings | None:
@@ -91,16 +170,72 @@ def _profile_from_settings(settings: CafeSettings, cafe: Cafe | None = None) -> 
     )
 
 
+
+
+@router.get("/branches", response_model=BrandBranchesResponse)
+async def get_my_brand_branches(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_cafe_manager),
+) -> BrandBranchesResponse:
+    brand = await _get_brand_for_user(db, user)
+    if not brand:
+        raise HTTPException(status_code=404, detail={"code": "NO_BRAND", "message": "No cafe brand is configured."})
+    active_branch_id = await _resolve_active_branch_id(db, user, request)
+    branch_limit = user.cafe_id if user.role == UserRole.branch_admin else None
+    return await _brand_payload(db, brand, active_branch_id=active_branch_id, branch_limit=branch_limit)
+
+
+@router.post("/branches", response_model=CafeBranchResponse, status_code=status.HTTP_201_CREATED)
+async def create_branch(
+    payload: CafeBranchCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_cafe_manager),
+) -> CafeBranchResponse:
+    if user.role == UserRole.branch_admin:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Branch admins cannot create branches."})
+    brand = await _get_brand_for_user(db, user)
+    if not brand:
+        raise HTTPException(status_code=404, detail={"code": "NO_BRAND", "message": "No cafe brand is configured."})
+    slug = _generate_slug(payload.name)
+    suffix = secrets.token_hex(4)
+    base_slug = slug
+    admin_login_token = f"{slug}-{suffix}"
+    counter = 1
+    while await db.scalar(select(Cafe).where(Cafe.slug == slug)):
+        slug = f"{base_slug}-{counter}"
+        admin_login_token = f"{slug}-{suffix}"
+        counter += 1
+    branch = Cafe(
+        brand_id=brand.id,
+        name=payload.name.strip(),
+        slug=slug,
+        admin_login_token=admin_login_token,
+        is_active=True,
+        plan_tier=(await db.get(Cafe, user.cafe_id)).plan_tier if user.cafe_id else "trial",
+        plan_expires_at=(await db.get(Cafe, user.cafe_id)).plan_expires_at if user.cafe_id else None,
+    )
+    db.add(branch)
+    await db.flush()
+    settings = CafeSettings(cafe_id=branch.id, cafe_name=payload.name.strip(), email=payload.email, phone=payload.phone)
+    db.add(settings)
+    await db.commit()
+    await db.refresh(branch)
+    return await _branch_response(db, branch)
+
+
 @router.get("/profile", response_model=CafeProfileResponse)
 async def get_cafe_profile(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     user: User | None = Depends(get_optional_current_user),
 ) -> CafeProfileResponse:
-    cafe = await db.get(Cafe, user.cafe_id) if user and user.cafe_id else None
+    active_branch_id = await _resolve_active_branch_id(db, user, request) if user else None
+    cafe = await db.get(Cafe, active_branch_id) if active_branch_id else None
     if cafe:
         sync_plan_status(cafe)
         await db.commit()
-    settings = await get_cafe_settings(db, user.cafe_id if user and user.cafe_id else None)
+    settings = await get_cafe_settings(db, active_branch_id if active_branch_id else None)
     if not settings:
         raise HTTPException(status_code=404, detail={"code": "NO_CAFE", "message": "No cafe profile is configured."})
     return _profile_from_settings(settings, cafe)
@@ -113,12 +248,13 @@ async def update_cafe_profile(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_manager),
 ) -> CafeProfileResponse:
-    settings = await get_cafe_settings(db, admin.cafe_id)
+    active_branch_id = await _resolve_active_branch_id(db, admin, request)
+    settings = await get_cafe_settings(db, active_branch_id)
     if not settings:
-        settings = CafeSettings(cafe_id=admin.cafe_id, cafe_name=payload.name or "My Cafe")
+        settings = CafeSettings(cafe_id=active_branch_id, cafe_name=payload.name or "My Cafe")
         db.add(settings)
         await db.flush()
-    cafe = await db.get(Cafe, admin.cafe_id) if admin.cafe_id else None
+    cafe = await db.get(Cafe, active_branch_id) if active_branch_id else None
     old_value = _profile_from_settings(settings, cafe).model_dump(mode="json")
     field_map = {
         "name": "cafe_name",
@@ -161,11 +297,12 @@ async def update_cafe_profile(
 
 @router.get("/dashboard-overview")
 async def get_dashboard_overview(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_staff),
 ) -> dict:
     """Lightweight dashboard overview — available at analytics_basic tier (all plans)."""
-    cafe_id = user.cafe_id
+    cafe_id = await _resolve_active_branch_id(db, user, request)
     paid_statuses = [OrderStatus.completed, OrderStatus.billed]
 
     today_start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -362,16 +499,8 @@ async def create_cafe_owner_account(
         slug = f"{base_slug}-{counter}"
         admin_login_token = f"{slug}-{random_suffix}"
         counter += 1
-
-    cafe = Cafe(
-        name=cafe_name.strip(),
-        slug=slug,
-        admin_login_token=admin_login_token,
-        is_active=True,
-        plan_tier="trial",
-        plan_expires_at=trial_expires_at(),
-    )
-    db.add(cafe)
+    brand = CafeBrand(name=cafe_name.strip(), slug=slug)
+    db.add(brand)
     await db.flush()
 
     owner_password_hash = hash_password(owner_password)
@@ -381,11 +510,24 @@ async def create_cafe_owner_account(
         password_hash=owner_password_hash,
         role=UserRole.cafe_owner,
         phone=owner_phone,
-        cafe_id=cafe.id,
         is_active=True,
     )
     db.add(owner)
     await db.flush()
+    brand.owner_user_id = owner.id
+
+    cafe = Cafe(
+        brand_id=brand.id,
+        name=cafe_name.strip(),
+        slug=slug,
+        admin_login_token=admin_login_token,
+        is_active=True,
+        plan_tier="trial",
+        plan_expires_at=trial_expires_at(),
+    )
+    db.add(cafe)
+    await db.flush()
+    owner.cafe_id = cafe.id
     await remember_password(db, owner, owner_password_hash)
 
     settings_row = CafeSettings(

@@ -1,5 +1,5 @@
 interface RoleChipProps {
-  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
+  role: 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'BRANCH_ADMIN' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
 }
 
 export default function RoleChip({ role }: RoleChipProps) {
@@ -11,10 +11,10 @@ export default function RoleChip({ role }: RoleChipProps) {
     );
   }
 
-  if (role === 'CAFE_OWNER') {
+  if (role === 'CAFE_OWNER' || role === 'BRANCH_ADMIN') {
     return (
       <span className="bg-forest-light text-forest-dark text-[10px] font-bold px-2 py-1 rounded-pill font-mono tracking-wider">
-        CAFE OWNER
+        {role === 'BRANCH_ADMIN' ? 'BRANCH ADMIN' : 'CAFE OWNER'}
       </span>
     );
   }

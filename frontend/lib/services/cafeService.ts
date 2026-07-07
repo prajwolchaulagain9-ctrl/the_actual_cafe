@@ -2,6 +2,24 @@ import type { CustomerTheme } from '@/lib/customerTheme';
 import api from '@/lib/api';
 import type { CategoryResponse, MenuItemResponse } from '@/lib/services/menuService';
 
+const ACTIVE_BRANCH_KEY = 'swadlink-active-branch';
+
+export function getActiveBranchId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(ACTIVE_BRANCH_KEY);
+}
+
+export function setActiveBranchId(branchId: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (branchId) localStorage.setItem(ACTIVE_BRANCH_KEY, branchId);
+  else localStorage.removeItem(ACTIVE_BRANCH_KEY);
+}
+
+export function branchRequestHeaders(branchId?: string | null): Record<string, string> {
+  const active = branchId ?? getActiveBranchId();
+  return active ? { 'X-Branch-Id': active } : {};
+}
+
 export interface CafePublic {
   id: string;
   name: string;
@@ -13,6 +31,34 @@ export interface CafePublic {
   vat_number?: string | null;
   customer_theme?: CustomerTheme | null;
   plan_tier?: string | null;
+}
+
+
+export interface CafeBranch {
+  id: string;
+  brand_id: string;
+  name: string;
+  slug: string;
+  admin_login_token: string;
+  is_active: boolean;
+  plan_tier: string;
+  plan_expires_at: string | null;
+  days_remaining: number | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  created_at: string;
+}
+
+export interface CafeBrandBranches {
+  brand: {
+    id: string;
+    name: string;
+    slug: string;
+    owner_user_id: string | null;
+    branches: CafeBranch[];
+  };
+  active_branch_id: string | null;
 }
 
 export interface CafeProfile extends CafePublic {
@@ -53,13 +99,23 @@ export interface CafeProfilePayload {
   customer_theme?: CustomerTheme | null;
 }
 
-export async function getCafeProfile(): Promise<CafeProfile> {
-  const res = await api.get('/cafe/profile');
+export async function getCafeProfile(branchId?: string | null): Promise<CafeProfile> {
+  const res = await api.get('/cafe/profile', { headers: branchRequestHeaders(branchId) });
   return res.data;
 }
 
-export async function updateCafeProfile(payload: CafeProfilePayload): Promise<CafeProfile> {
-  const res = await api.put('/cafe/profile', payload);
+export async function updateCafeProfile(payload: CafeProfilePayload, branchId?: string | null): Promise<CafeProfile> {
+  const res = await api.put('/cafe/profile', payload, { headers: branchRequestHeaders(branchId) });
+  return res.data;
+}
+
+export async function getBrandBranches(): Promise<CafeBrandBranches> {
+  const res = await api.get('/cafe/branches', { headers: branchRequestHeaders() });
+  return res.data;
+}
+
+export async function createBranch(payload: { name: string; address?: string | null; phone?: string | null; email?: string | null }): Promise<CafeBranch> {
+  const res = await api.post('/cafe/branches', payload, { headers: branchRequestHeaders() });
   return res.data;
 }
 

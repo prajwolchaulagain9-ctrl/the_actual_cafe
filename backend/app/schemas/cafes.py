@@ -264,6 +264,51 @@ class CafeProfileResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class CafeBranchCreate(BaseModel):
+    name: SafeName = Field(max_length=100)
+    address: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=20)
+    email: EmailStr | None = None
+
+    @field_validator("address")
+    @classmethod
+    def sanitize_address(cls, value: str | None) -> str | None:
+        return sanitize_plain_text(value, 255)
+
+
+class CafeBranchResponse(BaseModel):
+    id: uuid.UUID
+    brand_id: uuid.UUID
+    name: str
+    slug: str
+    admin_login_token: str
+    is_active: bool
+    plan_tier: str
+    plan_expires_at: datetime | None = None
+    days_remaining: int | None = None
+    address: str | None = None
+    phone: str | None = None
+    email: EmailStr | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class CafeBrandResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    owner_user_id: uuid.UUID | None = None
+    branches: list[CafeBranchResponse] = Field(default_factory=list)
+
+    model_config = {"from_attributes": True}
+
+
+class BrandBranchesResponse(BaseModel):
+    brand: CafeBrandResponse
+    active_branch_id: uuid.UUID | None = None
+
+
 class CafePublicResponse(BaseModel):
     id: uuid.UUID
     name: str

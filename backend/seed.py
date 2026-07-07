@@ -1,6 +1,7 @@
 import asyncio
 import random
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -11,6 +12,7 @@ from app.core.security import hash_password
 from app.utils.plans import trial_expires_at
 from app.models.domain import (
     Cafe,
+    CafeBrand,
     CafeSettings,
     Category,
     Customer,
@@ -41,6 +43,7 @@ PASSWORD = "demo1234"
 VAT_RATE = Decimal("0.13")
 DEMO_CAFE_SLUG = "himalayan-java-house"
 DEMO_CAFE_LOGIN_TOKEN = "himalayan-java-house-x8f9a1b2"
+MY_CAFE_LOGIN_TOKEN = "my-cafe-s2k4v7p9"
 
 
 CAFE = {
@@ -82,6 +85,23 @@ CUSTOMERS = [
     ("Mina Rai", "customer.mina@swadlink.com", "9810000006"),
 ]
 
+MY_CAFE = {
+    "name": "MyCafe",
+    "name_ne": "माइ क्याफे",
+    "description": "A neighborhood cafe demo with branch management, expenses, and customer tracking enabled.",
+    "address": "Putalisadak, Kathmandu 44600",
+    "phone": "9802000001",
+    "email": "prajwolchaulagain660@gmail.com",
+    "image_url": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=1200",
+    "owner": ("Prajwol Chaulagain", "prajwolchaulagain660@gmail.com"),
+    "branch_admin": ("Swadlink Onr", "swadlink.onr@swadlink.com"),
+    "customers": [
+        ("Swadlink Onr", "swadlink.onr.customer@swadlink.com", "9811000001"),
+        ("Rohit Shakya", "rohit.shakya@swadlink.com", "9811000002"),
+        ("Anisha Bista", "anisha.bista@swadlink.com", "9811000003"),
+    ],
+}
+
 REVIEW_COMMENTS = [
     "Great service and the coffee tasted fresh.",
     "The QR ordering flow was fast and easy.",
@@ -119,13 +139,32 @@ async def get_or_create_user(db, *, name: str, email: str, role: UserRole, phone
     return user
 
 
+async def _ensure_brand(db, *, cafe: Cafe, owner_user: User | None = None) -> CafeBrand:
+    brand = (await db.execute(select(CafeBrand).where(CafeBrand.slug == cafe.slug))).scalar_one_or_none()
+    if not brand:
+        brand = CafeBrand(id=cafe.id, name=cafe.name, slug=cafe.slug, owner_user_id=owner_user.id if owner_user else None)
+        db.add(brand)
+        await db.flush()
+    elif brand.owner_user_id is None and owner_user is not None:
+        brand.owner_user_id = owner_user.id
+    cafe.brand_id = brand.id
+    return brand
+
+
 async def seed_cafe(db, platform_admin: User) -> Cafe:
+    brand = (await db.execute(select(CafeBrand).where(CafeBrand.slug == DEMO_CAFE_SLUG))).scalar_one_or_none()
+    if not brand:
+        brand = CafeBrand(name=CAFE["name"], slug=DEMO_CAFE_SLUG)
+        db.add(brand)
+        await db.flush()
+
     cafe = (await db.execute(select(Cafe).where(Cafe.slug == DEMO_CAFE_SLUG))).scalar_one_or_none()
     if not cafe:
         cafe = Cafe(
             name=CAFE["name"],
             slug=DEMO_CAFE_SLUG,
             admin_login_token=DEMO_CAFE_LOGIN_TOKEN,
+            brand_id=brand.id,
             is_active=True,
             plan_tier="trial",
             plan_expires_at=trial_expires_at(),
@@ -134,7 +173,8 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
         await db.flush()
 
     owner_name, owner_email = CAFE["owner"]
-    await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner, cafe_id=cafe.id)
+    owner = await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner, cafe_id=cafe.id)
+    await _ensure_brand(db, cafe=cafe, owner_user=owner)
     for index, (staff_name, staff_email) in enumerate(CAFE["staff"]):
         role = UserRole.waiter if index == 0 else (UserRole.kitchen_staff if index == 1 else UserRole.waiter)
         await get_or_create_user(db, name=staff_name, email=staff_email, role=role, cafe_id=cafe.id)
@@ -219,6 +259,121 @@ async def seed_cafe(db, platform_admin: User) -> Cafe:
                     cost_per_unit=Decimal(str(cost)),
                 )
             )
+
+    return cafe
+
+
+async def seed_my_cafe(db, platform_admin: User) -> Cafe:
+    brand = (await db.execute(select(CafeBrand).where(CafeBrand.slug == "mycafe"))).scalar_one_or_none()
+    if not brand:
+        brand = CafeBrand(name=MY_CAFE["name"], slug="mycafe")
+        db.add(brand)
+        await db.flush()
+
+    cafe = (await db.execute(select(Cafe).where(Cafe.slug == "mycafe"))).scalar_one_or_none()
+    if not cafe:
+        cafe = Cafe(
+            name=MY_CAFE["name"],
+            slug="mycafe",
+            admin_login_token=MY_CAFE_LOGIN_TOKEN,
+            brand_id=brand.id,
+            is_active=True,
+            plan_tier="trial",
+            plan_expires_at=trial_expires_at(),
+        )
+        db.add(cafe)
+        await db.flush()
+
+    owner_name, owner_email = MY_CAFE["owner"]
+    owner = await get_or_create_user(db, name=owner_name, email=owner_email, role=UserRole.cafe_owner, cafe_id=cafe.id)
+    await _ensure_brand(db, cafe=cafe, owner_user=owner)
+
+    branch_admin_name, branch_admin_email = MY_CAFE["branch_admin"]
+    await get_or_create_user(db, name=branch_admin_name, email=branch_admin_email, role=UserRole.branch_admin, cafe_id=cafe.id)
+
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == cafe.id))).scalar_one_or_none()
+    if not settings:
+        db.add(
+            CafeSettings(
+                cafe_id=cafe.id,
+                cafe_name=MY_CAFE["name"],
+                cafe_name_ne=MY_CAFE["name_ne"],
+                description=MY_CAFE["description"],
+                address=MY_CAFE["address"],
+                phone=MY_CAFE["phone"],
+                email=MY_CAFE["email"],
+                image_url=MY_CAFE["image_url"],
+                receipt_footer_en="MyCafe demo branch. Track expenses and branch profit here.",
+            )
+        )
+
+    category_map = {}
+    for index, (name_en, name_ne) in enumerate(CAFE["categories"], start=1):
+        category = (await db.execute(select(Category).where(Category.cafe_id == cafe.id, Category.name_en == name_en))).scalar_one_or_none()
+        if not category:
+            category = Category(name_en=name_en, name_ne=name_ne, sort_order=index, is_active=True, cafe_id=cafe.id)
+            db.add(category)
+            await db.flush()
+        category_map[name_en] = category
+
+    for category_name, name_en, name_ne, description, price, image_url in CAFE["items"][:5]:
+        exists = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == cafe.id, MenuItem.name_en == name_en))).scalar_one_or_none()
+        if exists:
+            continue
+        db.add(
+            MenuItem(
+                cafe_id=cafe.id,
+                category_id=category_map[category_name].id,
+                name_en=name_en,
+                name_ne=name_ne,
+                description_en=description,
+                description_ne=description,
+                price=Decimal(str(price)),
+                image_url=image_url,
+                is_available=True,
+                is_featured=random.choice([True, False]),
+                preparation_time_mins=random.choice([8, 10, 12, 15]),
+                created_by=platform_admin.id,
+            )
+        )
+
+    for table_number in range(1, 5):
+        name = f"B-{table_number:02d}"
+        exists = (await db.execute(select(Table).where(Table.cafe_id == cafe.id, Table.name == name))).scalar_one_or_none()
+        if not exists:
+            db.add(
+                Table(
+                    cafe_id=cafe.id,
+                    name=name,
+                    capacity=random.choice([2, 4, 6]),
+                    floor="Ground" if table_number <= 2 else "Upper",
+                    status=random.choice([TableStatus.available, TableStatus.available, TableStatus.occupied]),
+                    qr_token=secrets.token_hex(16),
+                )
+            )
+
+    if not (await db.execute(select(Inventory).where(Inventory.cafe_id == cafe.id).limit(1))).scalar_one_or_none():
+        for name, unit, stock, threshold, cost in [("Beans", "kg", 12, 4, 900), ("Milk", "L", 18, 6, 110), ("Cups", "pcs", 300, 80, 7)]:
+            db.add(
+                Inventory(
+                    cafe_id=cafe.id,
+                    name=name,
+                    unit=unit,
+                    current_stock=Decimal(str(stock)),
+                    min_threshold=Decimal(str(threshold)),
+                    cost_per_unit=Decimal(str(cost)),
+                )
+            )
+
+    for name, email, phone in MY_CAFE["customers"]:
+        user = await get_or_create_user(db, name=name, email=email, role=UserRole.customer, phone=phone, cafe_id=cafe.id)
+        exists = (
+            await db.execute(
+                select(Customer).where(or_(Customer.user_id == user.id, Customer.phone == phone))
+            )
+        ).scalar_one_or_none()
+        if not exists:
+            db.add(Customer(cafe_id=cafe.id, user_id=user.id, name=name, phone=phone, email=email, total_visits=random.randint(1, 5), total_spent=Decimal("0.00")))
 
     return cafe
 
@@ -353,6 +508,7 @@ async def seed_db():
         system_admin = await get_or_create_user(db, name="System Admin", email="system@swadlink.com", role=UserRole.admin)
 
         cafe = await seed_cafe(db, platform_admin)
+        my_cafe = await seed_my_cafe(db, platform_admin)
         system_admin.cafe_id = cafe.id
 
         if not (await db.execute(select(Discount))).scalar_one_or_none():
@@ -402,7 +558,7 @@ async def seed_db():
         print(f"  waiter2 sample: {CAFE['staff'][2][1]} / {PASSWORD}")
         print(f"  customer:       {CUSTOMERS[0][1]} / {PASSWORD}")
         print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")
-        print(f"  cafe login URL: /cafe/{cafe.admin_login_token}")
+        print(f"  my cafe login URL: /cafe/{my_cafe.admin_login_token}")
 
 
 if __name__ == "__main__":

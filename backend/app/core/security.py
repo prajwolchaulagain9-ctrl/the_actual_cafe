@@ -10,6 +10,7 @@ from passlib.context import CryptContext
 from redis.asyncio import Redis
 from sqlalchemy import Select, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
@@ -17,17 +18,50 @@ from app.core.redis import get_redis, sanitize_redis_value
 from app.models.domain import Cafe, PasswordHistory, User, UserRole
 from app.schemas.auth import validate_password_policy
 
+BRANCH_CONTEXT_HEADER = "X-Branch-Id"
+
+
+def get_branch_context(request: Request) -> uuid.UUID | None:
+    branch_id = request.headers.get(BRANCH_CONTEXT_HEADER)
+    if not branch_id:
+        return None
+    try:
+        return uuid.UUID(branch_id)
+    except ValueError:
+        return None
+
+
+async def apply_branch_context(request: Request, db: AsyncSession, user: User) -> None:
+    branch_id = get_branch_context(request)
+    if branch_id is None or user.role == UserRole.customer:
+        return
+    branch = await db.get(Cafe, branch_id)
+    if not branch:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Branch not found."})
+    if user.role == UserRole.platform_admin:
+        set_committed_value(user, "cafe_id", branch.id)
+        return
+    if user.cafe_id == branch.id:
+        set_committed_value(user, "cafe_id", branch.id)
+        return
+    home_branch = await db.get(Cafe, user.cafe_id) if user.cafe_id else None
+    if home_branch and home_branch.brand_id == branch.brand_id:
+        set_committed_value(user, "cafe_id", branch.id)
+        return
+    raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have access to that branch."})
+
+
 ACCESS_COOKIE = "access_token"
 REFRESH_COOKIE = "refresh_token"
 CSRF_COOKIE = "csrf_token"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
 ADMIN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin})
-STAFF_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
-SERVICE_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.waiter, UserRole.staff, UserRole.cashier})
-KITCHEN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.kitchen_staff, UserRole.staff})
-CAFE_MANAGER_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner})
+STAFF_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
+SERVICE_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.waiter, UserRole.staff, UserRole.cashier})
+KITCHEN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.kitchen_staff, UserRole.staff})
+CAFE_MANAGER_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin})
 ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin})
-CAFE_STAFF_ROLES = frozenset({UserRole.cafe_owner, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+CAFE_STAFF_ROLES = frozenset({UserRole.cafe_owner, UserRole.branch_admin, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
 STAFF_MANAGED_ROLES = frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
 CUSTOMER_ROLE = UserRole.customer
 
@@ -280,6 +314,7 @@ async def get_current_user(
     user = await db.get(User, uuid.UUID(str(payload["sub"])))
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
+    await apply_branch_context(request, db, user)
     request.state.rate_limit_user_id = str(user.id)
     request.state.rate_limit_actor_id = user.id
     request.state.rate_limit_actor_role = user.role.value
@@ -302,6 +337,7 @@ async def get_optional_current_user(
         user = await db.get(User, uuid.UUID(str(payload["sub"])))
         if not user or not user.is_active:
             return None
+        await apply_branch_context(request, db, user)
         request.state.rate_limit_user_id = str(user.id)
         request.state.rate_limit_actor_id = user.id
         request.state.rate_limit_actor_role = user.role.value

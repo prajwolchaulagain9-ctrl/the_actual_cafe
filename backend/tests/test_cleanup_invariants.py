@@ -67,6 +67,7 @@ def test_role_helpers_preserve_existing_access_sets():
         UserRole.admin,
         UserRole.platform_admin,
         UserRole.cafe_owner,
+        UserRole.branch_admin,
         UserRole.staff,
         UserRole.waiter,
         UserRole.kitchen_staff,
@@ -87,7 +88,7 @@ def test_role_helpers_preserve_existing_access_sets():
         UserRole.kitchen_staff,
         UserRole.staff,
     }
-    assert CAFE_MANAGER_ROLES == {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner}
+    assert CAFE_MANAGER_ROLES == {UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin}
     assert user_is_staff(user(UserRole.cashier))
     assert user_is_service_staff(user(UserRole.cashier))
     assert not user_is_kitchen_staff(user(UserRole.cashier))

@@ -1,7 +1,7 @@
 export const TIER_FEATURES: Record<string, Set<string>> = {
   starter:  new Set(['menu', 'qr', 'analytics_basic', 'reports', 'staff', 'pos']),
   growth:   new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'reports']),
-  business: new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'inventory', 'loyalty', 'streaks', 'coupons', 'reports', 'customer_theme']),
+  business: new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'inventory', 'loyalty', 'streaks', 'coupons', 'reports', 'customer_theme', 'expenses']),
   trial:    new Set(['menu', 'qr', 'analytics_basic', 'tables', 'orders', 'kitchen', 'pos', 'reviews', 'staff', 'customers', 'reports']),
 };
 
@@ -24,6 +24,7 @@ export const UPGRADE_TIER: Record<string, 'starter' | 'growth' | 'business'> = {
   coupons:   'business',
   reports:   'business',
   customer_theme: 'business',
+  expenses: 'business',
 };
 
 export const TIER_LABELS: Record<string, string> = {

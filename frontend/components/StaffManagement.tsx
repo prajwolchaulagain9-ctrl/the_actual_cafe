@@ -16,7 +16,8 @@ export default function StaffManagement() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'waiter', password: '' });
   const [setupLink, setSetupLink] = useState<string | null>(null);
 
-  const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'PLATFORM_ADMIN';
+  const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'BRANCH_ADMIN' || user?.role === 'PLATFORM_ADMIN';
+  const canAssignBranchAdmin = user?.role === 'CAFE_OWNER' || user?.role === 'PLATFORM_ADMIN';
 
   const loadStaff = async () => {
     try {
@@ -148,6 +149,7 @@ export default function StaffManagement() {
             <select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm bg-paper">
               <option value="waiter">Waiter</option>
               <option value="kitchen_staff">Kitchen</option>
+              {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
               {isOwner && <option value="admin">Admin</option>}
             </select>
           </div>
@@ -189,6 +191,7 @@ export default function StaffManagement() {
                         >
                           <option value="waiter">Waiter</option>
                           <option value="kitchen_staff">Kitchen</option>
+                          {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
                           {isOwner && <option value="admin">Admin</option>}
                         </select>
                     ) : (

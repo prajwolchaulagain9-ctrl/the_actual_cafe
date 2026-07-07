@@ -44,13 +44,13 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/owner')) {
-    if (role !== 'CAFE_OWNER') {
+    if (role !== 'CAFE_OWNER' && role !== 'BRANCH_ADMIN') {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
 
   if (pathname.startsWith('/staff')) {
-    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
+    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'BRANCH_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }

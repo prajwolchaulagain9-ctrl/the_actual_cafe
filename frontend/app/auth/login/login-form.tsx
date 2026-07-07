@@ -8,6 +8,7 @@ import { Eye, EyeOff, Lock, Loader2, AlertCircle, User, ChefHat } from 'lucide-r
 import { useAuthStore } from '@/store/authStore';
 import { RoleChip } from '@/components/shared';
 import { login, getMe, type UserResponse } from '@/lib/services/authService';
+import { setActiveBranchId } from '@/lib/services/cafeService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { apiOrigin } from '@/lib/url';
 import api from '@/lib/api';
@@ -87,6 +88,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
       }
 
       setUser({ id: user.id, name: user.name, email: user.email, role: uppercaseRole, cafe_id: user.cafe_id });
+      setActiveBranchId(user.cafe_id || null);
       if (cafeLoginToken) {
         setCafeLoginToken(cafeLoginToken);
       }

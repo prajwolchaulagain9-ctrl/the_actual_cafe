@@ -24,16 +24,19 @@ def _today_window() -> tuple[datetime, datetime]:
     return start, now
 
 
+
+
 @router.get("", response_model=list[StaffResponse])
-async def list_staff(db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
-    query = select(User).where(User.role != UserRole.customer, User.cafe_id == user.cafe_id).order_by(User.name)
+async def list_staff(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_cafe_manager)) -> list[User]:
+    cafe_id = user.cafe_id
+    query = select(User).where(User.role != UserRole.customer, User.cafe_id == cafe_id).order_by(User.name)
     if not user_is_platform_admin(user):
         query = query.where(User.role.in_(list(CAFE_STAFF_ROLES)))
     return (await db.execute(query)).scalars().all()
 
 
 @router.get("/shift-summary", response_model=StaffShiftSummaryResponse)
-async def get_shift_summary(db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> StaffShiftSummaryResponse:
+async def get_shift_summary(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(require_staff)) -> StaffShiftSummaryResponse:
     start, end = _today_window()
     totals = (
         await db.execute(
@@ -129,7 +132,7 @@ async def create_handoff_note(request: Request, payload: StaffHandoffNoteCreate,
         new_value={"note": payload.note},
     )
     await db.commit()
-    return await get_shift_summary(db, user)
+    return await get_shift_summary(request, db, user)
 
 
 @router.post("", response_model=StaffCreateResponse)
@@ -146,7 +149,7 @@ async def create_staff(
     if payload.role in {UserRole.platform_admin, UserRole.cafe_owner}:
         if not user_is_platform_admin(admin):
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    elif payload.role == UserRole.admin:
+    elif payload.role in {UserRole.admin, UserRole.branch_admin}:
         if admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     elif payload.role not in STAFF_MANAGED_ROLES:
@@ -176,7 +179,7 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
         new_role = values["role"]
         if new_role in {UserRole.platform_admin, UserRole.cafe_owner} and not user_is_platform_admin(admin):
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-        if new_role == UserRole.admin and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
+        if new_role in {UserRole.admin, UserRole.branch_admin} and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     for key, value in values.items():
         setattr(staff, key, value)

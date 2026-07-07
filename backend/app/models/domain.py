@@ -29,6 +29,7 @@ def now_utc() -> datetime:
 class UserRole(str, enum.Enum):
     platform_admin = "platform_admin"
     cafe_owner = "cafe_owner"
+    branch_admin = "branch_admin"
     admin = "admin"
     staff = "staff"
     waiter = "waiter"
@@ -94,6 +95,17 @@ class KhataTransactionType(str, enum.Enum):
     adjustment = "adjustment"
 
 
+class ExpenseCategory(str, enum.Enum):
+    ingredients = "ingredients"
+    utilities = "utilities"
+    rent = "rent"
+    salaries = "salaries"
+    delivery = "delivery"
+    repairs = "repairs"
+    marketing = "marketing"
+    miscellaneous = "miscellaneous"
+
+
 class DiscountType(str, enum.Enum):
     percentage = "percentage"
     flat = "flat"
@@ -135,10 +147,27 @@ class ReviewStatus(str, enum.Enum):
     hidden = "hidden"
 
 
+class CafeBrand(Base):
+    __tablename__ = "cafe_brands"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
+
+    cafes: Mapped[list["Cafe"]] = relationship(back_populates="brand")
+
+
 class Cafe(Base):
     __tablename__ = "cafes"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    brand_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafe_brands.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
     admin_login_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
@@ -147,6 +176,7 @@ class Cafe(Base):
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
+    brand: Mapped["CafeBrand"] = relationship(back_populates="cafes")
     users: Mapped[list["User"]] = relationship(back_populates="cafe")
     settings: Mapped["CafeSettings | None"] = relationship(back_populates="cafe", uselist=False)
 
@@ -453,6 +483,35 @@ class Inventory(Base):
     )
 
 
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cafe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cafes.id"), nullable=False, index=True)
+    category: Mapped[ExpenseCategory] = mapped_column(
+        Enum(ExpenseCategory, name="expense_category"),
+        nullable=False,
+        index=True,
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500))
+    vendor_name: Mapped[str | None] = mapped_column(String(100))
+    payment_method: Mapped[str | None] = mapped_column(String(30))
+    attachment_url: Mapped[str | None] = mapped_column(String(500))
+    expense_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
+
+    __table_args__ = (
+        CheckConstraint("amount >= 0.01", name="ck_expenses_amount_positive"),
+        Index("ix_expenses_cafe_date", "cafe_id", "expense_date"),
+    )
+
+
 class MenuItemInventory(Base):
     __tablename__ = "menu_item_inventory"
 
@@ -749,6 +808,8 @@ class StreakMilestone(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     __table_args__ = (UniqueConstraint("day_number", name="uq_streak_milestones_day"),)
+
+
 
 
 
