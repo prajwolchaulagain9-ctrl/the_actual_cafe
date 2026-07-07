@@ -161,7 +161,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [checkoutOpen, isLoggedIn, customerFeatures.coupons]);
+  }, [checkoutOpen, isLoggedIn, customerFeatures.coupons, data?.cafe?.id]);
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
     data?.categories.forEach((category) => {

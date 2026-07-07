@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ElementType } from 'react';
 import { ArrowLeftRight, BarChart3, Building2, Loader2, TrendingUp, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getBrandOverview, type DashboardOverview } from '@/lib/services/cafeService';
 import { PriceTag } from '@/components/shared';
 
-function StatCard({ label, value, icon: Icon, hint }: { label: string; value: React.ReactNode; icon: React.ComponentType<{ size?: number; className?: string }>; hint: string }) {
+function StatCard({ label, value, icon: Icon, hint }: { label: string; value: React.ReactNode; icon: ElementType; hint: string }) {
   return (
     <div className="rounded-2xl border border-border bg-paper p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">

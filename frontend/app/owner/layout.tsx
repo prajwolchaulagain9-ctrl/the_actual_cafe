@@ -463,7 +463,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                 <p className="truncate text-sm font-semibold text-ink">{activeBranch?.name ?? 'No branch selected'}</p>
               </div>
               <div className="flex items-center gap-2">
-                {user?.role !== 'branch_admin' && (
+                {user?.role !== 'BRANCH_ADMIN' && (
                   <button
                     type="button"
                     onClick={() => router.push('/owner/summary')}
@@ -514,7 +514,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                 </button>
               </div>
 
-              {user?.role !== 'branch_admin' && (
+              {user?.role !== 'BRANCH_ADMIN' && (
                 <div className="flex items-center gap-2 border-b border-border p-4">
                   <button
                     type="button"
@@ -563,7 +563,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                   <div className="rounded-xl border border-dashed border-border bg-paper p-4 text-sm text-ink-soft">No branches yet. Create the first one below.</div>
                 )}
 
-                {user?.role !== 'branch_admin' && branchFormOpen && (
+                {user?.role !== 'BRANCH_ADMIN' && branchFormOpen && (
                   <div className="rounded-2xl border border-border bg-paper p-4 space-y-3">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Branch Name</label>

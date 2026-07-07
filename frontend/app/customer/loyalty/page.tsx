@@ -11,7 +11,7 @@ import {
 import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
 export default function CustomerLoyaltyPage() {
-  const { refreshSummary, customerFeatures, themeStyle } = useCustomerPortal();
+  const { summary: portalSummary, refreshSummary, customerFeatures, themeStyle } = useCustomerPortal();
   const [summary, setSummary] = useState<LoyaltySummary | null>(null);
   const [ledger, setLedger] = useState<LoyaltyLedger[]>([]);
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
@@ -23,7 +23,7 @@ export default function CustomerLoyaltyPage() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
-  const cafeId = summary?.cafe?.id ?? null;
+  const cafeId = portalSummary?.cafe?.id ?? null;
 
   const load = useCallback(async () => {
     setLoading(true);
