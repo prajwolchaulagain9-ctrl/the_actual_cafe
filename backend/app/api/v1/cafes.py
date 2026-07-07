@@ -7,6 +7,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
@@ -72,7 +73,8 @@ router = APIRouter(prefix="/cafe", tags=["cafe"])
 
 async def _get_brand_for_user(db: AsyncSession, user: User) -> CafeBrand | None:
     if user.cafe_id:
-        cafe = await db.get(Cafe, user.cafe_id)
+        stmt = select(Cafe).options(selectinload(Cafe.brand)).where(Cafe.id == user.cafe_id)
+        cafe = (await db.execute(stmt)).scalar_one_or_none()
         return cafe.brand if cafe else None
     return None
 
