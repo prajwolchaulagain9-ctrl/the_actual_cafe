@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import FeatureGate from '@/components/shared/FeatureGate';
+import LoadError from '@/components/shared/LoadError';
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell,
   Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -93,6 +94,7 @@ function Section({ title, sub, icon: Icon, children }: {
 function AnalyticsContent() {
   const [rangeDays, setRangeDays] = useState(30);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [summary, setSummary] = useState<ReportSummary | null>(null);
   const [prevSummary, setPrevSummary] = useState<ReportSummary | null>(null);
@@ -131,8 +133,9 @@ function AnalyticsContent() {
       setHourly(hourlyData);
       setStaff(staffData);
       setReviewStats(reviews);
-    } catch (e) {
-      console.error(e);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load analytics. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -201,8 +204,8 @@ function AnalyticsContent() {
         return;
       }
       downloadTextFile(payload.filename, payload.content, payload.content_type);
-    } catch (error) {
-      console.error(error);
+    } catch {
+      setLoadError('Could not export the report. Please try again.');
     }
   }
 
@@ -249,6 +252,8 @@ function AnalyticsContent() {
         <div className="py-20 flex items-center justify-center text-ink-soft gap-2">
           <Loader2 size={22} className="animate-spin text-saffron" /> Loading analytics…
         </div>
+      ) : loadError && !summary ? (
+        <LoadError message={loadError} onRetry={() => load(rangeDays)} />
       ) : (
         <>
           {/* KPI Cards with period comparison */}

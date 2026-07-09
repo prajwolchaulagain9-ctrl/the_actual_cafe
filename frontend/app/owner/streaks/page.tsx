@@ -3,15 +3,19 @@
 import { useEffect, useState } from 'react';
 import { Flame, Plus, Trash2, Edit2, Loader2, Save } from 'lucide-react';
 import { getMilestones, createMilestone, updateMilestone, deleteMilestone, type StreakMilestone } from '@/lib/services/streakService';
-import { LoadingSkeleton } from '@/components/shared';
+import { LoadingSkeleton, Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 import FeatureGate from '@/components/shared/FeatureGate';
 
 function StreaksContent() {
   const [milestones, setMilestones] = useState<StreakMilestone[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
   const [dayNumber, setDayNumber] = useState(0);
   const [pointsReward, setPointsReward] = useState(0);
   const [resetAfter, setResetAfter] = useState(7);
@@ -22,8 +26,9 @@ function StreaksContent() {
   const loadMilestones = async () => {
     try {
       setMilestones(await getMilestones());
-    } catch (error) {
-      console.error(error);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load milestones. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -43,26 +48,33 @@ function StreaksContent() {
   const handleCancel = () => { setIsCreating(false); setEditingId(null); };
 
   const handleSave = async () => {
-    if (dayNumber <= 0 || pointsReward < 0 || resetAfter <= 0) return alert('Invalid values');
+    if (dayNumber <= 0 || pointsReward < 0 || resetAfter <= 0) { notify('Please enter valid values for all fields.', 'warning'); return; }
     setSaving(true);
     try {
       if (isCreating) {
         await createMilestone({ day_number: dayNumber, points_reward: pointsReward, is_active: isActive, reset_after: resetAfter });
+        notify('Milestone created.', 'success');
       } else if (editingId) {
         await updateMilestone(editingId, { day_number: dayNumber, points_reward: pointsReward, is_active: isActive, reset_after: resetAfter });
+        notify('Milestone updated.', 'success');
       }
       await loadMilestones();
       handleCancel();
-    } catch { alert('Error saving milestone'); }
+    } catch { notify('Could not save milestone. Please try again.', 'error'); }
     finally { setSaving(false); }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this milestone?')) return;
+  const handleDelete = (id: string) => setPendingDelete(id);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete;
+    setPendingDelete(null);
     try {
       await deleteMilestone(id);
       setMilestones((prev) => prev.filter((m) => m.id !== id));
-    } catch { alert('Error deleting milestone'); }
+      notify('Milestone deleted.', 'success');
+    } catch { notify('Could not delete milestone. Please try again.', 'error'); }
   };
 
   if (loading) {
@@ -74,8 +86,8 @@ function StreaksContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
-            <Flame size={19} className="text-orange-500" />
+          <div className="w-10 h-10 rounded-xl bg-turmeric-light flex items-center justify-center">
+            <Flame size={19} className="text-turmeric" />
           </div>
           <div>
             <h1 className="font-fraunces text-2xl font-bold text-ink">Streak Milestones</h1>
@@ -142,6 +154,12 @@ function StreaksContent() {
       )}
 
       {/* List */}
+      {loadError && (
+        <div className="mb-5 p-4 bg-crimson-light text-crimson rounded-xl border border-crimson-light text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button onClick={() => { setLoading(true); loadMilestones(); }} className="font-bold underline shrink-0">Retry</button>
+        </div>
+      )}
       <div className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
         <div className="grid grid-cols-5 px-5 py-3 border-b border-border text-[10px] font-bold text-ink-soft uppercase tracking-widest bg-paper-dark">
           <div>Day</div>
@@ -160,7 +178,7 @@ function StreaksContent() {
           ) : (
             milestones.map((m) => (
               <div key={m.id} className="grid grid-cols-5 items-center px-5 py-3.5 text-sm text-ink group hover:bg-paper-dark/40 transition-colors">
-                <div className="font-fraunces font-bold text-lg text-orange-500">Day {m.day_number}</div>
+                <div className="font-fraunces font-bold text-lg text-turmeric">Day {m.day_number}</div>
                 <div className="font-bold text-ink">+{m.points_reward} pts</div>
                 <div className="text-ink-soft text-sm">Day {m.reset_after}</div>
                 <div>
@@ -183,6 +201,17 @@ function StreaksContent() {
           )}
         </div>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      <ConfirmSheet
+        isOpen={!!pendingDelete}
+        onClose={() => setPendingDelete(null)}
+        title="Delete milestone"
+        description="Are you sure you want to delete this streak milestone? This cannot be undone."
+        dangerActionLabel="Delete milestone"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

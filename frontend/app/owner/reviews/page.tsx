@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Loader2, MessageSquare, Send, Star } from 'lucide-react';
 import { listReviews, moderateReview, replyToReview, type Review } from '@/lib/services/reviewService';
 import FeatureGate from '@/components/shared/FeatureGate';
+import LoadError from '@/components/shared/LoadError';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -171,13 +172,14 @@ const FILTER_TABS: { label: string; value: FilterTab }[] = [
 function ReviewsContent() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>('all');
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
-    listReviews().then(setReviews).catch(console.error).finally(() => setLoading(false));
+    listReviews().then((data) => { setReviews(data); setLoadError(null); }).catch(() => setLoadError('Could not load reviews.')).finally(() => setLoading(false));
   };
   useEffect(() => { void load(); }, []);
 
@@ -218,14 +220,16 @@ function ReviewsContent() {
     <div className="p-4 md:p-8 max-w-5xl mx-auto pb-20 font-jakarta">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
-          <MessageSquare size={19} className="text-purple-600" />
+        <div className="w-10 h-10 rounded-xl bg-saffron-light flex items-center justify-center">
+          <MessageSquare size={19} className="text-saffron" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-ink font-fraunces">Customer Reviews</h1>
           <p className="text-sm text-ink-soft mt-0.5">Moderate and reply to customer feedback.</p>
         </div>
       </div>
+
+      {loadError && !loading && <LoadError message={loadError} onRetry={() => void load()} />}
 
       {loading ? (
         <div className="flex items-center justify-center py-24 text-ink-soft gap-2">

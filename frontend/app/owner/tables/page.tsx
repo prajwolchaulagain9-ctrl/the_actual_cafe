@@ -17,10 +17,12 @@ import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 import FeatureGate from '@/components/shared/FeatureGate';
+import LoadError from '@/components/shared/LoadError';
 
 function TablesContent() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -32,9 +34,10 @@ function TablesContent() {
   const loadTables = () => {
     listTables().then((rows) => {
       setTables(rows);
+      setLoadError(null);
       // Show quick-setup prompt only on first load when no tables exist
       if (rows.length === 0) setQuickSetup((prev) => prev ?? { count: '10' });
-    }).catch(console.error);
+    }).catch(() => setLoadError('Could not load tables.'));
   };
 
   useEffect(loadTables, []);
@@ -232,6 +235,8 @@ function TablesContent() {
             </form>
           </div>
         </div>
+
+        {loadError && <LoadError message={loadError} onRetry={loadTables} />}
 
         {/* Empty State */}
         {tables.length === 0 && (

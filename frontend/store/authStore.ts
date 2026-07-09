@@ -44,7 +44,6 @@ export const useAuthStore = create<AuthState>()(
         // Fire-and-forget — we clear local state immediately regardless.
         apiLogout().catch(() => undefined);
         clearBranchSelection();
-        clearBranchSelection();
         set({ user: null, isAuthenticated: false, isLocked: false, cafeLoginToken: null });
         useCartStore.getState().clearCart();
       },

@@ -377,8 +377,13 @@ async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+CAFE_OWNER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
+
+
 async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
-    if not user_is_cafe_manager(user):
+    # NOTE: this must be narrower than require_cafe_manager — branch_admin and
+    # admin are cafe managers but NOT cafe owners, so do not reuse that check.
+    if not user_has_role(user, CAFE_OWNER_ROLES):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 

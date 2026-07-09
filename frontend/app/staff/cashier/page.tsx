@@ -38,7 +38,7 @@ function amountInWords(amount: number): string {
   return result + ' Only';
 }
 
-function printBill(order: OrderResponse, cafe: CafeProfile) {
+function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
   const grand      = Number(order.grand_total);
   const taxable    = Math.round(grand / 1.13);
   const vatAmt     = grand - taxable;
@@ -153,9 +153,10 @@ function printBill(order: OrderResponse, cafe: CafeProfile) {
 </html>`;
 
   const win = window.open('', '_blank', 'width=420,height=700');
-  if (!win) { alert('Allow pop-ups to print bills.'); return; }
+  if (!win) { return false; }
   win.document.write(html);
   win.document.close();
+  return true;
 }
 
 export default function CashierPage() {
@@ -164,6 +165,12 @@ export default function CashierPage() {
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [toast, setToast]       = useState<{ msg: string; type: ToastType } | null>(null);
+
+  const handlePrint = useCallback((order: OrderResponse) => {
+    if (!printBill(order, cafe)) {
+      setToast({ msg: 'Please allow pop-ups to print bills.', type: 'warning' });
+    }
+  }, [cafe]);
 
   const loadOrders = useCallback(() => {
     setLoading(true);
@@ -194,7 +201,7 @@ export default function CashierPage() {
       const updated = await payOrder(order.id, method);
       setOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)));
       setToast({ msg: `Paid — ${method}`, type: 'success' });
-      printBill(updated, cafe);
+      handlePrint(updated);
     } catch {
       setToast({ msg: 'Payment failed.', type: 'error' });
     } finally { setPayingId(null); }
@@ -304,7 +311,7 @@ export default function CashierPage() {
                       ))}
                     </div>
                     <button
-                      onClick={() => printBill(order, cafe)}
+                      onClick={() => handlePrint(order)}
                       className="h-10 px-4 border border-border text-ink rounded-xl text-sm font-semibold flex items-center justify-center gap-2 hover:bg-paper-dark transition-colors">
                       <Printer size={14} /> Print Bill
                     </button>
@@ -341,7 +348,7 @@ export default function CashierPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => printBill(o, cafe)}
+                  onClick={() => handlePrint(o)}
                   className="shrink-0 h-9 px-3 border border-border text-ink rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-paper-dark transition-colors"
                 >
                   <Printer size={12} /> Print
@@ -375,7 +382,7 @@ export default function CashierPage() {
                       <StatusBadge status={o.status as BadgeStatus} size="sm" />
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => printBill(o, cafe)}
+                      <button onClick={() => handlePrint(o)}
                         className="h-8 px-3 border border-border text-ink rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-paper-dark transition-colors">
                         <Printer size={12} /> Print
                       </button>

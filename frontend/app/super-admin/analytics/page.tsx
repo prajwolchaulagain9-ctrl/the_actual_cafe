@@ -27,7 +27,7 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { PriceTag } from '@/components/shared';
+import { PriceTag, LoadError } from '@/components/shared';
 import { ROLE_CHART_COLORS, planLabel, roleLabel } from '@/lib/display';
 import { getPlatformAnalytics, type PlatformAnalytics } from '@/lib/services/reportService';
 
@@ -41,19 +41,24 @@ export default function SuperAdminAnalyticsPage() {
   const router = useRouter();
   const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [focusCafeId, setFocusCafeId] = useState('');
   const [selectedCafeIds, setSelectedCafeIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
     getPlatformAnalytics()
       .then((analyticsData) => {
         setAnalytics(analyticsData);
         setFocusCafeId((current) => current || analyticsData.cafe_comparison[0]?.id || '');
         setSelectedCafeIds((current) => (current.length >= 2 ? current : analyticsData.cafe_comparison.slice(0, 2).map((row) => row.id)));
+        setLoadError(null);
       })
-      .catch(console.error)
+      .catch(() => setLoadError('Could not load platform analytics.'))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { load(); }, []);
 
   const revenueChartData = useMemo(
     () => (analytics?.daily_trend ?? []).map((row) => ({
@@ -93,6 +98,16 @@ export default function SuperAdminAnalyticsPage() {
         <div className="flex items-center gap-3 text-ink-soft">
           <Loader2 size={22} className="animate-spin text-saffron" />
           <span className="text-sm font-medium font-jakarta">Loading platform analytics…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError && !analytics) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-paper">
+        <div className="w-full max-w-md px-4">
+          <LoadError message={loadError} onRetry={load} />
         </div>
       </div>
     );

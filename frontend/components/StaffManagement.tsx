@@ -5,6 +5,12 @@ import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, UserPlus, Shield, Ban, Key, CheckCircle, Copy, Unlock } from 'lucide-react';
 import { listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff, resetStaffPassword, toggleAnalyticsPermission, type StaffMember } from '@/lib/services/staffService';
 import { useAuthStore } from '@/store/authStore';
+import { Toast, ConfirmSheet, type ToastType } from '@/components/shared';
+
+type ConfirmAction =
+  | { kind: 'role'; id: string; role: string }
+  | { kind: 'deactivate'; id: string }
+  | { kind: 'reset'; id: string };
 
 export default function StaffManagement() {
   const { user } = useAuthStore();
@@ -12,7 +18,11 @@ export default function StaffManagement() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pending, setPending] = useState<ConfirmAction | null>(null);
+
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
+
   const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'waiter', password: '' });
   const [setupLink, setSetupLink] = useState<string | null>(null);
 
@@ -42,6 +52,7 @@ export default function StaffManagement() {
     try {
       await createStaff({ name: form.name, email: form.email, role: form.role, password: form.password, ...(form.phone.trim() ? { phone: form.phone.trim() } : {}) });
       setForm({ name: '', email: '', phone: '', role: 'waiter', password: '' });
+      notify('Staff account created.', 'success');
       await loadStaff();
     } catch (e: unknown) {
       setError((e as any).response?.data?.detail?.message || 'Failed to create staff');
@@ -51,22 +62,34 @@ export default function StaffManagement() {
   };
 
   const handleRoleChange = async (id: string, role: string) => {
-    if (!confirm(`Are you sure you want to change this user's role to ${role}?`)) return;
+    setPending({ kind: 'role', id, role });
+  };
+
+  const confirmRoleChange = async () => {
+    if (!pending || pending.kind !== 'role') return;
+    const { id, role } = pending;
     try {
       await updateStaffRole(id, role.toLowerCase());
       await loadStaff();
+      notify('Role updated.', 'success');
     } catch (e: unknown) {
-      alert((e as any).response?.data?.detail?.message || 'Failed to update role');
+      notify((e as any).response?.data?.detail?.message || 'Failed to update role', 'error');
     }
   };
 
   const handleDeactivate = async (id: string) => {
-    if (!confirm('Are you sure you want to deactivate this account?')) return;
+    setPending({ kind: 'deactivate', id });
+  };
+
+  const confirmDeactivate = async () => {
+    if (!pending || pending.kind !== 'deactivate') return;
+    const { id } = pending;
     try {
       await deactivateStaff(id);
       await loadStaff();
+      notify('Account deactivated.', 'success');
     } catch (e: unknown) {
-      alert((e as any).response?.data?.detail?.message || 'Failed to deactivate account');
+      notify((e as any).response?.data?.detail?.message || 'Failed to deactivate account', 'error');
     }
   };
 
@@ -74,18 +97,25 @@ export default function StaffManagement() {
     try {
       await unlockStaff(id);
       await loadStaff();
+      notify('Account unlocked.', 'success');
     } catch (e: unknown) {
-      alert((e as any).response?.data?.detail?.message || 'Failed to unlock account');
+      notify((e as any).response?.data?.detail?.message || 'Failed to unlock account', 'error');
     }
   };
 
   const handleResetPassword = async (id: string) => {
-    if (!confirm('Generate a new password setup link for this user?')) return;
+    setPending({ kind: 'reset', id });
+  };
+
+  const confirmResetPassword = async () => {
+    if (!pending || pending.kind !== 'reset') return;
+    const { id } = pending;
     try {
       const res = await resetStaffPassword(id);
       setSetupLink(`${window.location.origin}${res.setup_link}`);
+      notify('Password setup link generated.', 'success');
     } catch (e: unknown) {
-      alert((e as any).response?.data?.detail?.message || 'Failed to reset password');
+      notify((e as any).response?.data?.detail?.message || 'Failed to reset password', 'error');
     }
   };
 
@@ -93,12 +123,29 @@ export default function StaffManagement() {
     try {
       await toggleAnalyticsPermission(id, !current);
       await loadStaff();
+      notify('Analytics permission updated.', 'success');
     } catch (e: unknown) {
-      alert((e as any).response?.data?.detail?.message || 'Failed to update analytics permission');
+      notify((e as any).response?.data?.detail?.message || 'Failed to update analytics permission', 'error');
     }
   };
 
+  const runConfirmedAction = async () => {
+    if (!pending) return;
+    if (pending.kind === 'role') await confirmRoleChange();
+    else if (pending.kind === 'deactivate') await confirmDeactivate();
+    else if (pending.kind === 'reset') await confirmResetPassword();
+    setPending(null);
+  };
+
   if (loading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-saffron" /></div>;
+
+  const confirmConfig = pending
+    ? pending.kind === 'role'
+      ? { title: 'Change role', description: `Are you sure you want to change this user's role to ${pending.role}?`, label: 'Change role' }
+      : pending.kind === 'deactivate'
+        ? { title: 'Deactivate account', description: 'Are you sure you want to deactivate this account? They will no longer be able to sign in.', label: 'Deactivate' }
+        : { title: 'Reset password', description: 'Generate a new password setup link for this user?', label: 'Generate link' }
+    : null;
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20">
@@ -122,7 +169,10 @@ export default function StaffManagement() {
           <p className="text-sm text-forest">Please share this secure setup link with the staff member. It expires in 24 hours.</p>
           <div className="flex gap-2">
             <input readOnly value={setupLink} className="flex-1 rounded border border-forest-light px-3 py-2 text-sm outline-none bg-paper text-forest-dark" />
-            <button onClick={() => navigator.clipboard.writeText(setupLink)} className="px-4 py-2 bg-forest text-white rounded text-sm font-semibold flex items-center gap-2 hover:bg-forest-dark transition-colors">
+            <button
+              onClick={() => { navigator.clipboard.writeText(setupLink); notify('Link copied to clipboard.', 'success'); }}
+              className="px-4 py-2 bg-forest text-white rounded text-sm font-semibold flex items-center gap-2 hover:bg-forest-dark transition-colors"
+            >
               <Copy size={16} /> Copy
             </button>
           </div>
@@ -184,8 +234,8 @@ export default function StaffManagement() {
                   </td>
                   <td className="px-4 py-3">
                     {isOwner && staff.id !== user?.id && staff.role !== 'platform_admin' ? (
-                        <select 
-                          value={staff.role} 
+                        <select
+                          value={staff.role}
                           onChange={(e) => handleRoleChange(staff.id, e.target.value)}
                           className="text-xs border border-border rounded px-2 py-1 bg-paper outline-none focus:border-saffron"
                         >
@@ -261,6 +311,19 @@ export default function StaffManagement() {
           </table>
         </div>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {confirmConfig && (
+        <ConfirmSheet
+          isOpen={!!pending}
+          onClose={() => setPending(null)}
+          title={confirmConfig.title}
+          description={confirmConfig.description}
+          dangerActionLabel={confirmConfig.label}
+          onConfirm={runConfirmedAction}
+        />
+      )}
     </div>
   );
 }

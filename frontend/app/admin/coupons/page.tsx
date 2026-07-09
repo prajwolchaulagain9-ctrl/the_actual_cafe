@@ -10,6 +10,7 @@ import {
   type Discount,
   type DiscountPayload,
 } from '@/lib/services/discountService';
+import { Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 
 function todayLocal(offsetDays = 0): string {
   const d = new Date();
@@ -33,11 +34,18 @@ export default function AdminCouponsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Discount | null>(null);
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
   const [form, setForm] = useState<DiscountPayload>(EMPTY);
 
   const load = () => {
     setLoading(true);
-    listDiscounts().then(setCoupons).catch(console.error).finally(() => setLoading(false));
+    listDiscounts()
+      .then((data) => { setCoupons(data); setLoadError(null); })
+      .catch(() => setLoadError('Could not load coupons. Please try again.'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(load, []);
@@ -54,6 +62,7 @@ export default function AdminCouponsPage() {
         valid_to: new Date(form.valid_to).toISOString(),
         max_uses: form.max_uses ? Number(form.max_uses) : null,
       });
+      notify('Coupon created.', 'success');
       setForm(EMPTY);
       load();
     } catch (err: unknown) {
@@ -65,14 +74,28 @@ export default function AdminCouponsPage() {
   };
 
   const toggle = async (coupon: Discount) => {
-    await updateDiscount(coupon.id, { is_active: !coupon.is_active });
-    load();
+    try {
+      await updateDiscount(coupon.id, { is_active: !coupon.is_active });
+      notify(`Coupon ${coupon.is_active ? 'disabled' : 'enabled'}.`, 'success');
+      load();
+    } catch {
+      notify('Could not update coupon. Please try again.', 'error');
+    }
   };
 
-  const remove = async (coupon: Discount) => {
-    if (!confirm(`Delete coupon ${coupon.code}?`)) return;
-    await deleteDiscount(coupon.id);
-    load();
+  const remove = (coupon: Discount) => setPendingDelete(coupon);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const coupon = pendingDelete;
+    setPendingDelete(null);
+    try {
+      await deleteDiscount(coupon.id);
+      notify(`Coupon ${coupon.code} deleted.`, 'success');
+      load();
+    } catch {
+      notify('Could not delete coupon. Please try again.', 'error');
+    }
   };
 
   return (
@@ -129,7 +152,12 @@ export default function AdminCouponsPage() {
         </form>
 
         <div className="bg-paper border border-border rounded-2xl overflow-hidden">
-          {loading ? (
+          {loadError ? (
+            <div className="p-8 text-center">
+              <p className="text-sm text-crimson mb-3">{loadError}</p>
+              <button onClick={load} className="h-9 px-4 rounded-2xl bg-saffron text-white text-sm font-semibold hover:bg-saffron-dark transition-colors">Retry</button>
+            </div>
+          ) : loading ? (
             <div className="p-8 flex items-center justify-center text-ink-soft"><Loader2 size={20} className="animate-spin mr-2" /> Loading…</div>
           ) : coupons.length === 0 ? (
             <div className="p-8 text-center text-ink-soft">No coupons yet.</div>
@@ -173,6 +201,19 @@ export default function AdminCouponsPage() {
           )}
         </div>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {pendingDelete && (
+        <ConfirmSheet
+          isOpen={!!pendingDelete}
+          onClose={() => setPendingDelete(null)}
+          title="Delete coupon"
+          description={`Delete coupon ${pendingDelete.code}? This cannot be undone.`}
+          dangerActionLabel="Delete coupon"
+          onConfirm={confirmDelete}
+        />
+      )}
     </div>
   );
 }

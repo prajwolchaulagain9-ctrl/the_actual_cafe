@@ -11,7 +11,7 @@ import {
   ShoppingBag, Star, TrendingUp, Users, Utensils,
 } from 'lucide-react';
 import { getDashboardOverview, type DashboardOverview } from '@/lib/services/cafeService';
-import { PriceTag } from '@/components/shared';
+import { PriceTag, LoadError } from '@/components/shared';
 
 function pctChange(today: number, yesterday: number): number | null {
   if (yesterday === 0) return today > 0 ? 100 : null;
@@ -33,14 +33,15 @@ function DeltaBadge({ today, yesterday }: { today: number; yesterday: number }) 
 const QUICK_LINKS = [
   { label: 'Analytics', icon: BarChart3, path: '/owner/analytics', color: 'text-saffron', bg: 'bg-saffron/10' },
   { label: 'Menu', icon: Utensils, path: '/owner/menu', color: 'text-forest', bg: 'bg-forest/10' },
-  { label: 'Tables & QR', icon: QrCode, path: '/owner/tables', color: 'text-blue-600', bg: 'bg-blue-50' },
-  { label: 'Reviews', icon: Star, path: '/owner/reviews', color: 'text-purple-600', bg: 'bg-purple-50' },
+  { label: 'Tables & QR', icon: QrCode, path: '/owner/tables', color: 'text-turmeric', bg: 'bg-turmeric-light' },
+  { label: 'Reviews', icon: Star, path: '/owner/reviews', color: 'text-crimson', bg: 'bg-crimson-light' },
 ];
 
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
   const load = async (showLoading = true) => {
@@ -48,9 +49,10 @@ export default function OwnerDashboardPage() {
     try {
       const overview = await getDashboardOverview();
       setData(overview);
+      setLoadError(null);
       setLastRefresh(new Date());
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setLoadError('Could not load dashboard data.');
     } finally {
       setLoading(false);
     }
@@ -73,6 +75,14 @@ export default function OwnerDashboardPage() {
     return (
       <div className="flex items-center justify-center py-32 text-ink-soft">
         <Loader2 size={24} className="animate-spin text-saffron mr-2" /> Loading dashboard…
+      </div>
+    );
+  }
+
+  if (loadError && !data) {
+    return (
+      <div className="p-6 md:p-10 max-w-7xl mx-auto">
+        <LoadError message={loadError} onRetry={() => void load()} />
       </div>
     );
   }

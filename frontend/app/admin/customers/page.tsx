@@ -3,22 +3,34 @@
 import { useEffect, useState } from 'react';
 import { Calendar, DollarSign, Loader2, TrendingUp, Users } from 'lucide-react';
 import { listCustomers, type Customer } from '@/lib/services/customerService';
+import LoadError from '@/components/shared/LoadError';
 
 export default function AdminCustomerAnalyticsPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = () => {
     listCustomers()
-      .then(setCustomers)
-      .catch(console.error)
+      .then((data) => { setCustomers(data); setLoadError(null); })
+      .catch(() => setLoadError('Could not load customers.'))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { load(); }, []);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-ink-soft">
         <Loader2 size={24} className="animate-spin text-forest mr-2" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="p-6 md:p-10 max-w-6xl mx-auto">
+        <LoadError message={loadError} onRetry={load} />
       </div>
     );
   }

@@ -16,10 +16,12 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, updateTable, type Table } from '@/lib/services/tableService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
+import LoadError from '@/components/shared/LoadError';
 
 export default function AdminTablesPage() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export default function AdminTablesPage() {
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
-    listTables().then(setTables).catch(console.error);
+    listTables().then((data) => { setTables(data); setLoadError(null); }).catch(() => setLoadError('Could not load tables.'));
   };
 
   useEffect(loadTables, []);
@@ -194,6 +196,8 @@ export default function AdminTablesPage() {
             </form>
           </div>
         </div>
+
+        {loadError && <LoadError message={loadError} onRetry={loadTables} />}
 
         {/* Empty State */}
         {tables.length === 0 && (

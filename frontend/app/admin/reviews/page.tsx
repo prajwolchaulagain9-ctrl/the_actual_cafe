@@ -3,15 +3,16 @@
 import { useEffect, useState } from 'react';
 import { EyeOff, Loader2, MessageSquare, Send, Star } from 'lucide-react';
 import { listReviews, moderateReview, replyToReview, type Review } from '@/lib/services/reviewService';
-import { Button, Input } from '@/components/shared';
+import { Button, Input, LoadError } from '@/components/shared';
 
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [replying, setReplying] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
 
-  const load = () => listReviews().then(setReviews).catch(console.error);
+  const load = () => listReviews().then((data) => { setReviews(data); setLoadError(null); }).catch(() => setLoadError('Could not load reviews.'));
   useEffect(() => { void load(); }, []);
 
   const reply = async (id: string) => {
@@ -38,6 +39,7 @@ export default function AdminReviewsPage() {
         </h1>
         <p className="text-sm text-ink-soft mt-1">Moderate visible reviews and reply for each cafe.</p>
       </div>
+      {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
       <div className="flex flex-col gap-4">
         {reviews.map((review) => (
           <div key={review.id} className="bg-paper border border-border rounded-2xl p-5 shadow-card">

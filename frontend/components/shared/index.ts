@@ -23,3 +23,4 @@ export { default as FeatureGate } from './FeatureGate';
 export { default as ManagePlanModal } from './ManagePlanModal';
 
 export { default as BrandLogo } from './BrandLogo';
+export { default as LoadError } from './LoadError';

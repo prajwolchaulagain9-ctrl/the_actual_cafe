@@ -6,7 +6,7 @@ import {
   AlertTriangle, Building2, DollarSign, Loader2, Package,
   Shield, Star, TrendingUp, Users, WalletCards, XCircle, Zap, Clock,
 } from 'lucide-react';
-import { PriceTag } from '@/components/shared';
+import { PriceTag, LoadError } from '@/components/shared';
 import { getPlatformSummary, type PlatformSummary } from '@/lib/services/reportService';
 import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
 import { listCafeRequests, type CafeRequest } from '@/lib/services/cafeRequestService';
@@ -19,19 +19,21 @@ export default function SuperAdminDashboard() {
   const [cafes, setCafes] = useState<CafeListItem[]>([]);
   const [requests, setRequests] = useState<CafeRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
     Promise.all([
       getPlatformSummary(),
       listCafes(),
       listCafeRequests(),
     ]).then(([s, c, r]) => {
-      setSummary(s);
-      setCafes(c);
-      setRequests(r);
-    }).catch(console.error)
+      setSummary(s); setCafes(c); setRequests(r); setLoadError(null);
+    }).catch(() => setLoadError('Could not load platform data.'))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { load(); }, []);
 
   const pendingRequests = requests.filter((r) => r.status === 'pending');
   const expiringSoon = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; });
@@ -50,6 +52,16 @@ export default function SuperAdminDashboard() {
         <div className="flex items-center gap-3 text-ink-soft">
           <Loader2 size={22} className="animate-spin text-saffron" />
           <span className="text-sm font-medium font-jakarta">Loading platform data…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError && !summary) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-paper">
+        <div className="w-full max-w-md px-4">
+          <LoadError message={loadError} onRetry={load} />
         </div>
       </div>
     );

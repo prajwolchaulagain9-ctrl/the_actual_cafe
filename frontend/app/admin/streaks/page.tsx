@@ -3,14 +3,18 @@
 import { useEffect, useState } from 'react';
 import { Flame, Plus, Trash2, Edit2, Loader2, Save } from 'lucide-react';
 import { getMilestones, createMilestone, updateMilestone, deleteMilestone, type StreakMilestone } from '@/lib/services/streakService';
-import { LoadingSkeleton } from '@/components/shared';
+import { LoadingSkeleton, Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 
 export default function AdminStreaksPage() {
   const [milestones, setMilestones] = useState<StreakMilestone[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
 
   const [dayNumber, setDayNumber] = useState(0);
   const [pointsReward, setPointsReward] = useState(0);
@@ -25,8 +29,9 @@ export default function AdminStreaksPage() {
     try {
       const data = await getMilestones();
       setMilestones(data);
-    } catch (error) {
-      console.error(error);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load milestones. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -56,31 +61,37 @@ export default function AdminStreaksPage() {
   };
 
   const handleSave = async () => {
-    if (dayNumber <= 0 || pointsReward < 0 || resetAfter <= 0) return alert('Invalid values');
+    if (dayNumber <= 0 || pointsReward < 0 || resetAfter <= 0) { notify('Please enter valid values for all fields.', 'warning'); return; }
     setSaving(true);
     try {
       if (isCreating) {
         await createMilestone({ day_number: dayNumber, points_reward: pointsReward, is_active: isActive, reset_after: resetAfter });
+        notify('Milestone created.', 'success');
       } else if (editingId) {
         await updateMilestone(editingId, { day_number: dayNumber, points_reward: pointsReward, is_active: isActive, reset_after: resetAfter });
+        notify('Milestone updated.', 'success');
       }
       await loadMilestones();
       handleCancel();
     } catch {
-      alert('Error saving milestone');
+      notify('Could not save milestone. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this milestone?')) return;
+  const handleDelete = (id: string) => setPendingDelete(id);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete;
+    setPendingDelete(null);
     try {
       await deleteMilestone(id);
       setMilestones((prev) => prev.filter((m) => m.id !== id));
-    } catch (error) {
-      console.error(error);
-      alert('Error deleting milestone');
+      notify('Milestone deleted.', 'success');
+    } catch {
+      notify('Could not delete milestone. Please try again.', 'error');
     }
   };
 
@@ -171,6 +182,13 @@ export default function AdminStreaksPage() {
         </div>
       )}
 
+      {loadError && (
+        <div className="mb-6 p-4 bg-crimson-light text-crimson rounded-xl border border-crimson-light text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button onClick={() => { setLoading(true); loadMilestones(); }} className="font-bold underline shrink-0">Retry</button>
+        </div>
+      )}
+
       <div className="bg-paper rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="grid grid-cols-5 bg-paper px-6 py-3 border-b border-border text-xs font-bold text-ink-soft uppercase tracking-widest">
           <div>Day</div>
@@ -206,6 +224,17 @@ export default function AdminStreaksPage() {
           )}
         </div>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      <ConfirmSheet
+        isOpen={!!pendingDelete}
+        onClose={() => setPendingDelete(null)}
+        title="Delete milestone"
+        description="Are you sure you want to delete this streak milestone? This cannot be undone."
+        dangerActionLabel="Delete milestone"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

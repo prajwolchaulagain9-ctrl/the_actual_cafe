@@ -1,9 +1,9 @@
 'use client';
 
 
-import { useEffect, useState, type ElementType } from 'react';
+import { useCallback, useEffect, useState, type ElementType } from 'react';
 import { Loader2, Plus, ReceiptText, RefreshCw, Trash2, TrendingUp, Wallet, BadgeDollarSign } from 'lucide-react';
-import { PriceTag } from '@/components/shared';
+import { PriceTag, Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 import { createExpense, deleteExpense, getExpenseSummary, listExpenses, type ExpenseCategory, type ExpenseRecord, type ExpenseSummary } from '@/lib/services/expenseService';
 
 const CATEGORY_OPTIONS: { value: ExpenseCategory; label: string }[] = [
@@ -46,6 +46,9 @@ export default function OwnerExpensesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ExpenseRecord | null>(null);
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
   const [form, setForm] = useState({
     category: 'ingredients' as ExpenseCategory,
     amount: '',
@@ -55,25 +58,31 @@ export default function OwnerExpensesPage() {
     expense_date: new Date().toISOString().slice(0, 10),
   });
 
-  const load = async (quiet = false) => {
+  const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     else setRefreshing(true);
     try {
       const [summaryData, expenseRows] = await Promise.all([getExpenseSummary(), listExpenses()]);
       setSummary(summaryData);
       setExpenses(expenseRows);
+    } catch {
+      notify('Could not load expenses. Please try again.', 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!form.amount || Number(form.amount) <= 0) {
+      notify('Please enter a valid amount.', 'warning');
+      return;
+    }
     setSaving(true);
     try {
       await createExpense({
@@ -92,16 +101,29 @@ export default function OwnerExpensesPage() {
         payment_method: '',
         expense_date: new Date().toISOString().slice(0, 10),
       });
+      notify('Expense recorded.', 'success');
       await load(true);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      notify(detail || 'Could not save expense. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const onDelete = async (id: string) => {
-    if (!confirm('Delete this expense?')) return;
-    await deleteExpense(id);
-    await load(true);
+  const onDelete = (expense: ExpenseRecord) => setPendingDelete(expense);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const expense = pendingDelete;
+    setPendingDelete(null);
+    try {
+      await deleteExpense(expense.id);
+      notify('Expense deleted.', 'success');
+      await load(true);
+    } catch {
+      notify('Could not delete expense. Please try again.', 'error');
+    }
   };
 
   if (loading) {
@@ -200,7 +222,7 @@ export default function OwnerExpensesPage() {
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-ink"><PriceTag amount={money(item.amount)} size="sm" /></td>
                     <td className="px-4 py-3 text-right">
-                      <button onClick={() => onDelete(item.id)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson hover:text-crimson-dark hover:bg-crimson-light px-2.5 py-1.5 rounded-lg">
+                      <button onClick={() => onDelete(item)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-crimson hover:text-crimson-dark hover:bg-crimson-light px-2.5 py-1.5 rounded-lg">
                         <Trash2 size={12} /> Delete
                       </button>
                     </td>
@@ -233,6 +255,19 @@ export default function OwnerExpensesPage() {
           )}
         </div>
       </section>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {pendingDelete && (
+        <ConfirmSheet
+          isOpen={!!pendingDelete}
+          onClose={() => setPendingDelete(null)}
+          title="Delete expense"
+          description="Are you sure you want to delete this expense? This cannot be undone."
+          dangerActionLabel="Delete expense"
+          onConfirm={confirmDelete}
+        />
+      )}
     </div>
   );
 }

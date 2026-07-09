@@ -4,15 +4,22 @@ import { useEffect, useState } from 'react';
 import { Gift, Loader2, Save, X } from 'lucide-react';
 import { getLoyaltyRule, updateLoyaltyRule, type LoyaltyRule } from '@/lib/services/loyaltyService';
 import FeatureGate from '@/components/shared/FeatureGate';
+import LoadError from '@/components/shared/LoadError';
 
 function LoyaltyContent() {
   const [rule, setRule] = useState<LoyaltyRule | null>(null);
+  const [, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  const loadRule = () => {
+    getLoyaltyRule().then((data) => { setRule(data); setLoadError(null); }).catch(() => setLoadError('Could not load loyalty rules.')).finally(() => setLoading(false));
+  };
+
   useEffect(() => {
-    getLoyaltyRule().then(setRule).catch(console.error);
+    loadRule();
   }, []);
 
   const setField = (key: keyof LoyaltyRule, value: string | number | boolean | null) => {
@@ -45,6 +52,13 @@ function LoyaltyContent() {
   };
 
   if (!rule) {
+    if (loadError) {
+      return (
+        <div className="p-6 md:p-10 max-w-4xl mx-auto">
+          <LoadError message={loadError} onRetry={loadRule} />
+        </div>
+      );
+    }
     return (
       <div className="flex items-center justify-center py-20 text-ink-soft">
         <Loader2 size={24} className="animate-spin text-saffron mr-2" /> Loading loyalty rule...

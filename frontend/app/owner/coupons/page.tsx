@@ -7,6 +7,7 @@ import {
   type Discount, type DiscountPayload,
 } from '@/lib/services/discountService';
 import FeatureGate from '@/components/shared/FeatureGate';
+import { Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 
 function todayLocal(offsetDays = 0): string {
   const d = new Date();
@@ -25,11 +26,18 @@ function CouponsContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Discount | null>(null);
+  const notify = (msg: string, type: ToastType) => setToast({ msg, type });
   const [form, setForm] = useState<DiscountPayload>(EMPTY);
 
   const load = () => {
     setLoading(true);
-    listDiscounts().then(setCoupons).catch(console.error).finally(() => setLoading(false));
+    listDiscounts()
+      .then((data) => { setCoupons(data); setLoadError(null); })
+      .catch(() => setLoadError('Could not load coupons. Please try again.'))
+      .finally(() => setLoading(false));
   };
   useEffect(load, []);
 
@@ -44,6 +52,7 @@ function CouponsContent() {
         valid_to: new Date(form.valid_to).toISOString(),
         max_uses: form.max_uses ? Number(form.max_uses) : null,
       });
+      notify('Coupon created.', 'success');
       setForm(EMPTY); load();
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
@@ -52,21 +61,36 @@ function CouponsContent() {
   };
 
   const toggle = async (coupon: Discount) => {
-    await updateDiscount(coupon.id, { is_active: !coupon.is_active });
-    load();
+    try {
+      await updateDiscount(coupon.id, { is_active: !coupon.is_active });
+      notify(`Coupon ${coupon.is_active ? 'disabled' : 'enabled'}.`, 'success');
+      load();
+    } catch {
+      notify('Could not update coupon. Please try again.', 'error');
+    }
   };
 
-  const remove = async (coupon: Discount) => {
-    if (!confirm(`Delete coupon ${coupon.code}?`)) return;
-    await deleteDiscount(coupon.id); load();
+  const remove = (coupon: Discount) => setPendingDelete(coupon);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const coupon = pendingDelete;
+    setPendingDelete(null);
+    try {
+      await deleteDiscount(coupon.id);
+      notify(`Coupon ${coupon.code} deleted.`, 'success');
+      load();
+    } catch {
+      notify('Could not delete coupon. Please try again.', 'error');
+    }
   };
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20 font-jakarta">
       {/* Header */}
       <div className="flex items-center gap-3 mb-7">
-        <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center">
-          <Ticket size={19} className="text-purple-600" />
+        <div className="w-10 h-10 rounded-xl bg-saffron-light flex items-center justify-center">
+          <Ticket size={19} className="text-saffron" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-ink font-fraunces">Coupons & Discounts</h1>
@@ -169,7 +193,12 @@ function CouponsContent() {
             <span className="font-semibold text-ink text-sm">Active Coupons</span>
             <span className="text-[11px] font-bold text-ink-soft/60 uppercase tracking-widest">{coupons.length} total</span>
           </div>
-          {loading ? (
+          {loadError ? (
+            <div className="p-10 text-center">
+              <p className="text-sm text-crimson mb-3">{loadError}</p>
+              <button onClick={load} className="h-9 px-4 rounded-xl bg-saffron text-white text-sm font-semibold hover:bg-saffron-dark transition-colors">Retry</button>
+            </div>
+          ) : loading ? (
             <div className="p-10 flex items-center justify-center text-ink-soft">
               <Loader2 size={20} className="animate-spin text-saffron mr-2" /> Loading…
             </div>
@@ -232,6 +261,19 @@ function CouponsContent() {
           )}
         </div>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {pendingDelete && (
+        <ConfirmSheet
+          isOpen={!!pendingDelete}
+          onClose={() => setPendingDelete(null)}
+          title="Delete coupon"
+          description={`Delete coupon ${pendingDelete.code}? This cannot be undone.`}
+          dangerActionLabel="Delete coupon"
+          onConfirm={confirmDelete}
+        />
+      )}
     </div>
   );
 }
