@@ -105,6 +105,8 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                     await sio.enter_room(sid, "kitchen")
                 if user_has_role(user, SERVICE_ROLES - {UserRole.cashier}):
                     await sio.enter_room(sid, "waiters")
+                    # Personal room so backend can send direct order assignments
+                    await sio.enter_room(sid, f"waiter:{user.id}")
                 return True
             except Exception:
                 await audit_socket_failure("suspicious_activity.detected", sid)

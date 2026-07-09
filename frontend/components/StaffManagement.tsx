@@ -2,8 +2,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2, UserPlus, Shield, Ban, Key, CheckCircle, Copy, Unlock } from 'lucide-react';
-import { listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff, resetStaffPassword, toggleAnalyticsPermission, type StaffMember } from '@/lib/services/staffService';
+import {
+  Eye, EyeOff, Loader2, UserPlus, Shield, Ban, Key, CheckCircle,
+  Copy, Unlock, ChevronDown, BarChart2, Phone, Mail, UserCog,
+} from 'lucide-react';
+import {
+  listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff,
+  resetStaffPassword, toggleAnalyticsPermission, type StaffMember,
+} from '@/lib/services/staffService';
 import { useAuthStore } from '@/store/authStore';
 import { Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 
@@ -11,6 +17,42 @@ type ConfirmAction =
   | { kind: 'role'; id: string; role: string }
   | { kind: 'deactivate'; id: string }
   | { kind: 'reset'; id: string };
+
+const ROLE_COLORS: Record<string, string> = {
+  platform_admin: 'bg-purple-100 text-purple-700 border-purple-200',
+  cafe_owner:     'bg-saffron/10 text-saffron border-saffron/20',
+  branch_admin:   'bg-blue-100 text-blue-700 border-blue-200',
+  admin:          'bg-indigo-100 text-indigo-700 border-indigo-200',
+  waiter:         'bg-forest-light text-forest border-forest-light',
+  kitchen_staff:  'bg-orange-100 text-orange-700 border-orange-200',
+};
+
+function RoleBadge({ role }: { role: string }) {
+  const cls = ROLE_COLORS[role] || 'bg-paper-dark text-ink-soft border-border';
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide border ${cls}`}>
+      <Shield size={10} />
+      {role.replace(/_/g, ' ')}
+    </span>
+  );
+}
+
+function StatusDot({ active, locked }: { active: boolean; locked: boolean }) {
+  if (!active) return <span className="w-2 h-2 rounded-full bg-ink-soft/40 inline-block" />;
+  if (locked)  return <span className="w-2 h-2 rounded-full bg-crimson inline-block animate-pulse" />;
+  return <span className="w-2 h-2 rounded-full bg-forest inline-block" />;
+}
+
+function InitialsAvatar({ name, email }: { name: string; email: string }) {
+  const letter = (name || email || '?').charAt(0).toUpperCase();
+  const colors = ['bg-saffron/20 text-saffron', 'bg-forest/20 text-forest', 'bg-blue-100 text-blue-600', 'bg-purple-100 text-purple-600', 'bg-pink-100 text-pink-600'];
+  const idx = (name || '').charCodeAt(0) % colors.length;
+  return (
+    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 font-fraunces font-bold text-base ${colors[idx]}`}>
+      {letter}
+    </div>
+  );
+}
 
 export default function StaffManagement() {
   const { user } = useAuthStore();
@@ -20,6 +62,8 @@ export default function StaffManagement() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [pending, setPending] = useState<ConfirmAction | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [showPw, setShowPw] = useState(false);
 
   const notify = (msg: string, type: ToastType) => setToast({ msg, type });
 
@@ -40,9 +84,7 @@ export default function StaffManagement() {
     }
   };
 
-  useEffect(() => {
-    loadStaff();
-  }, []);
+  useEffect(() => { loadStaff(); }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,9 +92,13 @@ export default function StaffManagement() {
     setError(null);
     setSetupLink(null);
     try {
-      await createStaff({ name: form.name, email: form.email, role: form.role, password: form.password, ...(form.phone.trim() ? { phone: form.phone.trim() } : {}) });
+      await createStaff({
+        name: form.name, email: form.email, role: form.role, password: form.password,
+        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+      });
       setForm({ name: '', email: '', phone: '', role: 'waiter', password: '' });
-      notify('Staff account created.', 'success');
+      setShowForm(false);
+      notify('Staff account created successfully.', 'success');
       await loadStaff();
     } catch (e: unknown) {
       setError((e as any).response?.data?.detail?.message || 'Failed to create staff');
@@ -61,15 +107,12 @@ export default function StaffManagement() {
     }
   };
 
-  const handleRoleChange = async (id: string, role: string) => {
-    setPending({ kind: 'role', id, role });
-  };
+  const handleRoleChange = (id: string, role: string) => setPending({ kind: 'role', id, role });
 
   const confirmRoleChange = async () => {
     if (!pending || pending.kind !== 'role') return;
-    const { id, role } = pending;
     try {
-      await updateStaffRole(id, role.toLowerCase());
+      await updateStaffRole(pending.id, pending.role.toLowerCase());
       await loadStaff();
       notify('Role updated.', 'success');
     } catch (e: unknown) {
@@ -77,15 +120,12 @@ export default function StaffManagement() {
     }
   };
 
-  const handleDeactivate = async (id: string) => {
-    setPending({ kind: 'deactivate', id });
-  };
+  const handleDeactivate = (id: string) => setPending({ kind: 'deactivate', id });
 
   const confirmDeactivate = async () => {
     if (!pending || pending.kind !== 'deactivate') return;
-    const { id } = pending;
     try {
-      await deactivateStaff(id);
+      await deactivateStaff(pending.id);
       await loadStaff();
       notify('Account deactivated.', 'success');
     } catch (e: unknown) {
@@ -103,15 +143,12 @@ export default function StaffManagement() {
     }
   };
 
-  const handleResetPassword = async (id: string) => {
-    setPending({ kind: 'reset', id });
-  };
+  const handleResetPassword = (id: string) => setPending({ kind: 'reset', id });
 
   const confirmResetPassword = async () => {
     if (!pending || pending.kind !== 'reset') return;
-    const { id } = pending;
     try {
-      const res = await resetStaffPassword(id);
+      const res = await resetStaffPassword(pending.id);
       setSetupLink(`${window.location.origin}${res.setup_link}`);
       notify('Password setup link generated.', 'success');
     } catch (e: unknown) {
@@ -137,180 +174,273 @@ export default function StaffManagement() {
     setPending(null);
   };
 
-  if (loading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-saffron" /></div>;
-
   const confirmConfig = pending
     ? pending.kind === 'role'
-      ? { title: 'Change role', description: `Are you sure you want to change this user's role to ${pending.role}?`, label: 'Change role' }
+      ? { title: 'Change Role', description: `Are you sure you want to change this user's role to "${pending.role}"?`, label: 'Change Role' }
       : pending.kind === 'deactivate'
-        ? { title: 'Deactivate account', description: 'Are you sure you want to deactivate this account? They will no longer be able to sign in.', label: 'Deactivate' }
-        : { title: 'Reset password', description: 'Generate a new password setup link for this user?', label: 'Generate link' }
+        ? { title: 'Deactivate Account', description: 'Are you sure? This staff member will no longer be able to sign in.', label: 'Deactivate' }
+        : { title: 'Reset Password', description: 'Generate a new one-time password setup link for this user?', label: 'Generate Link' }
     : null;
 
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <Loader2 size={28} className="animate-spin text-saffron" />
+    </div>
+  );
+
+  const activeCount = staffList.filter(s => s.is_active).length;
+
   return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full pb-20">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-ink">Staff Management</h1>
-        <p className="text-sm text-ink-soft mt-1">Manage cafe staff, roles, and permissions.</p>
+    <div className="p-4 md:p-8 max-w-5xl mx-auto w-full pb-24">
+
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4 mb-8">
+        <div>
+          <h1 className="font-fraunces text-2xl font-bold text-ink">Staff Management</h1>
+          <p className="text-ink-soft text-sm mt-1">
+            {staffList.length} members · {activeCount} active
+          </p>
+        </div>
+        <button
+          onClick={() => setShowForm(v => !v)}
+          className="flex items-center gap-2 bg-saffron text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-saffron/90 transition-colors shadow-sm shrink-0"
+        >
+          <UserPlus size={16} />
+          {showForm ? 'Cancel' : 'Add Staff'}
+        </button>
       </div>
 
-      {error && (
-        <div className="mb-6 p-4 bg-crimson-light text-crimson rounded-lg border border-crimson-light">
-          {error}
-        </div>
-      )}
-
+      {/* Invite Link Banner */}
       {setupLink && (
-        <div className="mb-6 p-5 bg-forest-light border border-forest-light rounded-lg flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-forest-dark font-semibold">
-            <CheckCircle size={20} />
-            Action Successful
+        <div className="mb-6 p-4 bg-forest/5 border border-forest/20 rounded-2xl flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-forest font-semibold text-sm">
+            <CheckCircle size={18} /> Password setup link generated
           </div>
-          <p className="text-sm text-forest">Please share this secure setup link with the staff member. It expires in 24 hours.</p>
+          <p className="text-xs text-ink-soft">Share this link with the staff member. It expires in 24 hours.</p>
           <div className="flex gap-2">
-            <input readOnly value={setupLink} className="flex-1 rounded border border-forest-light px-3 py-2 text-sm outline-none bg-paper text-forest-dark" />
+            <input readOnly value={setupLink} className="flex-1 rounded-xl border border-border px-3 py-2 text-xs outline-none bg-paper text-ink-soft font-mono" />
             <button
-              onClick={() => { navigator.clipboard.writeText(setupLink); notify('Link copied to clipboard.', 'success'); }}
-              className="px-4 py-2 bg-forest text-white rounded text-sm font-semibold flex items-center gap-2 hover:bg-forest-dark transition-colors"
+              onClick={() => { navigator.clipboard.writeText(setupLink); notify('Link copied!', 'success'); }}
+              className="px-4 py-2 bg-forest text-white rounded-xl text-sm font-semibold flex items-center gap-2 hover:bg-forest/90 transition-colors shrink-0"
             >
-              <Copy size={16} /> Copy
+              <Copy size={15} /> Copy
             </button>
           </div>
         </div>
       )}
 
-      <form onSubmit={handleCreate} className="bg-paper border border-border rounded-lg p-5 mb-8">
-        <h2 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2"><UserPlus size={18} /> Add New Staff</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-ink-soft">Full Name</label>
-            <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
+      {/* Error */}
+      {error && (
+        <div className="mb-6 p-4 bg-crimson/5 border border-crimson/20 text-crimson text-sm rounded-2xl">
+          {error}
+        </div>
+      )}
+
+      {/* Add Staff Form */}
+      {showForm && (
+        <form
+          onSubmit={handleCreate}
+          className="bg-paper border border-border rounded-2xl p-5 mb-6 shadow-sm"
+        >
+          <h2 className="font-fraunces text-lg font-bold text-ink mb-4 flex items-center gap-2">
+            <UserCog size={18} className="text-saffron" /> New Staff Account
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-ink-soft">Full Name *</label>
+              <input
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder="e.g. Sita Rai"
+                className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-ink-soft">Email *</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm({ ...form, email: e.target.value })}
+                placeholder="staff@example.com"
+                className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-ink-soft">Phone (optional)</label>
+              <input
+                value={form.phone}
+                onChange={e => setForm({ ...form, phone: e.target.value })}
+                placeholder="+977 98XXXXXXXX"
+                className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-ink-soft">Role *</label>
+              <div className="relative">
+                <select
+                  value={form.role}
+                  onChange={e => setForm({ ...form, role: e.target.value })}
+                  className="w-full h-11 px-3 pr-9 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper appearance-none"
+                >
+                  <option value="waiter">Waiter</option>
+                  <option value="kitchen_staff">Kitchen Staff</option>
+                  {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
+                  {isOwner && <option value="admin">Admin</option>}
+                </select>
+                <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label className="text-xs font-semibold text-ink-soft">Temporary Password *</label>
+              <div className="relative">
+                <input
+                  type={showPw ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={e => setForm({ ...form, password: e.target.value })}
+                  placeholder="Min. 8 characters"
+                  className="w-full h-11 px-3 pr-10 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
+                  required
+                />
+                <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink">
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-ink-soft">Email</label>
-            <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex items-center gap-2 bg-saffron text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-saffron/90 transition-colors disabled:opacity-60"
+            >
+              {submitting ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
+              {submitting ? 'Creating…' : 'Create Account'}
+            </button>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-ink-soft">Phone (optional)</label>
-            <input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" />
+        </form>
+      )}
+
+      {/* Staff Cards */}
+      {staffList.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-saffron/10 flex items-center justify-center mb-4">
+            <UserPlus size={28} className="text-saffron" />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-ink-soft">Role</label>
-            <select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm bg-paper">
-              <option value="waiter">Waiter</option>
-              <option value="kitchen_staff">Kitchen</option>
-              {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
-              {isOwner && <option value="admin">Admin</option>}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-ink-soft">Password</label>
-            <input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} className="h-10 px-3 rounded border border-border outline-none focus:border-saffron text-sm" required />
-          </div>
-          <button disabled={submitting} type="submit" className="h-10 bg-forest text-white rounded font-semibold text-sm flex items-center justify-center gap-2 hover:bg-forest-light transition-colors">
-            {submitting ? <Loader2 size={16} className="animate-spin" /> : 'Create Account'}
+          <h2 className="font-fraunces text-xl font-bold text-ink mb-1">No staff yet</h2>
+          <p className="text-ink-soft text-sm mb-6 max-w-xs">Add your first team member to start managing shifts and access.</p>
+          <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-saffron text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
+            <UserPlus size={16} /> Add First Staff
           </button>
         </div>
-      </form>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {staffList.map(staff => {
+            const isLocked = !!(staff.locked_until && new Date(staff.locked_until) > new Date());
+            const isSelf = staff.id === user?.id;
+            const isPlatformAdmin = staff.role === 'platform_admin';
+            const canEdit = isOwner && !isSelf && !isPlatformAdmin;
 
-      <div className="bg-paper border border-border rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-paper text-ink-soft font-semibold border-b border-border">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                {isOwner && <th className="px-4 py-3">Analytics</th>}
-                <th className="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {staffList.map(staff => (
-                <tr key={staff.id} className="hover:bg-paper/50">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-ink">{staff.name}</div>
-                    <div className="text-xs text-ink-soft">{staff.email}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {isOwner && staff.id !== user?.id && staff.role !== 'platform_admin' ? (
+            return (
+              <div key={staff.id} className="group bg-paper rounded-2xl border border-border shadow-sm p-4 hover:border-saffron/30 hover:shadow-md transition-all">
+                <div className="flex items-center gap-3">
+                  <InitialsAvatar name={staff.name} email={staff.email} />
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-ink text-sm leading-tight truncate">{staff.name}</p>
+                      {isSelf && (
+                        <span className="text-[10px] bg-saffron/10 text-saffron border border-saffron/20 rounded-full px-2 py-0.5 font-bold">You</span>
+                      )}
+                      <StatusDot active={staff.is_active} locked={isLocked} />
+                      <span className="text-[11px] text-ink-soft">
+                        {!staff.is_active ? 'Deactivated' : isLocked ? 'Locked' : 'Active'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
+                      <span className="flex items-center gap-1 text-xs text-ink-soft"><Mail size={11} />{staff.email}</span>
+                      {staff.phone && <span className="flex items-center gap-1 text-xs text-ink-soft"><Phone size={11} />{staff.phone}</span>}
+                    </div>
+                  </div>
+
+                  {/* Role badge / selector */}
+                  <div className="hidden sm:block shrink-0">
+                    {canEdit ? (
+                      <div className="relative">
                         <select
                           value={staff.role}
-                          onChange={(e) => handleRoleChange(staff.id, e.target.value)}
-                          className="text-xs border border-border rounded px-2 py-1 bg-paper outline-none focus:border-saffron"
+                          onChange={e => handleRoleChange(staff.id, e.target.value)}
+                          className={`pr-7 pl-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border appearance-none outline-none cursor-pointer ${ROLE_COLORS[staff.role] || 'bg-paper-dark text-ink-soft border-border'}`}
                         >
                           <option value="waiter">Waiter</option>
-                          <option value="kitchen_staff">Kitchen</option>
+                          <option value="kitchen_staff">Kitchen Staff</option>
                           {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
                           {isOwner && <option value="admin">Admin</option>}
                         </select>
+                        <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-60" />
+                      </div>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink border border-border">
-                        <Shield size={12} /> {staff.role.replace('_', ' ').toUpperCase()}
-                      </span>
+                      <RoleBadge role={staff.role} />
                     )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {staff.is_active ? (
-                      staff.locked_until && new Date(staff.locked_until) > new Date() ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-crimson-light text-crimson border border-crimson-light">
-                          Locked
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-forest-light text-forest border border-forest-light">
-                          Active
-                        </span>
-                      )
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-paper-dark text-ink-soft border border-border">
-                        Deactivated
-                      </span>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-0.5 ml-1">
+                    {/* Analytics toggle — admin only */}
+                    {isOwner && staff.role === 'admin' && (
+                      <button
+                        onClick={() => handleToggleAnalytics(staff.id, staff.can_view_analytics)}
+                        title={staff.can_view_analytics ? 'Disable analytics access' : 'Enable analytics access'}
+                        className={`p-2 rounded-xl transition-colors ${staff.can_view_analytics ? 'text-forest bg-forest/10' : 'text-ink-soft hover:bg-paper-dark'}`}
+                      >
+                        {staff.can_view_analytics ? <BarChart2 size={16} /> : <EyeOff size={16} />}
+                      </button>
                     )}
-                  </td>
-                  {isOwner && (
-                    <td className="px-4 py-3">
-                      {staff.role === 'admin' ? (
-                        <button
-                          onClick={() => handleToggleAnalytics(staff.id, staff.can_view_analytics)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                            staff.can_view_analytics
-                              ? 'bg-forest-light text-forest border-forest-light hover:bg-forest-light'
-                              : 'bg-paper-dark text-ink-soft border-border hover:bg-border'
-                          }`}
-                        >
-                          {staff.can_view_analytics ? <Eye size={12} /> : <EyeOff size={12} />}
-                          {staff.can_view_analytics ? 'Enabled' : 'Disabled'}
+                    {canEdit && staff.is_active && (
+                      <>
+                        <button onClick={() => handleResetPassword(staff.id)} title="Generate password reset link"
+                          className="p-2 rounded-xl text-ink-soft hover:text-saffron hover:bg-saffron/10 transition-colors">
+                          <Key size={16} />
                         </button>
-                      ) : (
-                        <span className="text-xs text-ink-soft">&mdash;</span>
-                      )}
-                    </td>
-                  )}
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {staff.is_active && staff.id !== user?.id && staff.role !== 'platform_admin' && (
-                        <>
-                          <button onClick={() => handleResetPassword(staff.id)} className="p-1.5 text-ink-soft hover:text-saffron hover:bg-saffron/10 rounded transition-colors" title="Reset Password">
-                            <Key size={16} />
+                        {isLocked && (
+                          <button onClick={() => handleUnlock(staff.id)} title="Unlock account"
+                            className="p-2 rounded-xl text-ink-soft hover:text-forest hover:bg-forest/10 transition-colors">
+                            <Unlock size={16} />
                           </button>
-                          {staff.locked_until && new Date(staff.locked_until) > new Date() && (
-                            <button onClick={() => handleUnlock(staff.id)} className="p-1.5 text-ink-soft hover:text-forest hover:bg-forest-light rounded transition-colors" title="Unlock Account">
-                              <Unlock size={16} />
-                            </button>
-                          )}
-                          <button onClick={() => handleDeactivate(staff.id)} className="p-1.5 text-ink-soft hover:text-crimson hover:bg-crimson-light rounded transition-colors" title="Deactivate Account">
-                            <Ban size={16} />
-                          </button>
-                        </>
-                      )}
+                        )}
+                        <button onClick={() => handleDeactivate(staff.id)} title="Deactivate account"
+                          className="p-2 rounded-xl text-ink-soft hover:text-crimson hover:bg-crimson/10 transition-colors">
+                          <Ban size={16} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Mobile role badge row */}
+                <div className="sm:hidden mt-3 pt-3 border-t border-border flex items-center justify-between">
+                  <RoleBadge role={staff.role} />
+                  {canEdit && (
+                    <div className="relative">
+                      <select
+                        value={staff.role}
+                        onChange={e => handleRoleChange(staff.id, e.target.value)}
+                        className="text-xs border border-border rounded-lg px-2 py-1 bg-paper outline-none focus:border-saffron"
+                      >
+                        <option value="waiter">Waiter</option>
+                        <option value="kitchen_staff">Kitchen Staff</option>
+                        {canAssignBranchAdmin && <option value="branch_admin">Branch Admin</option>}
+                        {isOwner && <option value="admin">Admin</option>}
+                      </select>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
 
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 

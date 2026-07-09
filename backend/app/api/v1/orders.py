@@ -1,3 +1,4 @@
+import random
 import uuid
 from datetime import UTC
 from decimal import Decimal
@@ -25,6 +26,7 @@ from app.models.domain import (
     MenuItem,
     Order,
     OrderItem,
+    OrderItemStatus,
     OrderStatus,
     PaymentStatus,
     Review,
@@ -208,6 +210,25 @@ def is_kitchen_user(user: User | None) -> bool:
     return user_is_kitchen_staff(user)
 
 
+async def assign_random_waiter(db: AsyncSession, cafe_id: uuid.UUID) -> uuid.UUID | None:
+    """Pick a random active waiter from the given cafe.
+    Returns the selected waiter's user ID, or None if no waiters exist.
+    """
+    waiter_ids = (
+        await db.execute(
+            select(User.id)
+            .where(
+                User.cafe_id == cafe_id,
+                User.role.in_([UserRole.waiter, UserRole.staff]),
+                User.is_active.is_(True),
+            )
+        )
+    ).scalars().all()
+    if not waiter_ids:
+        return None
+    return random.choice(waiter_ids)
+
+
 async def emit_notifications(notifications: list) -> None:
     for notification in notifications:
         payload = notification_payload(notification)
@@ -312,10 +333,20 @@ async def create_order(
     if len(menu_by_id) != len(set(menu_ids)):
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": await describe_unavailable_items(db, menu_ids, menu_by_id)})
 
+    # ── Waiter assignment ──────────────────────────────────────────────────────
+    # If the order comes from a customer/QR context (not a waiter placing a POS
+    # order), randomly assign one of the cafe's active waiters so there is no
+    # ambiguity about whose responsibility it is.
+    assigned_waiter_id: uuid.UUID | None = None
+    if is_waiter_user(user):
+        assigned_waiter_id = user.id
+    elif cafe_id is not None:
+        assigned_waiter_id = await assign_random_waiter(db, cafe_id)
+
     order = Order(
         cafe_id=cafe_id,
         table_id=table_id,
-        waiter_id=user.id if is_waiter_user(user) else None,
+        waiter_id=assigned_waiter_id,
         customer_user_id=user.id if is_customer_user(user) else None,
         customer_session_id=payload.customer_session_id,
         guest_session_id=payload.guest_session_id if qr_context and not is_customer_user(user) else None,
@@ -372,6 +403,21 @@ async def create_order(
     notifications = await create_order_event_notifications(db, order, "order.created")
     await db.commit()
     await emit_notifications(notifications)
+    # ── Emit direct assignment notification to the assigned waiter ─────────────
+    if assigned_waiter_id and not is_waiter_user(user):
+        table_name = order.table.name if order.table else None
+        await sio.emit(
+            "order:assigned",
+            {
+                "order_id": str(order.id),
+                "table_name": table_name,
+                "table_id": str(order.table_id) if order.table_id else None,
+                "item_count": len(payload.items),
+                "grand_total": str(order.grand_total),
+                "message": f"New order assigned to you from {table_name or 'Takeaway'}",
+            },
+            room=f"waiter:{assigned_waiter_id}",
+        )
     final_order = await load_order_or_404(db, order.id)
     if redemption_info and redemption_info.get("message"):
         final_order.loyalty_message = redemption_info["message"]
@@ -764,3 +810,52 @@ async def update_order_item_qty(
     await write_audit_log(db, request=request, action="order.item_qty_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), new_value={"item_id": str(item_id), "quantity": payload.quantity})
     await db.commit()
     return await load_order_or_404(db, order.id)
+
+
+# ── Update status of a single order item ───────────────────────────────────────
+class OrderItemStatusUpdate(BaseModel):
+    status: OrderItemStatus
+
+@router.patch("/{order_id}/items/{item_id}/status", response_model=OrderResponse)
+async def update_order_item_status(
+    order_id: uuid.UUID,
+    item_id: uuid.UUID,
+    payload: OrderItemStatusUpdate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> Order:
+    order = await load_order_or_404(db, order_id)
+    ensure_order_access(order, user)
+    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
+    
+    item = next((i for i in order.items if i.id == item_id), None)
+    if not item:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Order item not found."})
+    
+    if payload.status in {OrderItemStatus.preparing, OrderItemStatus.ready} and not (is_waiter_user(user) or is_kitchen_user(user)):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service or kitchen staff can update kitchen status."})
+    if payload.status == OrderItemStatus.served and not is_waiter_user(user):
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can mark items as served."})
+
+    old_status = item.status
+    item.status = payload.status
+
+    await write_audit_log(db, request=request, action="order.item_status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value={"item_id": str(item_id), "status": old_status.value}, new_value={"item_id": str(item_id), "status": payload.status.value})
+
+    notifications = []
+    # Auto-transition order to ready if all items are ready/served
+    all_items_ready = all(i.status in {OrderItemStatus.ready, OrderItemStatus.served} for i in order.items)
+    if all_items_ready and order.status == OrderStatus.preparing:
+        order.status = OrderStatus.ready
+        notifications = await create_order_event_notifications(db, order, "order.ready")
+
+    await db.commit()
+    await emit_notifications(notifications)
+    
+    # Emit a real-time event so clients update instantly
+    await sio.emit("order:updated", {"order_id": str(order.id)}, room="kitchen")
+    await sio.emit("order:updated", {"order_id": str(order.id)}, room="waiters")
+
+    return await load_order_or_404(db, order.id)

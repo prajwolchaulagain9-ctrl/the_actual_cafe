@@ -120,6 +120,11 @@ export async function updateOrderItemQty(orderId: string, itemId: string, quanti
   return res.data;
 }
 
+export async function updateOrderItemStatus(orderId: string, itemId: string, status: OrderItemStatus): Promise<OrderResponse> {
+  const res = await api.patch(`/orders/${orderId}/items/${itemId}/status`, { status });
+  return res.data;
+}
+
 export async function callWaiter(orderId: string, guestSessionId?: string): Promise<{ ok: boolean; message: string }> {
   const res = await api.post(`/orders/${orderId}/call-waiter`, undefined, {
     params: guestSessionId ? { guest_session_id: guestSessionId } : undefined,

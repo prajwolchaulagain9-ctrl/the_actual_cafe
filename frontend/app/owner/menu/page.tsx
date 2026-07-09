@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { Plus, Pencil, Trash2, Upload, X, Check, ToggleLeft, ToggleRight, Star, Flame } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, X, Check, ToggleLeft, ToggleRight, Star, Flame, GripVertical } from 'lucide-react';
 import {
   fetchCategories, createCategory, updateCategory, deleteCategory,
   fetchAllItems, createMenuItem, updateMenuItem, deleteMenuItem, toggleMenuItem,
@@ -374,30 +374,42 @@ export default function MenuManagementPage() {
         </>
       ) : (
         /* Categories list */
-        <div className="flex flex-col gap-3">
-          {categories.map(cat => (
-            <div key={cat.id} className="bg-paper rounded-2xl border border-border shadow-sm p-4 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-ink">{cat.name_en}</h3>
-                <p className="text-ink-soft text-xs mt-0.5">Order: {cat.sort_order}</p>
+        <div className="max-w-3xl flex flex-col gap-3">
+          <p className="text-xs font-semibold text-ink-soft uppercase tracking-widest mb-2">Category Order</p>
+          {categories.sort((a, b) => a.sort_order - b.sort_order).map((cat, idx) => (
+            <div key={cat.id} className="group bg-paper rounded-2xl border border-border shadow-sm p-3 flex items-center justify-between hover:border-saffron/40 hover:shadow-md transition-all">
+              <div className="flex items-center gap-3">
+                <button className="cursor-grab p-1.5 text-border group-hover:text-ink-soft transition-colors hover:bg-paper-dark rounded-md" title="Drag to reorder">
+                  <GripVertical size={18} />
+                </button>
+                <div className="w-8 h-8 rounded-full bg-paper-dark flex items-center justify-center text-xs font-bold text-ink-soft">
+                  {idx + 1}
+                </div>
+                <div>
+                  <h3 className="font-bold text-ink text-base">{cat.name_en}</h3>
+                  {cat.name_ne && cat.name_ne !== cat.name_en && (
+                    <p className="text-ink-soft text-[11px] mt-0.5">{cat.name_ne}</p>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${cat.is_active ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft'}`}>
-                  {cat.is_active ? 'Active' : 'Inactive'}
+              <div className="flex items-center gap-1.5">
+                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-widest ${cat.is_active ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft'}`}>
+                  {cat.is_active ? 'Active' : 'Hidden'}
                 </span>
+                <div className="w-px h-6 bg-border mx-1" />
                 <button onClick={() => openCatModal(cat)}
-                  className="p-2 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft">
+                  className="p-2 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft" title="Edit Category">
                   <Pencil size={16} />
                 </button>
                 <button onClick={() => setConfirmDelete({ kind: 'category', id: cat.id, label: cat.name_en })}
-                  className="p-2 rounded-lg hover:bg-crimson-light transition-colors text-crimson">
+                  className="p-2 rounded-lg hover:bg-crimson-light transition-colors text-crimson" title="Delete Category">
                   <Trash2 size={16} />
                 </button>
               </div>
             </div>
           ))}
           {categories.length === 0 && (
-            <div className="text-center py-16 text-ink-soft text-sm">No categories yet.</div>
+            <div className="text-center py-16 text-ink-soft text-sm">No categories yet. Click &quot;Add Category&quot;.</div>
           )}
         </div>
       )}

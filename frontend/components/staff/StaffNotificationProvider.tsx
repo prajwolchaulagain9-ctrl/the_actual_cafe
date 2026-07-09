@@ -120,6 +120,12 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
       });
       socket.on('order:created', (payload: NotificationResponse) => window.dispatchEvent(new CustomEvent('staff-order-event', { detail: payload })));
       socket.on('order:ready', (payload: NotificationResponse) => window.dispatchEvent(new CustomEvent('staff-order-event', { detail: payload })));
+      // Direct assignment event — sent only to the randomly selected waiter's personal room
+      socket.on('order:assigned', (payload: Record<string, unknown>) => {
+        window.dispatchEvent(new CustomEvent('order-assigned', { detail: payload }));
+        window.dispatchEvent(new CustomEvent('staff-order-event', { detail: payload }));
+        playAlertSound();
+      });
       socketRef.current = socket;
     };
 
