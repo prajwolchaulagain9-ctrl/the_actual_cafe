@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Loader2, RefreshCw, Search, Users, XCircle } from 'lucide-react';
 import { getPlatformUsers, type PlatformUser } from '@/lib/services/reportService';
 import { ALL_PLATFORM_ROLES, ROLE_CHIP_COLORS, formatDate, roleLabel } from '@/lib/display';
+import { togglePlatformUser } from '@/lib/services/reportService';
+import { forgotPassword } from '@/lib/services/authService';
+import { Power, RotateCcw } from 'lucide-react';
 
 
 function formatRelative(iso: string | null) {
@@ -24,6 +27,7 @@ export default function SuperAdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -53,6 +57,31 @@ export default function SuperAdminUsersPage() {
     for (const u of users) counts[u.role] = (counts[u.role] || 0) + 1;
     return counts;
   }, [users]);
+
+  const handleToggle = async (user: PlatformUser) => {
+    setActionLoading(`toggle-${user.id}`);
+    try {
+      const { is_active } = await togglePlatformUser(user.id);
+      setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, is_active } : u));
+    } catch {
+      setError(`Failed to toggle user ${user.name}`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleResetPassword = async (user: PlatformUser) => {
+    if (!confirm(`Send password reset email to ${user.email}?`)) return;
+    setActionLoading(`reset-${user.id}`);
+    try {
+      await forgotPassword(user.email);
+      alert(`Password reset email sent to ${user.email}`);
+    } catch {
+      setError(`Failed to send reset email to ${user.email}`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-paper">
@@ -139,6 +168,7 @@ export default function SuperAdminUsersPage() {
                     <th className="px-4 py-3 font-semibold text-ink-soft text-xs uppercase tracking-wider">Status</th>
                     <th className="px-4 py-3 font-semibold text-ink-soft text-xs uppercase tracking-wider">Last Login</th>
                     <th className="px-4 py-3 font-semibold text-ink-soft text-xs uppercase tracking-wider">Joined</th>
+                    <th className="px-4 py-3 font-semibold text-ink-soft text-xs uppercase tracking-wider text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -184,6 +214,27 @@ export default function SuperAdminUsersPage() {
                       </td>
                       <td className="px-4 py-3 text-ink-soft text-xs whitespace-nowrap">
                         {formatDate(user.created_at)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => handleResetPassword(user)}
+                            disabled={actionLoading === `reset-${user.id}`}
+                            className="min-h-8 rounded-lg border border-border px-2.5 text-xs font-semibold text-ink-soft inline-flex items-center gap-1 hover:bg-paper-dark transition-colors disabled:opacity-60"
+                            title="Send Password Reset Email"
+                          >
+                            {actionLoading === `reset-${user.id}` ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reset
+                          </button>
+                          <button
+                            onClick={() => handleToggle(user)}
+                            disabled={actionLoading === `toggle-${user.id}`}
+                            className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60 ${user.is_active ? 'border-crimson/30 text-crimson hover:bg-crimson-light' : 'border-forest/30 text-forest hover:bg-forest-light'}`}
+                            title={user.is_active ? 'Suspend Account' : 'Re-activate Account'}
+                          >
+                            {actionLoading === `toggle-${user.id}` ? <Loader2 size={13} className="animate-spin" /> : <Power size={13} />}
+                            {user.is_active ? 'Disable' : 'Enable'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

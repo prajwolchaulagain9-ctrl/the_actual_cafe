@@ -43,6 +43,26 @@ from app.utils.plans import days_remaining, extend_plan, sync_plan_status, trial
 router = APIRouter(prefix="/platform", tags=["platform"])
 
 
+@router.get("/summary")
+async def get_platform_summary(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_platform_admin),
+) -> dict:
+    pending_requests = (await db.execute(
+        select(func.count(CafeRequest.id)).where(CafeRequest.status == CafeRequestStatus.pending)
+    )).scalar() or 0
+    
+    # We count cafes where plan_expires_at is strictly in the past
+    expired_cafes = (await db.execute(
+        select(func.count(Cafe.id)).where(Cafe.plan_expires_at < utc_now())
+    )).scalar() or 0
+
+    return {
+        "pending_requests": pending_requests,
+        "expired_cafes": expired_cafes,
+    }
+
+
 @router.get("/cafe-requests", response_model=list[CafeRequestResponse])
 async def list_cafe_requests(
     request_status: CafeRequestStatus | None = None,
@@ -240,13 +260,38 @@ async def list_platform_users(
         for user, cafe_name in rows
     ]
 
+@router.patch("/users/{user_id}/toggle", status_code=status.HTTP_200_OK)
+async def toggle_user_active(
+    request: Request,
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+) -> dict:
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail={"code": "BAD_REQUEST", "message": "Cannot toggle your own account."})
+    target_user = await db.get(User, user_id)
+    if not target_user:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "User not found."})
+    target_user.is_active = not target_user.is_active
+    await write_audit_log(
+        db, request=request,
+        action="user.toggled_active" if target_user.is_active else "user.toggled_inactive",
+        status=AuditStatus.success, actor=current_user, resource_type="user", resource_id=str(user_id),
+        new_value={"is_active": target_user.is_active},
+    )
+    await db.commit()
+    return {"is_active": target_user.is_active}
+
 
 @router.get("/analytics")
 async def platform_analytics(
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_platform_admin),
 ) -> dict:
-    cutoff = utc_now() - timedelta(days=30)
+    cutoff = date_from if date_from else utc_now() - timedelta(days=30)
+    end_cutoff = date_to if date_to else utc_now()
 
     daily_rows = (
         await db.execute(
@@ -255,7 +300,11 @@ async def platform_analytics(
                 func.count(Order.id).label("orders"),
                 func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
             )
-            .where(Order.created_at >= cutoff, Order.status.in_(PAID_STATUSES))
+            .where(
+                Order.created_at >= cutoff,
+                Order.created_at <= end_cutoff,
+                Order.status.in_(PAID_STATUSES)
+            )
             .group_by(cast(Order.created_at, Date))
             .order_by(cast(Order.created_at, Date))
         )
@@ -268,7 +317,11 @@ async def platform_analytics(
             func.coalesce(func.sum(Order.grand_total), 0).label("revenue"),
             func.coalesce(func.avg(Order.grand_total), 0).label("avg_order_value"),
         )
-        .where(Order.status.in_(PAID_STATUSES))
+        .where(
+            Order.status.in_(PAID_STATUSES),
+            Order.created_at >= cutoff,
+            Order.created_at <= end_cutoff
+        )
         .group_by(Order.cafe_id)
         .subquery()
     )
@@ -288,14 +341,18 @@ async def platform_analytics(
         .subquery()
     )
 
-    # All-time platform aggregates
+    # All-time platform aggregates (or within range if requested)
     agg_row = (
         await db.execute(
             select(
                 func.coalesce(func.sum(Order.grand_total), 0),
                 func.count(Order.id),
                 func.coalesce(func.avg(Order.grand_total), 0),
-            ).where(Order.status.in_(PAID_STATUSES))
+            ).where(
+                Order.status.in_(PAID_STATUSES),
+                Order.created_at >= cutoff,
+                Order.created_at <= end_cutoff
+            )
         )
     ).one()
 

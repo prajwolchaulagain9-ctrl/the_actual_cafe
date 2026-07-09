@@ -116,8 +116,12 @@ function CustomerViewPreview({
               )}
               
               <div className="absolute left-5 right-5 bottom-5 text-white">
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/80 mb-1">{theme.menu_label}</p>
-                <h3 className="font-fraunces text-2xl font-bold leading-tight">{theme.hero_title}</h3>
+                {theme.menu_label && (
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/80 mb-1">{theme.menu_label}</p>
+                )}
+                {theme.hero_title && (
+                  <h3 className="font-fraunces text-2xl font-bold leading-tight">{theme.hero_title}</h3>
+                )}
                 {theme.hero_subtitle && (
                   <p className="mt-1.5 text-xs text-white/90 leading-relaxed line-clamp-2">{theme.hero_subtitle}</p>
                 )}
@@ -126,9 +130,9 @@ function CustomerViewPreview({
 
             <div className="p-4 space-y-5">
               <div className="flex flex-wrap gap-2">
-                {theme.show_specials && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>{theme.specials_title}</span>}
-                {theme.show_reviews && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-accent-soft)', color: 'var(--customer-text)' }}>{theme.reviews_title}</span>}
-                {theme.show_order_cta && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-surface)', color: 'var(--customer-text)', border: '1px solid var(--customer-border)' }}>{theme.checkout_label}</span>}
+                {theme.show_specials && theme.specials_title && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>{theme.specials_title}</span>}
+                {theme.show_reviews && theme.reviews_title && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-accent-soft)', color: 'var(--customer-text)' }}>{theme.reviews_title}</span>}
+                {theme.show_order_cta && theme.checkout_label && <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--customer-surface)', color: 'var(--customer-text)', border: '1px solid var(--customer-border)' }}>{theme.checkout_label}</span>}
               </div>
 
               {theme.show_store_contact && (address || phone) && (

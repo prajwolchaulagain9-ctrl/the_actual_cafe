@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
-import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel } from '@/lib/display';
+import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel, money } from '@/lib/display';
 
 
 function urgencyLabel(days: number | null): { label: string; cls: string; rowCls: string } {
@@ -55,15 +55,25 @@ export default function SubscriptionsPage() {
   }, [sorted, search, filterTier]);
 
   const summary = useMemo(() => {
+    let mrr = 0;
     const expired   = cafes.filter((c) => (c.days_remaining ?? 0) <= 0).length;
     const expiring7 = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; }).length;
     const trials    = cafes.filter((c) => c.plan_tier === 'trial').length;
     const active    = cafes.filter((c) => c.is_active).length;
-    return { total: cafes.length, active, trials, expiring7, expired };
+    
+    cafes.forEach(c => {
+      if (c.is_active) {
+        if (c.plan_tier === 'starter') mrr += 999;
+        else if (c.plan_tier === 'growth') mrr += 2499;
+        else if (c.plan_tier === 'business') mrr += 4999;
+      }
+    });
+
+    return { total: cafes.length, active, trials, expiring7, expired, mrr };
   }, [cafes]);
 
   const summaryCards = [
-    { label: 'Total Cafes',    value: summary.total,     icon: Building2,    bg: 'bg-saffron/10',  color: 'text-saffron',      border: 'border-l-saffron' },
+    { label: 'Projected MRR',  value: money(summary.mrr),icon: WalletCards, bg: 'bg-forest/10',    color: 'text-forest',       border: 'border-l-forest' },
     { label: 'Active',         value: summary.active,    icon: CheckCircle2, bg: 'bg-forest/10',   color: 'text-forest',       border: 'border-l-forest' },
     { label: 'On Trial',       value: summary.trials,    icon: Zap,          bg: 'bg-turmeric/10', color: 'text-turmeric',     border: 'border-l-turmeric' },
     { label: 'Expiring ≤ 7d',  value: summary.expiring7, icon: AlertTriangle, bg: 'bg-orange-50',  color: 'text-orange-500',   border: 'border-l-orange-400' },

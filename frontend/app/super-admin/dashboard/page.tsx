@@ -21,10 +21,25 @@ export default function SuperAdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [period, setPeriod] = useState<'today' | '7d' | '30d' | 'all'>('30d');
+
   const load = () => {
     setLoading(true);
+    let date_from: string | undefined = undefined;
+    const now = new Date();
+    if (period === 'today') {
+      now.setHours(0, 0, 0, 0);
+      date_from = now.toISOString();
+    } else if (period === '7d') {
+      now.setDate(now.getDate() - 7);
+      date_from = now.toISOString();
+    } else if (period === '30d') {
+      now.setDate(now.getDate() - 30);
+      date_from = now.toISOString();
+    }
+
     Promise.all([
-      getPlatformSummary(),
+      getPlatformSummary({ date_from }),
       listCafes(),
       listCafeRequests(),
     ]).then(([s, c, r]) => {
@@ -33,7 +48,7 @@ export default function SuperAdminDashboard() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [period]);
 
   const pendingRequests = requests.filter((r) => r.status === 'pending');
   const expiringSoon = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; });
@@ -158,7 +173,20 @@ export default function SuperAdminDashboard() {
 
         {/* KPI Cards */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-4">Platform Metrics</p>
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta">Platform Metrics</p>
+            <div className="flex bg-paper-dark p-1 rounded-lg border border-border">
+              {([['today', 'Today'], ['7d', '7 Days'], ['30d', '30 Days'], ['all', 'All Time']] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  onClick={() => setPeriod(val)}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${period === val ? 'bg-paper shadow-sm text-ink' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {kpiCards.map((card) => (
               <div key={card.label}

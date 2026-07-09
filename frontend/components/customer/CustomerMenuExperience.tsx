@@ -381,20 +381,26 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           <div className="grid gap-4 p-4 md:grid-cols-[1.3fr_.9fr] md:p-5">
             <div className="flex flex-col justify-between gap-4">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: 'var(--customer-primary)' }}>
-                  {theme.menu_label}
-                </p>
-                <h2 className="mt-2 font-fraunces text-2xl md:text-3xl font-bold leading-tight" style={{ color: 'var(--customer-text)' }}>
-                  {theme.hero_title}
-                </h2>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: 'var(--customer-muted)' }}>
-                  {theme.hero_subtitle}
-                </p>
+                {theme.menu_label && (
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: 'var(--customer-primary)' }}>
+                    {theme.menu_label}
+                  </p>
+                )}
+                {theme.hero_title && (
+                  <h2 className="mt-2 font-fraunces text-2xl md:text-3xl font-bold leading-tight" style={{ color: 'var(--customer-text)' }}>
+                    {theme.hero_title}
+                  </h2>
+                )}
+                {theme.hero_subtitle && (
+                  <p className="mt-2 max-w-xl text-sm leading-relaxed" style={{ color: 'var(--customer-muted)' }}>
+                    {theme.hero_subtitle}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {showSpecials && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>{theme.specials_title}</span>}
-                {showReviews && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-accent-soft)', color: 'var(--customer-text)' }}>{theme.reviews_title}</span>}
-                {showOrderCta && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-surface)', color: 'var(--customer-text)', border: '1px solid var(--customer-border)' }}>{theme.checkout_label}</span>}
+                {showSpecials && theme.specials_title && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-primary-soft)', color: 'var(--customer-primary)' }}>{theme.specials_title}</span>}
+                {showReviews && theme.reviews_title && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-accent-soft)', color: 'var(--customer-text)' }}>{theme.reviews_title}</span>}
+                {showOrderCta && theme.checkout_label && <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--customer-surface)', color: 'var(--customer-text)', border: '1px solid var(--customer-border)' }}>{theme.checkout_label}</span>}
               </div>
               {showStoreContact && (data.cafe?.address || data.cafe?.phone) && (
                 <div className="flex flex-wrap gap-2 text-xs font-medium" style={{ color: 'var(--customer-muted)' }}>

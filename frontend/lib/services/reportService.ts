@@ -184,8 +184,8 @@ export async function getPlatformSummary(params?: ReportWindowParams): Promise<P
   return res.data;
 }
 
-export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
-  const res = await api.get('/platform/analytics');
+export async function getPlatformAnalytics(params?: ReportWindowParams): Promise<PlatformAnalytics> {
+  const res = await api.get('/platform/analytics', { params });
   return res.data;
 }
 
@@ -212,5 +212,20 @@ export interface PlatformAuditEntry {
 
 export async function getPlatformActivity(params?: { action?: string; limit?: number; offset?: number }): Promise<PlatformAuditEntry[]> {
   const res = await api.get('/platform/audit-logs', { params });
+  return res.data;
+}
+
+export interface PlatformSummaryBadge {
+  pending_requests: number;
+  expired_cafes: number;
+}
+
+export async function getPlatformBadgeSummary(): Promise<PlatformSummaryBadge> {
+  const res = await api.get('/platform/summary');
+  return res.data;
+}
+
+export async function togglePlatformUser(userId: string): Promise<{ is_active: boolean }> {
+  const res = await api.patch(`/platform/users/${userId}/toggle`);
   return res.data;
 }

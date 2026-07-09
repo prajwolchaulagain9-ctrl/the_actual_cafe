@@ -59,6 +59,8 @@ export default function SuperAdminCafesPage() {
   // Manage plan modal
   const [managePlanTarget, setManagePlanTarget] = useState<CafeListItem | null>(null);
 
+  const [reviewTarget, setReviewTarget] = useState<CafeRequest | null>(null);
+
   // Copy URL state (keyed by cafe id)
   const [copiedCafeId, setCopiedCafeId] = useState<string | null>(null);
 
@@ -382,18 +384,10 @@ export default function SuperAdminCafesPage() {
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           <button
-                            onClick={() => { setApproveTarget(request); setTempPassword(generatePassword()); setShowPassword(true); }}
-                            disabled={actionLoading === request.id}
-                            className="min-h-9 rounded-lg bg-forest px-3 text-xs font-semibold text-white inline-flex items-center gap-1 disabled:opacity-60 hover:bg-forest-dark transition-colors"
+                            onClick={() => setReviewTarget(request)}
+                            className="min-h-9 rounded-lg border border-saffron/30 px-3 text-xs font-semibold text-saffron inline-flex items-center gap-1 hover:bg-saffron/5 transition-colors"
                           >
-                            <Check size={14} /> Approve
-                          </button>
-                          <button
-                            onClick={() => { setRejectTarget(request); setRejectMessage(''); }}
-                            disabled={actionLoading === request.id}
-                            className="min-h-9 rounded-lg border border-crimson/30 px-3 text-xs font-semibold text-crimson inline-flex items-center gap-1 disabled:opacity-60 hover:bg-crimson-light transition-colors"
-                          >
-                            <X size={14} /> Reject
+                            <Eye size={14} /> Review Request
                           </button>
                         </div>
                       </td>
@@ -404,6 +398,84 @@ export default function SuperAdminCafesPage() {
             </table>
           </div>
         )
+      )}
+
+      {/* ── Review modal ── */}
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-paper rounded-xl border border-border p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-ink font-fraunces">Review Request</h2>
+              <button onClick={() => setReviewTarget(null)} className="text-ink-soft hover:text-ink"><X size={20} /></button>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4 text-sm mb-6">
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Cafe Name</p>
+                <p className="font-semibold text-ink">{reviewTarget.cafe_name}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Owner</p>
+                <p className="font-semibold text-ink">{reviewTarget.owner_name}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Email</p>
+                <p className="font-semibold text-ink flex items-center gap-1.5"><Mail size={14}/>{reviewTarget.owner_email}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Phone</p>
+                <p className="font-semibold text-ink flex items-center gap-1.5"><Phone size={14}/>{reviewTarget.owner_phone || '-'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">WhatsApp</p>
+                <p className="font-semibold text-ink flex items-center gap-1.5"><MessageCircle size={14}/>{reviewTarget.whatsapp_number || '-'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Location</p>
+                <p className="font-semibold text-ink flex items-center gap-1.5"><MapPin size={14}/>{reviewTarget.location || '-'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Requested Plan</p>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${planClass(reviewTarget.requested_plan_tier)}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${planDotClass(reviewTarget.requested_plan_tier)}`} />
+                  {planLabel(reviewTarget.requested_plan_tier)}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs text-ink-soft mb-1">Expected Tables</p>
+                <p className="font-semibold text-ink">{reviewTarget.table_count ?? '-'}</p>
+              </div>
+              <div className="col-span-2">
+                <p className="text-xs text-ink-soft mb-1">Notes</p>
+                <p className="font-semibold text-ink p-3 rounded-lg bg-paper-dark border border-border min-h-12">{reviewTarget.notes || 'No notes provided.'}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-border">
+              <button
+                onClick={() => {
+                  setRejectTarget(reviewTarget);
+                  setRejectMessage('');
+                  setReviewTarget(null);
+                }}
+                className="min-h-10 rounded-lg border border-crimson/30 px-4 text-sm font-semibold text-crimson hover:bg-crimson-light transition-colors"
+              >
+                Reject
+              </button>
+              <button
+                onClick={() => {
+                  setApproveTarget(reviewTarget);
+                  setTempPassword(generatePassword());
+                  setShowPassword(true);
+                  setReviewTarget(null);
+                }}
+                className="min-h-10 rounded-lg bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-dark transition-colors"
+              >
+                Approve & Provision
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Approve modal ── */}

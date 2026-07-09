@@ -67,5 +67,9 @@ export async function getMe(): Promise<UserResponse> {
   return res.data.user;
 }
 
+export async function forgotPassword(email: string): Promise<void> {
+  await api.post('/auth/forgot-password', { email });
+}
+
 
 

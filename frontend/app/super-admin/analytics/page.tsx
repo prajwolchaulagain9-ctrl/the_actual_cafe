@@ -44,10 +44,16 @@ export default function SuperAdminAnalyticsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [focusCafeId, setFocusCafeId] = useState('');
   const [selectedCafeIds, setSelectedCafeIds] = useState<string[]>([]);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const load = () => {
     setLoading(true);
-    getPlatformAnalytics()
+    const params: Record<string, string> = {};
+    if (dateFrom) params.date_from = new Date(dateFrom).toISOString();
+    if (dateTo) params.date_to = new Date(dateTo).toISOString();
+
+    getPlatformAnalytics(params)
       .then((analyticsData) => {
         setAnalytics(analyticsData);
         setFocusCafeId((current) => current || analyticsData.cafe_comparison[0]?.id || '');
@@ -58,7 +64,7 @@ export default function SuperAdminAnalyticsPage() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [dateFrom, dateTo]);
 
   const revenueChartData = useMemo(
     () => (analytics?.daily_trend ?? []).map((row) => ({
@@ -116,7 +122,7 @@ export default function SuperAdminAnalyticsPage() {
   return (
     <div className="min-h-screen bg-paper">
       {/* Header */}
-      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper">
+      <div className="px-5 md:px-8 pt-7 pb-5 border-b border-border bg-paper flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-saffron/10 flex items-center justify-center">
             <BarChart3 size={18} className="text-saffron" />
@@ -125,6 +131,21 @@ export default function SuperAdminAnalyticsPage() {
             <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">Platform Analytics</h1>
             <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Deep dive into global metrics and trends</p>
           </div>
+        </div>
+        <div className="flex items-center gap-3 bg-paper-dark p-2 rounded-xl border border-border">
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="bg-paper border border-border rounded-md px-2 py-1 text-sm text-ink outline-none focus:border-saffron min-w-[120px]"
+          />
+          <span className="text-ink-soft text-sm">to</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="bg-paper border border-border rounded-md px-2 py-1 text-sm text-ink outline-none focus:border-saffron min-w-[120px]"
+          />
         </div>
       </div>
 

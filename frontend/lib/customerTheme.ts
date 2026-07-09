@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 export type CustomerThemePreset = string;
-export type CustomerThemeFont = 'fraunces-satoshi' | 'sora' | 'inter';
+export type CustomerThemeFont = 'fraunces-satoshi' | 'sora' | 'inter' | 'dm-sans' | 'jakarta' | 'devanagari';
 export type CustomerThemeLayout = 'hero-grid' | 'compact-list' | 'visual-cards';
 export type CustomerThemeRadius = 'soft' | 'rounded' | 'square';
 export type CustomerThemeDensity = 'comfortable' | 'compact' | 'spacious';
@@ -114,6 +114,9 @@ export const CUSTOMER_THEME_FONTS: { value: CustomerThemeFont; label: string }[]
   { value: 'fraunces-satoshi', label: 'Fraunces + Satoshi' },
   { value: 'sora', label: 'Sora' },
   { value: 'inter', label: 'Inter' },
+  { value: 'dm-sans', label: 'DM Sans' },
+  { value: 'jakarta', label: 'Plus Jakarta Sans' },
+  { value: 'devanagari', label: 'Devanagari' },
 ];
 
 export const CUSTOMER_THEME_LAYOUTS: { value: CustomerThemeLayout; label: string; description: string }[] = [
@@ -146,7 +149,7 @@ function validHex(value: unknown, fallback: string): string {
 }
 
 function validText(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+  return typeof value === 'string' ? value : fallback;
 }
 
 function validBoolean(value: unknown, fallback: boolean): boolean {
@@ -239,6 +242,9 @@ export function customerThemeStyle(theme?: Partial<CustomerTheme> | null): CSSPr
 export function customerThemeFontClass(font: CustomerThemeFont): string {
   if (font === 'sora') return 'font-sora';
   if (font === 'inter') return 'font-sans';
+  if (font === 'dm-sans') return 'font-dm-sans';
+  if (font === 'jakarta') return 'font-jakarta';
+  if (font === 'devanagari') return 'font-devanagari';
   return 'font-satoshi';
 }
 

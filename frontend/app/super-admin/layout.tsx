@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity, BarChart3, Building2, LayoutDashboard,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
+import { getPlatformBadgeSummary, type PlatformSummaryBadge } from '@/lib/services/reportService';
 
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
@@ -15,6 +16,11 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   const router = useRouter();
   const { user, logout } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [badges, setBadges] = useState<PlatformSummaryBadge | null>(null);
+
+  useEffect(() => {
+    getPlatformBadgeSummary().then(setBadges).catch(() => {});
+  }, [pathname]);
 
   const navItems = [
     { label: 'Overview',      icon: LayoutDashboard, path: '/super-admin/dashboard' },
@@ -74,6 +80,17 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               )}
               <item.icon size={15} className="shrink-0" />
               {item.label}
+              
+              {item.label === 'Cafes' && badges?.pending_requests ? (
+                <span className="ml-auto flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-saffron text-white text-[10px] font-bold">
+                  {badges.pending_requests}
+                </span>
+              ) : null}
+              {item.label === 'Subscriptions' && badges?.expired_cafes ? (
+                <span className="ml-auto flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-crimson text-white text-[10px] font-bold">
+                  {badges.expired_cafes}
+                </span>
+              ) : null}
             </button>
           );
         })}
