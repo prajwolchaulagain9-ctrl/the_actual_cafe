@@ -25,7 +25,7 @@ const AREAS = [
     icon: ChefHat,
     title: 'Staff execution',
     color: '#F97316',
-    pages: ['/staff/pos', '/staff/kitchen', '/staff/orders', '/staff/cashier'],
+    pages: ['/staff/pos', '/staff/kitchen', '/staff/orders', '/staff/track', '/staff/cashier'],
     text: 'Role-specific pages keep waiters, kitchen staff, and cashiers focused on service.',
   },
   {
@@ -54,7 +54,7 @@ export default function SystemMap() {
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {AREAS.map((area, index) => {
             const Icon = area.icon;
             return (

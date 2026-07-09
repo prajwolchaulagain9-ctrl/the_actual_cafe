@@ -9,6 +9,14 @@ import {
   getUploadSignature, uploadToCloudinary,
   Category, MenuItem,
 } from '@/lib/services/menuService';
+import {
+  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent
+} from '@dnd-kit/core';
+import {
+  arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
 
 type ApiError = {
   response?: { data?: { detail?: { message?: string } } };
@@ -36,6 +44,43 @@ const EMPTY_ITEM: Omit<MenuItem, 'id'> = {
   preparation_time_mins: 10,
 };
 const EMPTY_CAT: Omit<Category, 'id'> = { name_en: '', name_ne: '', sort_order: 0, is_active: true };
+
+function SortableCategoryItem({ cat, idx, openCatModal, setConfirmDelete }: { cat: Category; idx: number; openCatModal: (c: Category) => void; setConfirmDelete: (c: { kind: 'item' | 'category'; id: string; label: string }) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: cat.id });
+  const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : 0, position: isDragging ? 'relative' as const : undefined };
+  return (
+    <div ref={setNodeRef} style={style} className={`group bg-paper rounded-2xl border ${isDragging ? 'border-saffron shadow-lg scale-[1.02]' : 'border-border shadow-sm'} p-3 flex items-center justify-between hover:border-saffron/40 hover:shadow-md transition-all`}>
+      <div className="flex items-center gap-3">
+        <button {...attributes} {...listeners} className="cursor-grab p-1.5 text-border group-hover:text-ink-soft transition-colors hover:bg-paper-dark rounded-md outline-none focus-visible:ring-2 focus-visible:ring-saffron" title="Drag to reorder">
+          <GripVertical size={18} />
+        </button>
+        <div className="w-8 h-8 rounded-full bg-paper-dark flex items-center justify-center text-xs font-bold text-ink-soft">
+          {idx + 1}
+        </div>
+        <div>
+          <h3 className="font-bold text-ink text-base">{cat.name_en}</h3>
+          {cat.name_ne && cat.name_ne !== cat.name_en && (
+            <p className="text-ink-soft text-[11px] mt-0.5">{cat.name_ne}</p>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-widest ${cat.is_active ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft'}`}>
+          {cat.is_active ? 'Active' : 'Hidden'}
+        </span>
+        <div className="w-px h-6 bg-border mx-1" />
+        <button onClick={() => openCatModal(cat)}
+          className="p-2 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft" title="Edit Category">
+          <Pencil size={16} />
+        </button>
+        <button onClick={() => setConfirmDelete({ kind: 'category', id: cat.id, label: cat.name_en })}
+          className="p-2 rounded-lg hover:bg-crimson-light transition-colors text-crimson" title="Delete Category">
+          <Trash2 size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function MenuManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -69,7 +114,7 @@ export default function MenuManagementPage() {
     setLoading(true);
     try {
       const [cats, its] = await Promise.all([fetchCategories(), fetchAllItems()]);
-      setCategories(cats);
+      setCategories(cats.sort((a, b) => a.sort_order - b.sort_order));
       setItems(its);
     } catch { notify('Failed to load data', false); }
     finally { setLoading(false); }
@@ -228,8 +273,36 @@ export default function MenuManagementPage() {
     try {
       await deleteCategory(id);
       setCategories(prev => prev.filter(c => c.id !== id));
+      setFilterCat('all');
       notify('Category deleted');
     } catch { notify('Delete failed', false); }
+  };
+
+  // ── Drag & Drop ──
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setCategories((cats) => {
+        const oldIndex = cats.findIndex((c) => c.id === active.id);
+        const newIndex = cats.findIndex((c) => c.id === over.id);
+        const newCats = arrayMove(cats, oldIndex, newIndex);
+        
+        // Update sort orders and sync with backend
+        newCats.forEach((c, idx) => {
+          const newOrder = idx + 1;
+          if (c.sort_order !== newOrder) {
+            c.sort_order = newOrder;
+            updateCategory(c.id, { sort_order: newOrder }).catch(() => {});
+          }
+        });
+        return newCats;
+      });
+    }
   };
 
   const visibleItems = filterCat === 'all' ? items : items.filter(i => i.category_id === filterCat);
@@ -376,38 +449,13 @@ export default function MenuManagementPage() {
         /* Categories list */
         <div className="max-w-3xl flex flex-col gap-3">
           <p className="text-xs font-semibold text-ink-soft uppercase tracking-widest mb-2">Category Order</p>
-          {categories.sort((a, b) => a.sort_order - b.sort_order).map((cat, idx) => (
-            <div key={cat.id} className="group bg-paper rounded-2xl border border-border shadow-sm p-3 flex items-center justify-between hover:border-saffron/40 hover:shadow-md transition-all">
-              <div className="flex items-center gap-3">
-                <button className="cursor-grab p-1.5 text-border group-hover:text-ink-soft transition-colors hover:bg-paper-dark rounded-md" title="Drag to reorder">
-                  <GripVertical size={18} />
-                </button>
-                <div className="w-8 h-8 rounded-full bg-paper-dark flex items-center justify-center text-xs font-bold text-ink-soft">
-                  {idx + 1}
-                </div>
-                <div>
-                  <h3 className="font-bold text-ink text-base">{cat.name_en}</h3>
-                  {cat.name_ne && cat.name_ne !== cat.name_en && (
-                    <p className="text-ink-soft text-[11px] mt-0.5">{cat.name_ne}</p>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-widest ${cat.is_active ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft'}`}>
-                  {cat.is_active ? 'Active' : 'Hidden'}
-                </span>
-                <div className="w-px h-6 bg-border mx-1" />
-                <button onClick={() => openCatModal(cat)}
-                  className="p-2 rounded-lg hover:bg-paper-dark transition-colors text-ink-soft" title="Edit Category">
-                  <Pencil size={16} />
-                </button>
-                <button onClick={() => setConfirmDelete({ kind: 'category', id: cat.id, label: cat.name_en })}
-                  className="p-2 rounded-lg hover:bg-crimson-light transition-colors text-crimson" title="Delete Category">
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </div>
-          ))}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={categories.map(c => c.id)} strategy={verticalListSortingStrategy}>
+              {categories.map((cat, idx) => (
+                <SortableCategoryItem key={cat.id} cat={cat} idx={idx} openCatModal={openCatModal} setConfirmDelete={setConfirmDelete} />
+              ))}
+            </SortableContext>
+          </DndContext>
           {categories.length === 0 && (
             <div className="text-center py-16 text-ink-soft text-sm">No categories yet. Click &quot;Add Category&quot;.</div>
           )}

@@ -16,7 +16,7 @@ const TIERS = [
     accentBg: '#FBF0E6',
     featured: false,
     features: ['Menu management', 'QR customer menu', 'Basic dashboard', 'Reports access', 'Cafe public profile', 'Staff management', 'POS billing'],
-    locked: ['Tables, kitchen, and advanced routing', 'Inventory, loyalty, coupons'],
+    locked: ['Visual Floor Plan, kitchen, tracking', 'Inventory, loyalty, coupons'],
   },
   {
     name: 'Growth',
@@ -26,8 +26,8 @@ const TIERS = [
     accent: '#92400E',
     accentBg: '#44260F',
     featured: true,
-    features: ['Everything in Starter', 'Tables and QR ordering', 'Orders, waiter POS, kitchen', 'Reviews and replies', 'Customer management'],
-    locked: ['Inventory', 'Loyalty streaks', 'Coupons', 'Custom customer theme'],
+    features: ['Everything in Starter', 'Visual Floor Plan', 'Orders, Waiter POS, KDS', 'Reviews and replies', 'Customer order tracking'],
+    locked: ['Inventory & Expense P&L', 'Loyalty streaks', 'Coupons', 'Custom customer theme'],
   },
   {
     name: 'Business',
@@ -37,7 +37,7 @@ const TIERS = [
     accent: '#15803D',
     accentBg: '#F0FBF4',
     featured: false,
-    features: ['Everything in Growth', 'Inventory and stock tracking', 'Loyalty, streaks, coupons', 'Advanced reports', 'Custom customer UI themes'],
+    features: ['Everything in Growth', 'Inventory & stock tracking', 'Real-time P&L & inclusive VAT', 'Loyalty, streaks, coupons', 'Custom customer UI themes'],
     locked: [],
   },
 ];

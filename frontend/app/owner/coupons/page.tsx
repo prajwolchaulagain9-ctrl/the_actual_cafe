@@ -176,10 +176,32 @@ function CouponsContent() {
                 />
               </div>
             </div>
-            {error && <p className="text-sm text-crimson">{error}</p>}
+            {/* Live Preview */}
+            <div className="mt-4 rounded-xl border border-saffron/30 bg-saffron/5 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-saffron mb-2">Live Preview</p>
+              <div className="flex justify-between items-center bg-paper rounded-lg p-3 border border-border">
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold text-ink">Order Subtotal</span>
+                  <span className="text-xs text-ink-soft">Rs. 1,000</span>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="text-sm font-bold text-crimson">
+                    - Rs. {form.type === 'percentage' ? ((1000 * (form.value || 0)) / 100).toFixed(2) : (form.value || 0).toFixed(2)}
+                  </span>
+                  <span className="text-xs font-mono font-bold bg-paper-dark px-1.5 py-0.5 rounded text-ink-soft mt-1">
+                    {form.code || 'CODE'}
+                  </span>
+                </div>
+              </div>
+              <p className="text-[11px] text-ink-soft mt-2 text-center">
+                New Total: <span className="font-bold text-ink">Rs. {form.type === 'percentage' ? Math.max(0, 1000 - ((1000 * (form.value || 0)) / 100)).toFixed(2) : Math.max(0, 1000 - (form.value || 0)).toFixed(2)}</span>
+              </p>
+            </div>
+
+            {error && <p className="text-sm text-crimson mt-2">{error}</p>}
             <button
               disabled={saving}
-              className="h-11 w-full rounded-xl bg-saffron text-white font-semibold text-sm flex items-center justify-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-60"
+              className="mt-2 h-11 w-full rounded-xl bg-saffron text-white font-semibold text-sm flex items-center justify-center gap-2 hover:bg-saffron-dark transition-colors disabled:opacity-60"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
               {saving ? 'Creating…' : 'Create Coupon'}

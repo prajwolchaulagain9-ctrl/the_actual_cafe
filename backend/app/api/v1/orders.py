@@ -129,8 +129,16 @@ async def recalculate_order(db: AsyncSession, order: Order) -> None:
     for item in order.items:
         subtotal += Decimal(item.subtotal)
     order.subtotal = money(subtotal)
-    order.vat_amount = money(order.subtotal * VAT_RATE)
-    order.grand_total = money(max(Decimal("0.00"), order.subtotal + order.vat_amount - order.discount_amount))
+    
+    # Subtotal is now considered INCLUSIVE of VAT based on user preference.
+    # We apply the discount to the inclusive subtotal.
+    raw_grand = order.subtotal - order.discount_amount
+    order.grand_total = money(max(Decimal("0.00"), raw_grand))
+    
+    # Extract the VAT portion from the final grand total
+    # Formula: VAT = Total - (Total / (1 + VAT_RATE))
+    vat_portion = order.grand_total - (order.grand_total / (Decimal("1") + VAT_RATE))
+    order.vat_amount = money(vat_portion)
 
 
 async def consume_discount_use(db: AsyncSession, discount: Discount) -> None:

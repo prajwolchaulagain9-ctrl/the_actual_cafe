@@ -2,7 +2,8 @@
 
 
 import { useCallback, useEffect, useState, type ElementType } from 'react';
-import { Loader2, Plus, ReceiptText, RefreshCw, Trash2, TrendingUp, Wallet, BadgeDollarSign } from 'lucide-react';
+import { Loader2, Plus, ReceiptText, RefreshCw, Trash2, TrendingUp, Wallet, BadgeDollarSign, PieChart as PieChartIcon } from 'lucide-react';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { PriceTag, Toast, ConfirmSheet, type ToastType } from '@/components/shared';
 import { createExpense, deleteExpense, getExpenseSummary, listExpenses, type ExpenseCategory, type ExpenseRecord, type ExpenseSummary } from '@/lib/services/expenseService';
 
@@ -239,20 +240,55 @@ export default function OwnerExpensesPage() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-border bg-paper shadow-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-border">
+      <section className="rounded-2xl border border-border bg-paper shadow-card overflow-hidden mt-6">
+        <div className="px-5 py-4 border-b border-border flex items-center gap-2">
+          <PieChartIcon size={16} className="text-saffron" />
           <h2 className="text-base font-bold text-ink">Category Breakdown</h2>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-5">
-          {Object.entries(summary?.category_totals || {}).map(([category, total]) => (
-            <div key={category} className="rounded-xl bg-paper-dark p-4">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60">{category.replace('_', ' ')}</p>
-              <PriceTag amount={money(total)} className="mt-1 text-lg font-bold text-ink" />
-            </div>
-          ))}
-          {Object.keys(summary?.category_totals || {}).length === 0 && (
-            <p className="col-span-full text-sm text-ink-soft">No category totals yet.</p>
-          )}
+        <div className="flex flex-col md:flex-row p-5 gap-6">
+          <div className="w-full md:w-1/2 h-64">
+             {Object.keys(summary?.category_totals || {}).length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={Object.entries(summary?.category_totals || {}).map(([name, value]) => ({ name: name.replace('_', ' '), value: money(value) }))}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {Object.entries(summary?.category_totals || {}).map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={['#d97706', '#059669', '#2563eb', '#db2777', '#8b5cf6', '#ea580c', '#14b8a6', '#f43f5e'][index % 8]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => `Rs ${value}`} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+             ) : (
+                <div className="w-full h-full flex items-center justify-center text-sm text-ink-soft">
+                  No data to display chart.
+                </div>
+             )}
+          </div>
+          
+          <div className="w-full md:w-1/2 grid grid-cols-2 gap-3 h-fit">
+            {Object.entries(summary?.category_totals || {}).map(([category, total], index) => {
+               const color = ['#d97706', '#059669', '#2563eb', '#db2777', '#8b5cf6', '#ea580c', '#14b8a6', '#f43f5e'][index % 8];
+               return (
+                <div key={category} className="rounded-xl bg-paper-dark p-4 border border-border/50 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: color }} />
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 ml-2">{category.replace('_', ' ')}</p>
+                  <PriceTag amount={money(total)} className="mt-1 text-lg font-bold text-ink ml-2" />
+                </div>
+               );
+            })}
+            {Object.keys(summary?.category_totals || {}).length === 0 && (
+              <p className="col-span-full text-sm text-ink-soft text-center py-4">No category totals yet.</p>
+            )}
+          </div>
         </div>
       </section>
 

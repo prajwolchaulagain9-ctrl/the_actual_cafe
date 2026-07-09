@@ -8,9 +8,10 @@ import {
 import {
   ArrowRight, ArrowUpRight, ArrowDownRight, BarChart3, Clock,
   DollarSign, Flame, Loader2, Package, QrCode, RefreshCw,
-  ShoppingBag, Star, TrendingUp, Users, Utensils,
+  ShoppingBag, Star, TrendingUp, Users, Utensils, AlertTriangle,
 } from 'lucide-react';
 import { getDashboardOverview, type DashboardOverview } from '@/lib/services/cafeService';
+import { getRestockAlerts, type RestockAlertRow } from '@/lib/services/reportService';
 import { PriceTag, LoadError } from '@/components/shared';
 
 function pctChange(today: number, yesterday: number): number | null {
@@ -40,6 +41,7 @@ const QUICK_LINKS = [
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<DashboardOverview | null>(null);
+  const [alerts, setAlerts] = useState<RestockAlertRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -47,8 +49,12 @@ export default function OwnerDashboardPage() {
   const load = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const overview = await getDashboardOverview();
+      const [overview, restockAlerts] = await Promise.all([
+        getDashboardOverview(),
+        getRestockAlerts().catch(() => []),
+      ]);
       setData(overview);
+      setAlerts(restockAlerts);
       setLoadError(null);
       setLastRefresh(new Date());
     } catch {
@@ -113,6 +119,24 @@ export default function OwnerDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Inventory Alerts */}
+      {alerts.length > 0 && (
+        <div className="rounded-2xl border border-crimson/20 bg-crimson/5 px-5 py-3 flex items-center justify-between gap-4 animate-in slide-in-from-top-2 fade-in duration-300">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-crimson/10 flex items-center justify-center shrink-0">
+              <AlertTriangle size={16} className="text-crimson" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-ink">Inventory Alert: {alerts.length} item{alerts.length !== 1 ? 's' : ''} running low</p>
+              <p className="text-xs text-ink-soft">Action required to prevent stockouts.</p>
+            </div>
+          </div>
+          <button onClick={() => router.push('/owner/inventory')} className="h-9 px-4 rounded-xl bg-crimson hover:bg-crimson-dark text-white text-xs font-bold transition-colors shadow-sm whitespace-nowrap">
+            Review Stock
+          </button>
+        </div>
+      )}
 
       {/* Today's KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

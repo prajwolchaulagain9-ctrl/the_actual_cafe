@@ -180,9 +180,10 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     return activeCategory === 'All' || item.category === activeCategory;
   });
   const subtotal = getTotalPrice();
-  const vatAmount = Math.round(subtotal * 0.13);
+  // Prices are inclusive of VAT
   const promoDiscount = Number(promo?.discount_amount || 0);
-  const finalTotal = Math.max(0, subtotal + vatAmount - promoDiscount);
+  const finalTotal = Number(Math.max(0, subtotal - promoDiscount).toFixed(2));
+  const vatAmount = Number((finalTotal - (finalTotal / 1.13)).toFixed(2));
 
   const eligibleCoupons = useMemo(() => {
     const now = Date.now();
@@ -742,11 +743,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </div>
                   <div className="mt-4 space-y-1.5 text-sm bg-paper-dark rounded-xl p-3">
                     <div className="flex justify-between text-ink-soft">
-                      <span>Subtotal (excl. VAT)</span>
+                      <span>Subtotal</span>
                       <PriceTag amount={subtotal} />
                     </div>
-                    <div className="flex justify-between text-ink-soft">
-                      <span>VAT (13%)</span>
+                    <div className="flex justify-between text-ink-soft text-xs italic opacity-80">
+                      <span>Includes 13% VAT</span>
                       <PriceTag amount={vatAmount} />
                     </div>
                     {promoDiscount > 0 && (

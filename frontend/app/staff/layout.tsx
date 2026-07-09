@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
+import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
 import { StaffNotificationProvider, useStaffNotifications } from '@/components/staff/StaffNotificationProvider';
@@ -31,6 +31,7 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
     ...(canUseService ? [{ label: 'POS',       icon: LayoutGrid,      path: '/staff/pos' }] : []),
     ...(canUseKitchen ? [{ label: 'Kitchen',   icon: ChefHat,         path: '/staff/kitchen' }] : []),
     ...(canUseService ? [{ label: 'Orders',    icon: ClipboardList,   path: '/staff/orders' }] : []),
+    ...(canUseService ? [{ label: 'Track',     icon: Search,          path: '/staff/track' }] : []),
     ...(canUseService ? [{ label: 'Cashier',   icon: DollarSign,      path: '/staff/cashier' }] : []),
   ];
 

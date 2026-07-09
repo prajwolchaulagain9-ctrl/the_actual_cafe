@@ -14,27 +14,27 @@ const FEATURE_GROUPS = [
     group: 'For Guests',
     color: '#3B82F6',
     items: [
-      { icon: QrCode, title: 'QR Table Sessions', text: 'Scan any table QR, enter a live session, browse the menu, and order — no app install needed.' },
-      { icon: Star, title: 'Reviews & Loyalty', text: 'Guests leave post-order reviews and earn loyalty points where enabled.' },
-      { icon: Users, title: 'Customer Accounts', text: 'Register, view active orders, track history, redeem loyalty, and continue from QR context.' },
+      { icon: QrCode, title: 'QR & Live Tracking', text: 'Scan to order, and watch a live progress tracker as your food moves from kitchen to table.' },
+      { icon: Star, title: 'Reviews & Loyalty', text: 'Leave post-order feedback and earn configurable loyalty points to redeem on future visits.' },
+      { icon: Users, title: 'Customer Accounts', text: 'Log in to view active orders, track order history, redeem loyalty, and continue from any QR.' },
     ],
   },
   {
     group: 'For Cafe Owners',
     color: '#92400E',
     items: [
-      { icon: ClipboardList, title: 'Owner Dashboard', text: 'Live revenue, pending orders, 7-day sparkline, top items, and quick-access shortcuts.' },
-      { icon: Palette, title: 'Branded Customer UI', text: 'Business cafes configure presets, fonts, layouts, and color themes for their customer menu.' },
-      { icon: Package, title: 'Inventory & Stock', text: 'Track ingredient levels, stock thresholds, unit costs, and supply from the owner portal.' },
+      { icon: ClipboardList, title: 'Visual Floor Plan', text: 'Design your cafe layout with a drag-and-drop spatial editor and view live table statuses.' },
+      { icon: Palette, title: 'Branded Experience', text: 'Configure custom themes, brand colors, and fonts for the customer-facing mobile menu.' },
+      { icon: Package, title: 'Inventory & Expenses', text: 'Monitor low-stock alerts and track P&L via real-time expense donut charts and inclusive VAT billing.' },
     ],
   },
   {
     group: 'For Staff',
     color: '#F97316',
     items: [
-      { icon: ChefHat, title: 'Kitchen & POS', text: 'Waiter POS, kitchen display, order queue, billing, and payment status pages per role.' },
-      { icon: Ticket, title: 'Coupons & Streaks', text: 'Create promo codes, reward repeat customers, and run streak-based visit campaigns.' },
-      { icon: UserCog, title: 'Role-Based Access', text: 'Separate flows for owner, admin, waiter, kitchen, cashier, and customer — each scoped correctly.' },
+      { icon: ChefHat, title: 'Live KDS & POS', text: 'Real-time kitchen display and Waiter POS with instant WebSocket updates and order handling.' },
+      { icon: Ticket, title: 'Discount Engine', text: 'Create exact percentage or flat-rate coupon codes with live application previews.' },
+      { icon: UserCog, title: 'Role-Based Flow', text: 'Dedicated, scoped workflows for Waiters, Kitchen Staff, Cashiers, and Administrators.' },
     ],
   },
 ];

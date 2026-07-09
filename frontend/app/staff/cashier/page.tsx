@@ -40,8 +40,8 @@ function amountInWords(amount: number): string {
 
 function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
   const grand      = Number(order.grand_total);
-  const taxable    = Math.round(grand / 1.13);
-  const vatAmt     = grand - taxable;
+  const taxable    = Number((grand / 1.13).toFixed(2));
+  const vatAmt     = Number((grand - taxable).toFixed(2));
   const billNo     = order.bill_number || order.id.slice(0, 8).toUpperCase();
 
   const now        = new Date();
@@ -56,8 +56,8 @@ function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
       <td class="td-l">${sn++}</td>
       <td class="td-l">${i.name_en ?? '—'}</td>
       <td class="td-c">${i.quantity}</td>
-      <td class="td-r">${rate.toLocaleString()}</td>
-      <td class="td-r">${amt.toLocaleString()}</td>
+      <td class="td-r">${rate.toFixed(2)}</td>
+      <td class="td-r">${amt.toFixed(2)}</td>
     </tr>`;
   }).join('');
 
@@ -135,10 +135,10 @@ function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
   <hr class="dash"/>
 
   <table>
-    <tr class="sum-row"><td colspan="4">Sub Total</td><td class="td-r">${taxable.toLocaleString()}</td></tr>
-    <tr class="sum-row"><td colspan="4">Taxable Amount</td><td class="td-r">${taxable.toLocaleString()}</td></tr>
-    <tr class="sum-row"><td colspan="4">13% VAT</td><td class="td-r">${vatAmt.toLocaleString()}</td></tr>
-    <tr class="grand"><td colspan="4">Grand Total (NPR)</td><td class="td-r">${grand.toLocaleString()}.00</td></tr>
+    <tr class="sum-row"><td colspan="4">Sub Total (Inclusive)</td><td class="td-r">${grand.toFixed(2)}</td></tr>
+    <tr class="sum-row"><td colspan="4">Taxable Amount</td><td class="td-r">${taxable.toFixed(2)}</td></tr>
+    <tr class="sum-row"><td colspan="4">13% VAT</td><td class="td-r">${vatAmt.toFixed(2)}</td></tr>
+    <tr class="grand"><td colspan="4">Grand Total (NPR)</td><td class="td-r">${grand.toFixed(2)}</td></tr>
   </table>
 
   <p class="words">In Words: ${amountInWords(grand)}</p>
