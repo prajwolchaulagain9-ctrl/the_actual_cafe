@@ -1,7 +1,7 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog, Lock } from 'lucide-react';
+import { Building2, Flame, Gift, LayoutDashboard, MessageSquare, LogOut, Menu, Package, QrCode, FileText, Ticket, Users, X, UserCog, Lock, Store } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logout as logoutRequest } from '@/lib/services/authService';
 import { logoutRouteForRole } from '@/lib/routes';
@@ -36,6 +36,12 @@ const navSections = [
       { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes', feature: 'menu' },
       { label: 'Staff', icon: UserCog, path: '/admin/staff', feature: 'staff' },
       { label: 'Change Password', icon: Lock, path: '/admin/security' },
+    ],
+  },
+  {
+    label: 'Staff Area',
+    items: [
+      { label: 'Staff Dashboard', icon: Store, path: '/staff/dashboard', feature: 'menu' },
     ],
   },
 ];

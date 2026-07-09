@@ -11,7 +11,7 @@ import {
   ShoppingBag, Star, TrendingUp, Users, Utensils, AlertTriangle,
 } from 'lucide-react';
 import { getDashboardOverview, type DashboardOverview } from '@/lib/services/cafeService';
-import { getRestockAlerts, type RestockAlertRow } from '@/lib/services/reportService';
+import { getRestockAlerts, getTopSellers, type RestockAlertRow, type TopSellerRow } from '@/lib/services/reportService';
 import { PriceTag, LoadError } from '@/components/shared';
 
 function pctChange(today: number, yesterday: number): number | null {
@@ -36,12 +36,14 @@ const QUICK_LINKS = [
   { label: 'Menu', icon: Utensils, path: '/owner/menu', color: 'text-forest', bg: 'bg-forest/10' },
   { label: 'Tables & QR', icon: QrCode, path: '/owner/tables', color: 'text-turmeric', bg: 'bg-turmeric-light' },
   { label: 'Reviews', icon: Star, path: '/owner/reviews', color: 'text-crimson', bg: 'bg-crimson-light' },
+  { label: 'Customers', icon: Users, path: '/owner/customers', color: 'text-ink', bg: 'bg-paper-dark' },
 ];
 
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [alerts, setAlerts] = useState<RestockAlertRow[]>([]);
+  const [topSellers, setTopSellers] = useState<TopSellerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -49,12 +51,14 @@ export default function OwnerDashboardPage() {
   const load = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const [overview, restockAlerts] = await Promise.all([
+      const [overview, restockAlerts, sellers] = await Promise.all([
         getDashboardOverview(),
         getRestockAlerts().catch(() => []),
+        getTopSellers(5).catch(() => []),
       ]);
       setData(overview);
       setAlerts(restockAlerts);
+      setTopSellers(sellers);
       setLoadError(null);
       setLastRefresh(new Date());
     } catch {
@@ -254,8 +258,8 @@ export default function OwnerDashboardPage() {
         </div>
       </div>
 
-      {/* Top item today + Quick links */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Top item today + Top sellers + Quick links */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* Top item today */}
         <div className="bg-paper border border-border rounded-2xl p-5 shadow-card">
@@ -279,6 +283,35 @@ export default function OwnerDashboardPage() {
               <Utensils size={28} className="text-ink-soft/30 mb-2" />
               <p className="text-sm font-semibold text-ink">No orders yet today</p>
               <p className="text-xs text-ink-soft mt-0.5">Star item will appear once orders come in</p>
+            </div>
+          )}
+        </div>
+
+        {/* Top sellers all-time */}
+        <div className="bg-paper border border-border rounded-2xl p-5 shadow-card">
+          <h2 className="text-base font-bold text-ink flex items-center gap-2 mb-4">
+            <TrendingUp size={16} className="text-forest" /> Top Sellers
+          </h2>
+          {topSellers.length > 0 ? (
+            <div className="space-y-2.5">
+              {topSellers.map((item, idx) => (
+                <div key={item.menu_item_id} className="flex items-center gap-3">
+                  <span className={`w-6 h-6 rounded-lg text-[10px] font-black flex items-center justify-center shrink-0 ${
+                    idx === 0 ? 'bg-saffron/10 text-saffron' : idx === 1 ? 'bg-ink/10 text-ink' : 'bg-paper-dark text-ink-soft'
+                  }`}>{idx + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink truncate">{item.name}</p>
+                    <p className="text-xs text-ink-soft">{item.qty_sold} sold</p>
+                  </div>
+                  <span className="text-xs font-bold text-forest">Rs {Math.round(item.revenue).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <Package size={28} className="text-ink-soft/30 mb-2" />
+              <p className="text-sm font-semibold text-ink">No sales data yet</p>
+              <p className="text-xs text-ink-soft mt-0.5">Top sellers will appear here</p>
             </div>
           )}
         </div>

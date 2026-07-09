@@ -229,3 +229,15 @@ export async function togglePlatformUser(userId: string): Promise<{ is_active: b
   const res = await api.patch(`/platform/users/${userId}/toggle`);
   return res.data;
 }
+
+export interface TopSellerRow {
+  menu_item_id: string;
+  name: string;
+  qty_sold: number;
+  revenue: number;
+}
+
+export async function getTopSellers(limit = 5, params?: ReportWindowParams): Promise<TopSellerRow[]> {
+  const res = await api.get('/reports/top-sellers', { params: { limit, ...params } });
+  return res.data;
+}

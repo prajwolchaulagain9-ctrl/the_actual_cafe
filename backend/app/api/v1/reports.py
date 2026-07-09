@@ -429,3 +429,42 @@ async def export_report(
         "content_type": "text/csv",
         "content": "\n".join(csv_lines),
     }
+
+
+@router.get("/top-sellers")
+@limiter.limit("60/minute")
+async def top_sellers(
+    request: Request,
+    limit: int = 10,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> list[dict]:
+    """Return top menu items by quantity sold (all-time or filtered by date range)."""
+    filters = _order_window_filters(user, date_from, date_to)
+    rows = (
+        await db.execute(
+            select(
+                MenuItem.id,
+                MenuItem.name_en,
+                func.sum(OrderItem.quantity).label("qty_sold"),
+                func.coalesce(func.sum(OrderItem.subtotal), 0).label("revenue"),
+            )
+            .join(OrderItem, OrderItem.menu_item_id == MenuItem.id)
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(*filters)
+            .group_by(MenuItem.id, MenuItem.name_en)
+            .order_by(func.sum(OrderItem.quantity).desc())
+            .limit(limit)
+        )
+    ).all()
+    return [
+        {
+            "menu_item_id": str(row.id),
+            "name": row.name_en,
+            "qty_sold": int(row.qty_sold or 0),
+            "revenue": float(row.revenue or 0),
+        }
+        for row in rows
+    ]

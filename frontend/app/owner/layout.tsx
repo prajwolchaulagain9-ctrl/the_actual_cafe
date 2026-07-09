@@ -6,7 +6,7 @@ import {
   BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
   Lock, ArrowRight, CheckCircle2, SlidersHorizontal, ReceiptText,
-  ChevronDown, MapPin, Phone, Plus, GitBranch, Search, Check,
+  ChevronDown, MapPin, Phone, Plus, GitBranch, Search, Check, Store
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
@@ -131,6 +131,12 @@ const navSections = [
       { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes',  feature: 'menu' },
       { label: 'Staff',        icon: UserCog,   path: '/owner/staff',  feature: 'staff' },
       { label: 'Change Password', icon: Lock, path: '/owner/security' },
+    ],
+  },
+  {
+    label: 'Staff Area',
+    items: [
+      { label: 'Staff Dashboard', icon: Store, path: '/staff/dashboard', feature: 'menu' },
     ],
   },
 ];
