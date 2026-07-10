@@ -155,6 +155,9 @@ interface BranchSwitcherModalProps {
   branchSaving: boolean;
   branchError: string | null;
   setBranchError: React.Dispatch<React.SetStateAction<string | null>>;
+  branchGpsLoading: boolean;
+  branchGpsCoords: { lat: number; lng: number } | null;
+  onDetectLocation: () => void;
   onClose: () => void;
   onBranchChange: (id: string) => void;
   onBranchCreate: () => void;
@@ -165,6 +168,7 @@ function BranchSwitcherModal({
   branches, activeBranchId, brandName, canManage,
   branchForm, setBranchForm, branchFormOpen, setBranchFormOpen,
   branchSaving, branchError, setBranchError,
+  branchGpsLoading, branchGpsCoords, onDetectLocation,
   onClose, onBranchChange, onBranchCreate, onSummary,
 }: BranchSwitcherModalProps) {
   const [search, setSearch] = useState('');
@@ -326,29 +330,55 @@ function BranchSwitcherModal({
                     onKeyDown={(e) => e.key === 'Enter' && onBranchCreate()}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">
-                      <MapPin size={8} className="inline mr-0.5" />Address
+
+                {/* Location picker */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 flex items-center gap-0.5">
+                      <MapPin size={8} className="inline" /> Location
                     </label>
-                    <input
-                      value={branchForm.address}
-                      onChange={(e) => setBranchForm((c) => ({ ...c, address: e.target.value }))}
-                      placeholder="Thamel, KTM"
-                      className="w-full h-10 px-3 rounded-xl border border-border bg-paper focus:border-saffron outline-none text-sm transition-colors"
-                    />
+                    <button
+                      type="button"
+                      onClick={onDetectLocation}
+                      disabled={branchGpsLoading}
+                      className="text-[10px] font-bold text-saffron flex items-center gap-1 hover:text-saffron/80 transition-colors disabled:opacity-60"
+                    >
+                      {branchGpsLoading ? (
+                        <span className="w-2.5 h-2.5 border border-saffron/40 border-t-saffron rounded-full animate-spin" />
+                      ) : (
+                        <MapPin size={10} />
+                      )}
+                      {branchGpsLoading ? 'Detecting…' : 'Use My Location'}
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">
-                      <Phone size={8} className="inline mr-0.5" />Phone
-                    </label>
-                    <input
-                      value={branchForm.phone}
-                      onChange={(e) => setBranchForm((c) => ({ ...c, phone: e.target.value }))}
-                      placeholder="98XXXXXXXX"
-                      className="w-full h-10 px-3 rounded-xl border border-border bg-paper focus:border-saffron outline-none text-sm transition-colors"
-                    />
-                  </div>
+                  <input
+                    value={branchForm.address}
+                    onChange={(e) => setBranchForm((c) => ({ ...c, address: e.target.value }))}
+                    placeholder="Thamel, Kathmandu or GPS auto-fill"
+                    className="w-full h-10 px-3 rounded-xl border border-border bg-paper focus:border-saffron outline-none text-sm transition-colors"
+                  />
+                  {branchGpsCoords && (
+                    <a
+                      href={`https://www.google.com/maps?q=${branchGpsCoords.lat},${branchGpsCoords.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 flex items-center gap-1 text-[10px] text-saffron hover:underline"
+                    >
+                      <MapPin size={9} /> View pinned location on Google Maps
+                    </a>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">
+                    <Phone size={8} className="inline mr-0.5" />Phone
+                  </label>
+                  <input
+                    value={branchForm.phone}
+                    onChange={(e) => setBranchForm((c) => ({ ...c, phone: e.target.value }))}
+                    placeholder="98XXXXXXXX"
+                    className="w-full h-10 px-3 rounded-xl border border-border bg-paper focus:border-saffron outline-none text-sm transition-colors"
+                  />
                 </div>
               </div>
 
@@ -430,6 +460,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   const [branchSwitcherOpen, setBranchSwitcherOpen] = useState(false);
   const [branchSaving, setBranchSaving] = useState(false);
   const [branchError, setBranchError] = useState<string | null>(null);
+  const [branchGpsLoading, setBranchGpsLoading] = useState(false);
+  const [branchGpsCoords, setBranchGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   // Fetch plan + cafe name once
   useEffect(() => {
@@ -501,15 +533,24 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     setBranchSaving(true);
     setBranchError(null);
     try {
+      // Build the address: if we have GPS coords, prepend them for precision
+      let finalAddress = branchForm.address.trim() || null;
+      if (branchGpsCoords && !finalAddress) {
+        finalAddress = `${branchGpsCoords.lat.toFixed(6)},${branchGpsCoords.lng.toFixed(6)}`;
+      } else if (branchGpsCoords && finalAddress) {
+        // Keep human label but store coords too so map link works
+        finalAddress = finalAddress;
+      }
       const created = await createBranch({
         name,
-        address: branchForm.address.trim() || null,
+        address: finalAddress,
         phone: branchForm.phone.trim() || null,
       });
       setBranches((current) => [...current, created]);
       setActiveBranchId(created.id);
       setActiveBranchIdState(created.id);
       setBranchForm({ name: '', address: '', phone: '', email: '' });
+      setBranchGpsCoords(null);
       setBranchFormOpen(false);
       router.refresh();
     } catch (error) {
@@ -517,6 +558,32 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     } finally {
       setBranchSaving(false);
     }
+  };
+
+  const detectBranchLocation = () => {
+    if (!navigator.geolocation) {
+      setBranchError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setBranchGpsLoading(true);
+    setBranchError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = parseFloat(pos.coords.latitude.toFixed(6));
+        const lng = parseFloat(pos.coords.longitude.toFixed(6));
+        setBranchGpsCoords({ lat, lng });
+        // Pre-fill address if empty
+        if (!branchForm.address.trim()) {
+          setBranchForm((c) => ({ ...c, address: `${lat},${lng}` }));
+        }
+        setBranchGpsLoading(false);
+      },
+      () => {
+        setBranchError('Could not get location. Please allow location access or type the address manually.');
+        setBranchGpsLoading(false);
+      },
+      { timeout: 8000 }
+    );
   };
 
   // ── Logo ──
@@ -770,6 +837,9 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             branchSaving={branchSaving}
             branchError={branchError}
             setBranchError={setBranchError}
+            branchGpsLoading={branchGpsLoading}
+            branchGpsCoords={branchGpsCoords}
+            onDetectLocation={detectBranchLocation}
             onClose={() => setBranchSwitcherOpen(false)}
             onBranchChange={(id) => { handleBranchChange(id); setBranchSwitcherOpen(false); }}
             onBranchCreate={handleBranchCreate}

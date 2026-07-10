@@ -31,6 +31,32 @@ function generatePassword(): string {
   return Array.from({ length: 14 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }
 
+/** Renders a location string as a clickable Google Maps link.
+ *  If the string looks like "lat,lng" coordinates, links directly.
+ *  Otherwise, does a Maps text search.
+ */
+function LocationLink({ location }: { location: string }) {
+  const coordPattern = /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/;
+  const isCoords = coordPattern.test(location.trim());
+  const mapsUrl = isCoords
+    ? `https://www.google.com/maps?q=${encodeURIComponent(location.trim())}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
+
+  return (
+    <a
+      href={mapsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-start gap-2 text-saffron hover:text-saffron/80 hover:underline transition-colors group"
+      title={`Open in Google Maps: ${location}`}
+    >
+      <MapPin size={14} className="mt-0.5 shrink-0 text-saffron" />
+      <span className="text-xs leading-relaxed">{location}</span>
+      <ExternalLink size={11} className="mt-0.5 shrink-0 opacity-0 group-hover:opacity-60 transition-opacity" />
+    </a>
+  );
+}
+
 export default function SuperAdminCafesPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'pending' | 'history' | 'registered'>('pending');
@@ -360,7 +386,9 @@ export default function SuperAdminCafesPage() {
                       {request.whatsapp_number && <div className="flex items-center gap-2 mt-1"><MessageCircle size={14} />{request.whatsapp_number}</div>}
                     </td>
                     <td className="px-4 py-3 text-ink-soft min-w-40">
-                      {request.location ? <span className="inline-flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0" />{request.location}</span> : '-'}
+                      {request.location ? (
+                        <LocationLink location={request.location} />
+                      ) : '-'}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${planClass(request.requested_plan_tier)}`}>
