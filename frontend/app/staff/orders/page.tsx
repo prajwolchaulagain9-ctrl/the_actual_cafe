@@ -5,8 +5,8 @@ import {
   SendHorizontal, Trash2, MapPin, Clock, Bell,
 } from 'lucide-react';
 import {
-  listRecentOrders, updateOrderStatus, removeOrderItem, updateOrderItemQty,
-  type OrderResponse, type OrderStatus,
+  listRecentOrders, updateOrderStatus, removeOrderItem, updateOrderItemQty, updateOrderItemStatus,
+  type OrderResponse, type OrderStatus, type OrderItemStatus,
 } from '@/lib/services/orderService';
 import { Toast, type ToastType, StatusBadge, type BadgeStatus } from '@/components/shared';
 
@@ -114,6 +114,18 @@ export default function OrdersPage() {
       setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
     } catch {
       notify('Could not update quantity.', 'error');
+    } finally { setEditingItemId(null); }
+  };
+
+  const toggleItemServed = async (orderId: string, itemId: string, currentStatus: string) => {
+    setEditingItemId(itemId);
+    const nextStatus = currentStatus === 'served' ? 'ready' : 'served';
+    try {
+      const updated = await updateOrderItemStatus(orderId, itemId, nextStatus as OrderItemStatus);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+      notify(`Item marked ${nextStatus}`);
+    } catch {
+      notify('Could not update item status.', 'error');
     } finally { setEditingItemId(null); }
   };
 
@@ -283,9 +295,32 @@ export default function OrdersPage() {
                           </div>
                         ))
                       ) : (
-                        <p className="text-xs text-ink-soft leading-relaxed">
-                          {order.items.map((i) => `${i.quantity}× ${i.name_en ?? '?'}`).join(', ')}
-                        </p>
+                        <div className="space-y-1">
+                          {order.items.map((i) => {
+                            const isServed = i.status === 'served';
+                            return (
+                              <button
+                                key={i.id}
+                                onClick={() => toggleItemServed(order.id, i.id, i.status)}
+                                disabled={editingItemId === i.id || order.status === 'billed' || order.status === 'completed' || order.status === 'cancelled'}
+                                className={`w-full flex items-center justify-between text-left p-1.5 rounded-lg transition-colors border ${
+                                  isServed ? 'bg-forest/5 border-forest/20 text-forest' : 'bg-paper border-transparent hover:bg-paper-dark text-ink-soft'
+                                }`}
+                              >
+                                <span className={`text-sm ${isServed ? 'line-through opacity-80' : 'font-medium'}`}>
+                                  {i.quantity}× {i.name_en ?? '?'}
+                                </span>
+                                {editingItemId === i.id ? (
+                                  <Loader2 size={14} className="animate-spin text-ink-soft" />
+                                ) : isServed ? (
+                                  <CheckCircle2 size={16} className="text-forest shrink-0" />
+                                ) : (
+                                  <div className="w-4 h-4 rounded-full border border-border bg-paper-dark shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
 

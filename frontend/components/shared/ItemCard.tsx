@@ -14,6 +14,7 @@ export interface Item {
   category: string;
   /** Preparation time in minutes from the backend menu item. */
   preparationTimeMins?: number;
+  isFeatured?: boolean;
 }
 
 interface ItemCardProps {
@@ -66,7 +67,14 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
           <Image src={item.image} alt={item.name} fill sizes="120px" className="object-cover" />
         </div>
         <div className="p-3 flex flex-col flex-1 min-w-0">
-          <h3 className="font-fraunces text-base font-semibold text-ink line-clamp-1 leading-snug">{item.name}</h3>
+          <div className="flex items-start justify-between gap-1">
+            <h3 className="font-fraunces text-base font-semibold text-ink line-clamp-1 leading-snug">{item.name}</h3>
+            {item.isFeatured && (
+              <span className="shrink-0 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest bg-saffron text-white shadow-sm mt-0.5">
+                Featured
+              </span>
+            )}
+          </div>
           <p className="font-dm-sans text-xs text-ink-soft line-clamp-2 mt-1 mb-2">{item.description}</p>
           
           <div className="mt-auto flex items-center justify-between">
