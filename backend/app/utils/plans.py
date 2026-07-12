@@ -33,6 +33,9 @@ def ensure_aware(value: datetime) -> datetime:
 def trial_expires_at() -> datetime:
     return utc_now() + timedelta(days=TRIAL_DAYS)
 
+def paid_expires_at() -> datetime:
+    return utc_now() + timedelta(days=30)
+
 
 def days_remaining(expires_at: datetime | None) -> int | None:
     if expires_at is None:

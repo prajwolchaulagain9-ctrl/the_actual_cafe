@@ -39,7 +39,7 @@ from app.services.email import send_cafe_approval_email, send_cafe_rejection_ema
 from app.utils.audit import write_audit_log
 from app.utils.urls import get_public_frontend_origin
 from app.utils.background import fire_and_forget
-from app.utils.plans import days_remaining, extend_plan, sync_plan_status, trial_expires_at, PLAN_TIERS
+from app.utils.plans import days_remaining, extend_plan, sync_plan_status, trial_expires_at, paid_expires_at, PLAN_TIERS
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -117,7 +117,7 @@ async def approve_cafe_request(
             admin_login_token=admin_login_token,
             is_active=True,
             plan_tier=cafe_request.requested_plan_tier,
-            plan_expires_at=trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else None,
+            plan_expires_at=trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else paid_expires_at(),
         )
         db.add(cafe)
         await db.flush()
@@ -147,7 +147,7 @@ async def approve_cafe_request(
             owner_phone=cafe_request.owner_phone,
         )
         cafe.plan_tier = cafe_request.requested_plan_tier
-        cafe.plan_expires_at = trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else None
+        cafe.plan_expires_at = trial_expires_at() if cafe_request.requested_plan_tier == 'trial' else paid_expires_at()
         cafe.is_active = True
     cafe_request.status = CafeRequestStatus.approved
     cafe_request.reviewed_by = current_user.id
