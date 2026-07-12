@@ -5,7 +5,7 @@ import {
   AlertTriangle, Building2, CheckCircle2, Clock, Loader2, RefreshCw,
   Search, WalletCards, XCircle, Zap,
 } from 'lucide-react';
-import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
+import { listCafes, rechargeCafe, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
 import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel, money } from '@/lib/display';
 
@@ -27,6 +27,9 @@ export default function SubscriptionsPage() {
   const [search, setSearch] = useState('');
   const [filterTier, setFilterTier] = useState('');
   const [managingCafe, setManagingCafe] = useState<CafeListItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkResult, setBulkResult] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -39,6 +42,23 @@ export default function SubscriptionsPage() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const handleBulkExtend = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkLoading(true);
+    setBulkResult(null);
+    let ok = 0; let fail = 0;
+    for (const id of selectedIds) {
+      try {
+        const updated = await rechargeCafe(id, { days: 30 });
+        setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
+        ok++;
+      } catch { fail++; }
+    }
+    setBulkLoading(false);
+    setSelectedIds(new Set());
+    setBulkResult(fail === 0 ? `Extended ${ok} cafe${ok > 1 ? 's' : ''} by 30 days.` : `${ok} extended, ${fail} failed.`);
+  };
 
   const sorted = useMemo(
     () => [...cafes].sort((a, b) => (a.days_remaining ?? 0) - (b.days_remaining ?? 0)),
@@ -170,6 +190,33 @@ export default function SubscriptionsPage() {
           </div>
         </div>
 
+        {bulkResult && (
+          <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-jakarta ${bulkResult.includes('failed') ? 'border-crimson/20 bg-crimson-light text-crimson' : 'border-forest/20 bg-forest/5 text-forest'}`}>
+            <CheckCircle2 size={15} /> {bulkResult}
+            <button onClick={() => setBulkResult(null)} className="ml-auto text-xs underline">Dismiss</button>
+          </div>
+        )}
+
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-saffron/30 bg-saffron/5">
+            <span className="text-sm font-semibold text-ink font-jakarta">{selectedIds.size} selected</span>
+            <button
+              onClick={handleBulkExtend}
+              disabled={bulkLoading}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-forest text-white text-xs font-semibold hover:bg-forest-dark transition-colors disabled:opacity-60"
+            >
+              {bulkLoading ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
+              Extend by 30 days
+            </button>
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              className="text-xs text-ink-soft hover:text-ink underline transition-colors"
+            >
+              Clear selection
+            </button>
+          </div>
+        )}
+
         {/* Table */}
         {loading ? (
           <div className="py-20 flex justify-center text-saffron"><Loader2 size={26} className="animate-spin" /></div>
@@ -185,6 +232,14 @@ export default function SubscriptionsPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="bg-paper-dark border-b border-border">
                     <tr>
+                      <th className="px-4 py-3 w-10">
+                        <input
+                          type="checkbox"
+                          checked={filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id))}
+                          onChange={(e) => setSelectedIds(e.target.checked ? new Set(filtered.map((c) => c.id)) : new Set())}
+                          className="rounded border-border"
+                        />
+                      </th>
                       {['Cafe', 'Owner', 'Tier', 'Status', 'Expires', 'Days Left', 'Actions'].map((h) => (
                         <th key={h} className="px-4 py-3 font-semibold text-ink-soft text-xs uppercase tracking-wider">{h}</th>
                       ))}
@@ -193,8 +248,21 @@ export default function SubscriptionsPage() {
                   <tbody className="divide-y divide-border">
                     {filtered.map((cafe) => {
                       const urg = urgencyLabel(cafe.days_remaining);
+                      const checked = selectedIds.has(cafe.id);
                       return (
-                        <tr key={cafe.id} className={`transition-colors hover:bg-paper-dark/40 ${urg.rowCls}`}>
+                        <tr key={cafe.id} className={`transition-colors hover:bg-paper-dark/40 ${urg.rowCls} ${checked ? 'bg-saffron/5' : ''}`}>
+                          <td className="px-4 py-3">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                e.target.checked ? next.add(cafe.id) : next.delete(cafe.id);
+                                return next;
+                              })}
+                              className="rounded border-border"
+                            />
+                          </td>
                           <td className="px-4 py-3">
                             <p className="font-semibold text-ink">{cafe.name}</p>
                             <p className="text-xs text-ink-soft font-mono">{cafe.slug}</p>

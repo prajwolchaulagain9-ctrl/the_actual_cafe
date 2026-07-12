@@ -20,6 +20,7 @@ import {
   type StaffReportRow,
   exportReport,
 } from '@/lib/services/reportService';
+import { fetchAllItems, fetchCategories, type MenuItem, type Category } from '@/lib/services/menuService';
 import { downloadTextFile, printHtmlDocument } from '@/lib/export';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -104,6 +105,9 @@ function AnalyticsContent() {
   const [hourly, setHourly] = useState<HourlyReportRow[]>([]);
   const [staff, setStaff] = useState<StaffReportRow[]>([]);
   const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
+  const [prevItems, setPrevItems] = useState<ItemReportRow[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   const load = useCallback(async (days: number) => {
     setLoading(true);
@@ -115,24 +119,30 @@ function AnalyticsContent() {
     const previousWindow = { date_from: prevFrom.toISOString(), date_to: previousTo.toISOString() };
 
     try {
-      const [sum, prevSum, daily, pays, itms, hourlyData, staffData, reviews] = await Promise.all([
+      const [sum, prevSum, daily, pays, itms, prevItms, hourlyData, staffData, reviews, menuItms, cats] = await Promise.all([
         getReportSummary(currentWindow),
         getReportSummary(previousWindow),
         getDailyTrend(days, currentWindow),
         getPaymentReport(currentWindow),
         getItemReport(currentWindow),
+        getItemReport(previousWindow),
         getHourlyHeatmap(currentWindow),
         getStaffReport(currentWindow),
         getReviewStats(currentWindow).catch(() => null),
+        fetchAllItems().catch(() => [] as MenuItem[]),
+        fetchCategories().catch(() => [] as Category[]),
       ]);
       setSummary(sum);
       setPrevSummary(prevSum);
       setDailyRaw(daily);
       setPayments(pays);
       setItems(itms);
+      setPrevItems(prevItms);
       setHourly(hourlyData);
       setStaff(staffData);
       setReviewStats(reviews);
+      setMenuItems(menuItms);
+      setCategories(cats);
       setLoadError(null);
     } catch {
       setLoadError('Could not load analytics. Please try again.');
@@ -181,6 +191,29 @@ function AnalyticsContent() {
   const avgOrder = money(summary?.avg_order_value ?? 0);
   const prevAvgOrder = money(prevSummary?.avg_order_value ?? 0);
   const totalItemsSold = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
+  const prevItemsSold = useMemo(() => prevItems.reduce((s, i) => s + i.quantity, 0), [prevItems]);
+
+  const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dowData = useMemo(() => {
+    const buckets = DOW_LABELS.map((day) => ({ day, orders: 0 }));
+    dailyFilled.forEach((r) => { buckets[new Date(r.day).getDay()].orders += r.orders; });
+    return buckets;
+  }, [dailyFilled]);
+
+  const categoryRevenue = useMemo(() => {
+    if (!menuItems.length || !categories.length) return [];
+    const catMap = new Map(categories.map((c) => [c.id, c.name_en]));
+    const itemCatMap = new Map(menuItems.map((m) => [m.id, m.category_id]));
+    const buckets = new Map<string, { name: string; total: number }>();
+    items.forEach((row) => {
+      const catId = itemCatMap.get(row.menu_item_id) ?? '__other__';
+      const catName = catMap.get(catId) ?? 'Other';
+      const existing = buckets.get(catId);
+      if (existing) { existing.total += money(row.total); }
+      else { buckets.set(catId, { name: catName, total: money(row.total) }); }
+    });
+    return [...buckets.values()].sort((a, b) => b.total - a.total);
+  }, [items, menuItems, categories]);
 
   function delta(current: number, prev: number): string | null {
     if (prev === 0) return current > 0 ? '+100%' : null;
@@ -280,8 +313,8 @@ function AnalyticsContent() {
               {
                 label: 'Items Sold', value: <p className="text-2xl font-bold text-ink">{totalItemsSold.toLocaleString()}</p>,
                 icon: Package, bg: 'bg-crimson/10', color: 'text-crimson', border: 'border-l-crimson',
-                d: null, dc: 'text-ink-soft',
-                sub: 'Total quantity sold',
+                d: delta(totalItemsSold, prevItemsSold), dc: deltaClass(totalItemsSold, prevItemsSold),
+                sub: 'vs previous period',
               },
             ].map((card) => (
               <div key={card.label}
@@ -407,6 +440,21 @@ function AnalyticsContent() {
             </Section>
           </div>
 
+          {/* Day-of-Week Breakdown */}
+          <Section title="Busiest Days of the Week" sub="Total orders aggregated by day of week" icon={Calendar}>
+            <div className="h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dowData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E5E7EB" />
+                  <XAxis type="number" tick={{ fill: '#9CA3AF', fontSize: 11 }} allowDecimals={false} />
+                  <YAxis type="category" dataKey="day" tick={{ fill: '#6B7280', fontSize: 12 }} width={32} />
+                  <Tooltip formatter={(v) => [v, 'Orders']} />
+                  <Bar dataKey="orders" fill="#8B5CF6" radius={[0, 3, 3, 0]} maxBarSize={20} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Section>
+
           {/* Top Menu Items */}
           <Section title="Top Menu Items by Revenue" sub="Best-performing items in the selected period" icon={Package}>
             {topItems.length > 0 ? (
@@ -437,6 +485,48 @@ function AnalyticsContent() {
             )}
           </Section>
 
+          {/* Revenue by Category */}
+          {categoryRevenue.length > 0 && (
+            <Section title="Revenue by Category" sub="Revenue split across menu categories" icon={Package}>
+              <div className="flex flex-col md:flex-row items-start gap-5">
+                <div className="shrink-0 mx-auto md:mx-0">
+                  <PieChart width={160} height={160}>
+                    <Pie data={categoryRevenue} dataKey="total" nameKey="name" cx={75} cy={75} innerRadius={48} outerRadius={72} paddingAngle={3} stroke="none">
+                      {categoryRevenue.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v) => [`Rs ${Number(v).toLocaleString()}`, 'Revenue']} />
+                  </PieChart>
+                </div>
+                <div className="flex-1 space-y-2.5 min-w-0">
+                  {categoryRevenue.map((cat, i) => {
+                    const totalCatRev = categoryRevenue.reduce((s, c) => s + c.total, 0);
+                    const pct = totalCatRev > 0 ? Math.round((cat.total / totalCatRev) * 100) : 0;
+                    const fillColor = PIE_COLORS[i % PIE_COLORS.length];
+                    return (
+                      <div key={cat.name}>
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: fillColor }} />
+                            <span className="text-sm font-semibold text-ink">{cat.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-ink-soft">{pct}%</span>
+                            <PriceTag amount={cat.total} size="sm" />
+                          </div>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-paper-dark overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: fillColor }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </Section>
+          )}
+
           {/* Staff Performance + Reviews */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
@@ -458,6 +548,7 @@ function AnalyticsContent() {
                             <div className="flex items-center gap-3 shrink-0 ml-3">
                               <span className="text-xs text-ink-soft">{member.orders} orders</span>
                               <PriceTag amount={money(member.total)} size="sm" />
+                              <span className="text-xs text-ink-soft hidden sm:inline">avg Rs.{Math.round(member.orders > 0 ? money(member.total) / member.orders : 0).toLocaleString()}</span>
                             </div>
                           </div>
                           <div className="h-1.5 rounded-full bg-paper-dark overflow-hidden">

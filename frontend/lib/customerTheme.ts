@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 export type CustomerThemePreset = string;
-export type CustomerThemeFont = 'fraunces-satoshi' | 'sora' | 'inter' | 'dm-sans' | 'jakarta' | 'devanagari';
+export type CustomerThemeFont = 'fraunces-satoshi' | 'sora' | 'nunito' | 'dm-sans' | 'jakarta' | 'playfair' | 'devanagari';
 export type CustomerThemeLayout = 'hero-grid' | 'compact-list' | 'visual-cards';
 export type CustomerThemeRadius = 'soft' | 'rounded' | 'square';
 export type CustomerThemeDensity = 'comfortable' | 'compact' | 'spacious';
@@ -86,37 +86,38 @@ function makePreset(
 
 export const CUSTOMER_THEME_PRESETS: CustomerThemePresetOption[] = [
   makePreset('classic', 'Classic', 'Warm cafe styling with a familiar menu layout.', { font: 'fraunces-satoshi', layout: 'hero-grid', primary: '#92400E', accent: '#F59E0B', background: '#FFFBF3', surface: '#FFFFFF', text: '#1C1208', radius: 'rounded', density: 'comfortable' }),
-  makePreset('modern', 'Modern', 'Clean cards, crisp type, and a calmer palette.', { font: 'inter', layout: 'compact-list', primary: '#14532D', accent: '#0EA5E9', background: '#F8FAFC', surface: '#FFFFFF', text: '#0F172A', radius: 'soft', density: 'compact' }),
+  makePreset('modern', 'Modern', 'Clean cards, crisp type, and a calmer palette.', { font: 'nunito', layout: 'compact-list', primary: '#14532D', accent: '#0EA5E9', background: '#F8FAFC', surface: '#FFFFFF', text: '#0F172A', radius: 'soft', density: 'compact' }),
   makePreset('bold', 'Bold', 'Larger imagery and stronger contrast for visual menus.', { font: 'sora', layout: 'visual-cards', primary: '#7C2D12', accent: '#DC2626', background: '#FFF7ED', surface: '#FFFFFF', text: '#1F130A', radius: 'rounded', density: 'spacious' }),
-  makePreset('himalayan', 'Himalayan', 'Cool mountain blues with bright saffron actions.', { font: 'inter', layout: 'hero-grid', primary: '#075985', accent: '#F59E0B', background: '#F0F9FF', surface: '#FFFFFF', text: '#0C2438', radius: 'rounded', density: 'comfortable' }),
+  makePreset('himalayan', 'Himalayan', 'Cool mountain blues with bright saffron actions.', { font: 'nunito', layout: 'hero-grid', primary: '#075985', accent: '#F59E0B', background: '#F0F9FF', surface: '#FFFFFF', text: '#0C2438', radius: 'rounded', density: 'comfortable' }),
   makePreset('newari', 'Newari', 'Brick, gold, and festival warmth.', { font: 'fraunces-satoshi', layout: 'visual-cards', primary: '#7F1D1D', accent: '#D97706', background: '#FFF7ED', surface: '#FFFBEB', text: '#2B1308', radius: 'rounded', density: 'comfortable' }),
   makePreset('matcha', 'Matcha', 'Fresh green tones for tea and bakery menus.', { font: 'sora', layout: 'compact-list', primary: '#3F6212', accent: '#84CC16', background: '#F7FEE7', surface: '#FFFFFF', text: '#1A2E05', radius: 'soft', density: 'compact' }),
   makePreset('espresso', 'Espresso', 'Dark roast styling with cream surfaces.', { font: 'fraunces-satoshi', layout: 'hero-grid', primary: '#3B1F12', accent: '#B45309', background: '#F5EFE7', surface: '#FFFCF7', text: '#1C1208', radius: 'rounded', density: 'comfortable' }),
-  makePreset('midnight', 'Midnight', 'Premium dark mood for evening cafes.', { font: 'inter', layout: 'visual-cards', primary: '#111827', accent: '#FBBF24', background: '#0F172A', surface: '#1F2937', text: '#F8FAFC', radius: 'soft', density: 'comfortable' }),
+  makePreset('midnight', 'Midnight', 'Premium dark mood for evening cafes.', { font: 'dm-sans', layout: 'visual-cards', primary: '#111827', accent: '#FBBF24', background: '#0F172A', surface: '#1F2937', text: '#F8FAFC', radius: 'soft', density: 'comfortable' }),
   makePreset('rose', 'Rose', 'Soft rose palette for dessert shops.', { font: 'fraunces-satoshi', layout: 'visual-cards', primary: '#9F1239', accent: '#FB7185', background: '#FFF1F2', surface: '#FFFFFF', text: '#3B0713', radius: 'rounded', density: 'spacious' }),
-  makePreset('mint', 'Mint', 'Light mint and teal for fresh modern menus.', { font: 'inter', layout: 'compact-list', primary: '#0F766E', accent: '#2DD4BF', background: '#ECFDF5', surface: '#FFFFFF', text: '#042F2E', radius: 'soft', density: 'compact' }),
+  makePreset('mint', 'Mint', 'Light mint and teal for fresh modern menus.', { font: 'nunito', layout: 'compact-list', primary: '#0F766E', accent: '#2DD4BF', background: '#ECFDF5', surface: '#FFFFFF', text: '#042F2E', radius: 'soft', density: 'compact' }),
   makePreset('sunset', 'Sunset', 'Orange and coral for casual food spots.', { font: 'sora', layout: 'hero-grid', primary: '#C2410C', accent: '#FB7185', background: '#FFF7ED', surface: '#FFFFFF', text: '#431407', radius: 'rounded', density: 'comfortable' }),
   makePreset('royal', 'Royal', 'Deep indigo with gold accents.', { font: 'fraunces-satoshi', layout: 'visual-cards', primary: '#3730A3', accent: '#F59E0B', background: '#EEF2FF', surface: '#FFFFFF', text: '#111827', radius: 'rounded', density: 'comfortable' }),
-  makePreset('minimal', 'Minimal', 'Monochrome, quiet, and fast to scan.', { font: 'inter', layout: 'compact-list', primary: '#18181B', accent: '#52525B', background: '#FAFAFA', surface: '#FFFFFF', text: '#18181B', radius: 'square', density: 'compact' }),
+  makePreset('minimal', 'Minimal', 'Monochrome, quiet, and fast to scan.', { font: 'dm-sans', layout: 'compact-list', primary: '#18181B', accent: '#52525B', background: '#FAFAFA', surface: '#FFFFFF', text: '#18181B', radius: 'square', density: 'compact' }),
   makePreset('candy', 'Candy', 'Playful pink and sky blue.', { font: 'sora', layout: 'visual-cards', primary: '#BE185D', accent: '#38BDF8', background: '#FDF2F8', surface: '#FFFFFF', text: '#3B0764', radius: 'rounded', density: 'spacious' }),
   makePreset('forest', 'Forest', 'Grounded greens for organic cafes.', { font: 'fraunces-satoshi', layout: 'hero-grid', primary: '#166534', accent: '#CA8A04', background: '#F0FDF4', surface: '#FFFFFF', text: '#052E16', radius: 'soft', density: 'comfortable' }),
-  makePreset('ocean', 'Ocean', 'Blue and aqua for a clean coastal feel.', { font: 'inter', layout: 'hero-grid', primary: '#0369A1', accent: '#06B6D4', background: '#ECFEFF', surface: '#FFFFFF', text: '#082F49', radius: 'soft', density: 'comfortable' }),
+  makePreset('ocean', 'Ocean', 'Blue and aqua for a clean coastal feel.', { font: 'dm-sans', layout: 'hero-grid', primary: '#0369A1', accent: '#06B6D4', background: '#ECFEFF', surface: '#FFFFFF', text: '#082F49', radius: 'soft', density: 'comfortable' }),
   makePreset('lavender', 'Lavender', 'Calm violet tones for lounges.', { font: 'fraunces-satoshi', layout: 'visual-cards', primary: '#6D28D9', accent: '#A78BFA', background: '#F5F3FF', surface: '#FFFFFF', text: '#2E1065', radius: 'rounded', density: 'spacious' }),
   makePreset('copper', 'Copper', 'Copper and charcoal for artisan brands.', { font: 'sora', layout: 'hero-grid', primary: '#78350F', accent: '#EA580C', background: '#FFFBEB', surface: '#FFFFFF', text: '#1C1917', radius: 'soft', density: 'comfortable' }),
   makePreset('paper', 'Paper', 'Editorial cream surface with ink accents.', { font: 'fraunces-satoshi', layout: 'compact-list', primary: '#44403C', accent: '#D97706', background: '#FAF7F0', surface: '#FFFDF8', text: '#292524', radius: 'square', density: 'comfortable' }),
   makePreset('neon', 'Neon', 'High-energy dark style for late-night menus.', { font: 'sora', layout: 'visual-cards', primary: '#0F172A', accent: '#22D3EE', background: '#020617', surface: '#111827', text: '#F8FAFC', radius: 'soft', density: 'compact' }),
   makePreset('terracotta', 'Terracotta', 'Earthy warm palette for homestyle cafes.', { font: 'fraunces-satoshi', layout: 'hero-grid', primary: '#9A3412', accent: '#65A30D', background: '#FFF7ED', surface: '#FFFBEB', text: '#431407', radius: 'rounded', density: 'comfortable' }),
-  makePreset('mono-luxe', 'Mono Luxe', 'Black, white, and gold for premium cafes.', { font: 'inter', layout: 'visual-cards', primary: '#09090B', accent: '#D4AF37', background: '#F8F8F6', surface: '#FFFFFF', text: '#09090B', radius: 'soft', density: 'spacious' }),
+  makePreset('mono-luxe', 'Mono Luxe', 'Black, white, and gold for premium cafes.', { font: 'playfair', layout: 'visual-cards', primary: '#09090B', accent: '#D4AF37', background: '#F8F8F6', surface: '#FFFFFF', text: '#09090B', radius: 'soft', density: 'spacious' }),
   makePreset('bubble', 'Bubble Tea', 'Bright teal and purple for drink menus.', { font: 'sora', layout: 'visual-cards', primary: '#7E22CE', accent: '#14B8A6', background: '#F0FDFA', surface: '#FFFFFF', text: '#2E1065', radius: 'rounded', density: 'spacious' }),
 ];
 
-export const CUSTOMER_THEME_FONTS: { value: CustomerThemeFont; label: string }[] = [
-  { value: 'fraunces-satoshi', label: 'Fraunces + Satoshi' },
-  { value: 'sora', label: 'Sora' },
-  { value: 'inter', label: 'Inter' },
-  { value: 'dm-sans', label: 'DM Sans' },
-  { value: 'jakarta', label: 'Plus Jakarta Sans' },
-  { value: 'devanagari', label: 'Devanagari' },
+export const CUSTOMER_THEME_FONTS: { value: CustomerThemeFont; label: string; description: string }[] = [
+  { value: 'fraunces-satoshi', label: 'Fraunces + Satoshi', description: 'Editorial serif headlines with clean body text' },
+  { value: 'playfair', label: 'Playfair Display', description: 'Elegant high-contrast serif for premium brands' },
+  { value: 'sora', label: 'Sora', description: 'Geometric sans — crisp and modern' },
+  { value: 'nunito', label: 'Nunito', description: 'Rounded friendly sans — warm and approachable' },
+  { value: 'dm-sans', label: 'DM Sans', description: 'Neutral professional sans for clean layouts' },
+  { value: 'jakarta', label: 'Plus Jakarta Sans', description: 'Contemporary sans with subtle character' },
+  { value: 'devanagari', label: 'Devanagari', description: 'Noto Sans — full Nepali script support' },
 ];
 
 export const CUSTOMER_THEME_LAYOUTS: { value: CustomerThemeLayout; label: string; description: string }[] = [
@@ -199,6 +200,24 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
   };
 }
 
+function toLinearChannel(c: number): number {
+  const n = c / 255;
+  return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+}
+
+export function hexToRelativeLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  return 0.2126 * toLinearChannel(r) + 0.7152 * toLinearChannel(g) + 0.0722 * toLinearChannel(b);
+}
+
+export function contrastRatio(hex1: string, hex2: string): number {
+  const l1 = hexToRelativeLuminance(hex1);
+  const l2 = hexToRelativeLuminance(hex2);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 function rgba(hex: string, alpha: number): string {
   const { r, g, b } = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -241,9 +260,10 @@ export function customerThemeStyle(theme?: Partial<CustomerTheme> | null): CSSPr
 
 export function customerThemeFontClass(font: CustomerThemeFont): string {
   if (font === 'sora') return 'font-sora';
-  if (font === 'inter') return 'font-sans';
+  if (font === 'nunito') return 'font-nunito';
   if (font === 'dm-sans') return 'font-dm-sans';
   if (font === 'jakarta') return 'font-jakarta';
+  if (font === 'playfair') return 'font-playfair';
   if (font === 'devanagari') return 'font-devanagari';
   return 'font-satoshi';
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, Save, Sparkles, Eye, Palette, MessageSquare, Type, Smartphone } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Loader2, Save, Sparkles, Eye, Palette, MessageSquare, Type, Smartphone, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Toast, type ToastType } from '@/components/shared';
 import { getCafeProfile, updateCafeProfile, type CafeProfile, type CafeProfilePayload } from '@/lib/services/cafeService';
 import { canUseFeature } from '@/lib/planFeatures';
 import { usePlanContext } from '@/contexts/PlanContext';
@@ -19,6 +20,7 @@ import {
   customerThemeStyle,
   normalizeCustomerTheme,
   presetTheme,
+  contrastRatio,
   type CustomerTheme,
 } from '@/lib/customerTheme';
 
@@ -110,7 +112,7 @@ function CustomerViewPreview({
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
               
               {theme.show_logo_badge && logoUrl && (
-                <div className={`absolute top-10 left-5 h-12 w-12 overflow-hidden border-2 border-white bg-white shadow-sm ${radiusClass}`}>
+                <div className={`absolute top-10 left-5 h-12 w-12 overflow-hidden border border-white/60 bg-white/80 backdrop-blur-sm shadow-lg ${radiusClass}`}>
                   <Image src={logoUrl} alt="Cafe logo" fill className="object-contain p-1" sizes="48px" />
                 </div>
               )}
@@ -120,10 +122,10 @@ function CustomerViewPreview({
                   <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/80 mb-1">{theme.menu_label}</p>
                 )}
                 {theme.hero_title && (
-                  <h3 className="font-fraunces text-2xl font-bold leading-tight">{theme.hero_title}</h3>
+                  <h3 className={`${customerThemeFontClass(theme.font)} text-2xl font-bold leading-tight`}>{theme.hero_title}</h3>
                 )}
                 {theme.hero_subtitle && (
-                  <p className="mt-1.5 text-xs text-white/90 leading-relaxed line-clamp-2">{theme.hero_subtitle}</p>
+                  <p className="mt-1.5 text-xs text-white/90 leading-relaxed">{theme.hero_subtitle}</p>
                 )}
               </div>
             </div>
@@ -186,6 +188,8 @@ export default function CustomerViewPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
+  const savedTheme = useRef<CustomerTheme>(DEFAULT_CUSTOMER_THEME);
   const [form, setForm] = useState<CafeProfilePayload>({
     name: '',
     address: '',
@@ -198,6 +202,8 @@ export default function CustomerViewPage() {
   useEffect(() => {
     getCafeProfile()
       .then((profile: CafeProfile) => {
+        const loadedTheme = normalizeCustomerTheme(profile.customer_theme);
+        savedTheme.current = loadedTheme;
         setForm({
           name: profile.name || '',
           address: profile.address || '',
@@ -207,13 +213,35 @@ export default function CustomerViewPage() {
           image_url: profile.image_url || undefined,
           image_public_id: profile.image_public_id || undefined,
           logo_url: profile.logo_url || undefined,
-          customer_theme: normalizeCustomerTheme(profile.customer_theme),
+          customer_theme: loadedTheme,
         });
       })
       .finally(() => setLoading(false));
   }, []);
 
   const theme = normalizeCustomerTheme(form.customer_theme);
+
+  const hasUnsavedChanges = !loading && JSON.stringify(theme) !== JSON.stringify(savedTheme.current);
+
+  const contrastWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    try {
+      if (contrastRatio(theme.text, theme.background) < 3.0) {
+        warnings.push('Text vs Background contrast is very low — text may be hard to read.');
+      }
+      if (contrastRatio(theme.primary, theme.background) < 2.0) {
+        warnings.push('Primary color blends into the background — buttons may be invisible.');
+      }
+    } catch { /* ignore invalid hex */ }
+    return warnings;
+  }, [theme.text, theme.background, theme.primary]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedChanges]);
 
   const updateTheme = (patch: Partial<CustomerTheme>) => {
     setForm((current) => ({
@@ -229,11 +257,17 @@ export default function CustomerViewPage() {
     try {
       const payload = canCustomizeTheme ? form : { ...form, customer_theme: undefined };
       await updateCafeProfile(payload);
+      savedTheme.current = normalizeCustomerTheme(form.customer_theme);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2500);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleReset = () => {
+    updateTheme(DEFAULT_CUSTOMER_THEME);
+    setToast({ msg: 'Theme reset to defaults.', type: 'success' });
   };
 
   if (loading) {
@@ -279,6 +313,11 @@ export default function CustomerViewPage() {
         </div>
         <div className="hidden lg:flex items-center gap-3">
           {saved && <span className="text-xs font-bold text-forest uppercase tracking-widest">Changes Saved</span>}
+          {hasUnsavedChanges && !saved && (
+            <span className="text-xs font-semibold text-turmeric flex items-center gap-1">
+              <AlertTriangle size={12} /> Unsaved changes
+            </span>
+          )}
           <button onClick={submit} disabled={saving} className="bg-ink hover:bg-ink/90 text-white rounded-xl px-5 py-2.5 text-sm font-bold transition-all flex items-center gap-2 disabled:opacity-60 shadow-md hover:shadow-lg hover:-translate-y-0.5">
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             {saving ? 'Publishing...' : 'Publish changes'}
@@ -293,7 +332,10 @@ export default function CustomerViewPage() {
           <section className="bg-paper rounded-3xl border border-border shadow-card overflow-hidden">
             <div className="px-6 py-5 border-b border-border flex items-center gap-2 bg-paper-dark/20">
               <Sparkles size={18} className="text-saffron" />
-              <h2 className="font-bold text-ink text-base">Brand Identity</h2>
+              <h2 className="font-bold text-ink text-base flex-1">Brand Identity</h2>
+              <button type="button" onClick={handleReset} className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors px-2 py-1 rounded-lg hover:bg-paper-dark">
+                <RotateCcw size={12} /> Reset
+              </button>
             </div>
             <div className="p-6 space-y-6">
               
@@ -348,13 +390,33 @@ export default function CustomerViewPage() {
                 </div>
               </div>
 
+              {contrastWarnings.length > 0 && (
+                <div className="rounded-xl border border-turmeric/30 bg-turmeric/10 px-4 py-3 space-y-1">
+                  {contrastWarnings.map((w) => (
+                    <p key={w} className="text-xs text-ink flex items-start gap-1.5">
+                      <AlertTriangle size={12} className="text-turmeric mt-0.5 shrink-0" /> {w}
+                    </p>
+                  ))}
+                </div>
+              )}
+
               {/* Typography & Structure */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <label className="block">
+                <label className="block sm:col-span-2">
                   <Label>Typography</Label>
-                  <select value={theme.font} onChange={(e) => updateTheme({ font: e.target.value as CustomerTheme['font'], preset: 'custom' })} className="h-11 w-full rounded-xl border border-border bg-paper px-3 text-sm font-medium outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all">
-                    {CUSTOMER_THEME_FONTS.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
-                  </select>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
+                    {CUSTOMER_THEME_FONTS.map((font) => (
+                      <button
+                        key={font.value}
+                        type="button"
+                        onClick={() => updateTheme({ font: font.value, preset: 'custom' })}
+                        className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-all ${theme.font === font.value ? 'border-saffron bg-saffron/5 ring-1 ring-saffron' : 'border-border bg-paper hover:border-saffron/50'}`}
+                      >
+                        <span className="text-sm font-semibold text-ink leading-none">{font.label}</span>
+                        <span className="text-[10px] text-ink-soft leading-snug">{font.description}</span>
+                      </button>
+                    ))}
+                  </div>
                 </label>
                 <label className="block">
                   <Label>Card Layout</Label>
@@ -452,14 +514,18 @@ export default function CustomerViewPage() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper/90 backdrop-blur border-t border-border px-5 py-4 flex items-center justify-between gap-3 shadow-[0_-4px_24px_rgba(0,0,0,0.05)]">
         {saved ? (
           <span className="text-xs font-bold uppercase tracking-widest text-forest">Changes Saved</span>
+        ) : hasUnsavedChanges ? (
+          <span className="text-xs font-semibold text-turmeric flex items-center gap-1"><AlertTriangle size={11} /> Unsaved changes</span>
         ) : (
-          <span className="text-xs font-semibold text-ink-soft">Unsaved changes</span>
+          <span className="text-xs font-semibold text-ink-soft">No changes</span>
         )}
         <button onClick={submit} disabled={saving} className="bg-ink hover:bg-ink/90 text-white rounded-xl px-6 py-3 font-bold transition-all flex items-center gap-2 disabled:opacity-60 shadow-lg">
           {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
           {saving ? 'Publishing...' : 'Publish'}
         </button>
       </div>
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 
     </div>
   );

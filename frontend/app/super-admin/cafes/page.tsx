@@ -66,6 +66,9 @@ export default function SuperAdminCafesPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cafeSearch, setCafeSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'inactive'>('all');
+  const [planFilter, setPlanFilter] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'name' | 'expiry' | 'plan'>('newest');
 
   // Approve modal
   const [approveTarget, setApproveTarget] = useState<CafeRequest | null>(null);
@@ -112,15 +115,28 @@ export default function SuperAdminCafesPage() {
     return requests.filter((r) => r.status !== 'pending');
   }, [activeTab, requests]);
 
+  const availablePlans = useMemo(() => {
+    const seen = new Set<string>();
+    cafes.forEach((c) => { if (c.plan_tier) seen.add(c.plan_tier); });
+    return [...seen].sort();
+  }, [cafes]);
+
   const filteredCafes = useMemo(() => {
     const q = cafeSearch.trim().toLowerCase();
-    if (!q) return cafes;
-    return cafes.filter((c) =>
-      c.name.toLowerCase().includes(q) ||
-      (c.owner_name ?? '').toLowerCase().includes(q) ||
-      (c.owner_email ?? '').toLowerCase().includes(q),
-    );
-  }, [cafes, cafeSearch]);
+    let list = cafes.filter((c) => {
+      if (q && !c.name.toLowerCase().includes(q) && !(c.owner_name ?? '').toLowerCase().includes(q) && !(c.owner_email ?? '').toLowerCase().includes(q)) return false;
+      if (statusFilter === 'active' && !c.is_active) return false;
+      if (statusFilter === 'inactive' && c.is_active) return false;
+      if (statusFilter === 'expired' && (c.days_remaining ?? 1) > 0) return false;
+      if (planFilter && c.plan_tier !== planFilter) return false;
+      return true;
+    });
+    if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    else if (sortBy === 'expiry') list = [...list].sort((a, b) => (a.days_remaining ?? 999) - (b.days_remaining ?? 999));
+    else if (sortBy === 'plan') list = [...list].sort((a, b) => a.plan_tier.localeCompare(b.plan_tier));
+    else list = [...list].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return list;
+  }, [cafes, cafeSearch, statusFilter, planFilter, sortBy]);
 
   const approve = async () => {
     if (!approveTarget) return;
@@ -241,15 +257,51 @@ export default function SuperAdminCafesPage() {
         <div className="py-20 flex justify-center text-saffron"><Loader2 className="animate-spin" size={28} /></div>
       ) : activeTab === 'registered' ? (
         <div className="flex flex-col gap-4">
-          <div className="relative max-w-xs">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
-            <input
-              value={cafeSearch}
-              onChange={(e) => setCafeSearch(e.target.value)}
-              placeholder="Search cafes…"
-              className="h-10 w-full pl-9 pr-3 rounded-lg border border-border outline-none focus:border-saffron text-sm"
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative max-w-xs flex-1 min-w-48">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+              <input
+                value={cafeSearch}
+                onChange={(e) => setCafeSearch(e.target.value)}
+                placeholder="Search by name, owner, email…"
+                className="h-10 w-full pl-9 pr-3 rounded-lg border border-border outline-none focus:border-saffron text-sm"
+              />
+            </div>
+            <select
+              value={planFilter}
+              onChange={(e) => setPlanFilter(e.target.value)}
+              className="h-10 rounded-lg border border-border bg-paper px-3 text-sm text-ink outline-none focus:border-saffron"
+            >
+              <option value="">All plans</option>
+              {availablePlans.map((p) => (
+                <option key={p} value={p}>{planLabel(p)}</option>
+              ))}
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="h-10 rounded-lg border border-border bg-paper px-3 text-sm text-ink outline-none focus:border-saffron"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="name">Sort: Name A–Z</option>
+              <option value="expiry">Sort: Expiry soonest</option>
+              <option value="plan">Sort: Plan</option>
+            </select>
+            <span className="text-sm text-ink-soft shrink-0">{filteredCafes.length} of {cafes.length}</span>
           </div>
+          <div className="flex gap-2">
+            {(['all', 'active', 'expired', 'inactive'] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${statusFilter === s ? 'bg-saffron text-white border-saffron' : 'bg-paper border-border text-ink-soft hover:text-ink'}`}
+              >
+                {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
           <div className="bg-paper border border-border rounded-lg overflow-hidden shadow-sm">
             {filteredCafes.length === 0 ? (
               <div className="p-10 text-center text-ink-soft">No cafes found.</div>

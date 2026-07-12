@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Fraunces, DM_Sans, Sora, Plus_Jakarta_Sans, Noto_Sans_Devanagari } from 'next/font/google';
+import { Fraunces, DM_Sans, Sora, Plus_Jakarta_Sans, Noto_Sans_Devanagari, Nunito, Playfair_Display } from 'next/font/google';
 import SessionManager from '@/components/shared/SessionManager';
 import './globals.css';
 
@@ -31,6 +31,18 @@ const devanagari = Noto_Sans_Devanagari({
   weight: ['400', '500', '600', '700'],
   subsets: ['devanagari'],
   variable: '--font-devanagari',
+  display: 'swap',
+});
+
+const nunito = Nunito({
+  subsets: ['latin'],
+  variable: '--font-nunito',
+  display: 'swap',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  variable: '--font-playfair',
   display: 'swap',
 });
 
@@ -67,7 +79,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${fraunces.variable} ${dmSans.variable} ${sora.variable} ${jakarta.variable} ${devanagari.variable} font-satoshi antialiased`}>
+      <body className={`${fraunces.variable} ${dmSans.variable} ${sora.variable} ${jakarta.variable} ${devanagari.variable} ${nunito.variable} ${playfair.variable} font-satoshi antialiased`}>
         <SessionManager />
         {children}
       </body>

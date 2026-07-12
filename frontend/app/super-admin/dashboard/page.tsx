@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle, Building2, DollarSign, Loader2, Package,
+  AlertTriangle, Building2, ChevronDown, ChevronUp, DollarSign, Loader2, Package,
   Shield, Star, TrendingUp, Users, WalletCards, XCircle, Zap, Clock,
 } from 'lucide-react';
 import { PriceTag, LoadError } from '@/components/shared';
@@ -20,6 +20,7 @@ export default function SuperAdminDashboard() {
   const [requests, setRequests] = useState<CafeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const [period, setPeriod] = useState<'today' | '7d' | '30d' | 'all'>('30d');
 
@@ -53,6 +54,11 @@ export default function SuperAdminDashboard() {
   const pendingRequests = requests.filter((r) => r.status === 'pending');
   const expiringSoon = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; });
   const expiredCafes = cafes.filter((c) => (c.days_remaining ?? 0) <= 0 && c.plan_tier !== undefined);
+
+  const setupIncomplete = cafes.filter((c) => {
+    const ageDays = (Date.now() - new Date(c.created_at).getTime()) / 86400000;
+    return ageDays <= 30 && c.user_count <= 1;
+  });
 
   // Plan tier breakdown
   const tierCounts: Record<string, number> = {};
@@ -303,6 +309,54 @@ export default function SuperAdminDashboard() {
             </div>
           </div>
         </div>
+
+        {/* Cafe activation funnel */}
+        {setupIncomplete.length > 0 && (
+          <div className="rounded-2xl border border-turmeric/30 bg-turmeric/5 overflow-hidden">
+            <button
+              onClick={() => setSetupOpen((v) => !v)}
+              className="w-full flex items-center justify-between px-5 py-4 text-left"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-turmeric/15 flex items-center justify-center shrink-0">
+                  <Zap size={15} className="text-turmeric" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-ink">
+                    {setupIncomplete.length} new cafe{setupIncomplete.length > 1 ? 's' : ''} may need onboarding help
+                  </p>
+                  <p className="text-xs text-ink-soft">Registered in the last 30 days with no staff added yet</p>
+                </div>
+              </div>
+              {setupOpen ? <ChevronUp size={16} className="text-ink-soft shrink-0" /> : <ChevronDown size={16} className="text-ink-soft shrink-0" />}
+            </button>
+            {setupOpen && (
+              <div className="border-t border-turmeric/20 divide-y divide-turmeric/10">
+                {setupIncomplete.map((cafe) => (
+                  <div key={cafe.id} className="flex items-center gap-4 px-5 py-3">
+                    <div className="w-8 h-8 rounded-xl bg-paper flex items-center justify-center shrink-0 border border-border">
+                      <Building2 size={14} className="text-ink-soft" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{cafe.name}</p>
+                      <p className="text-xs text-ink-soft">{cafe.owner_email || cafe.owner_name || '—'} · {cafe.user_count} user{cafe.user_count !== 1 ? 's' : ''}</p>
+                    </div>
+                    <div className="text-xs text-ink-soft flex items-center gap-1 shrink-0">
+                      <Clock size={11} />
+                      {Math.floor((Date.now() - new Date(cafe.created_at).getTime()) / 86400000)}d ago
+                    </div>
+                    <button
+                      onClick={() => router.push(`/super-admin/cafes/${cafe.id}`)}
+                      className="text-xs font-semibold text-saffron hover:underline shrink-0"
+                    >
+                      View →
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Recent pending requests */}
         {pendingRequests.length > 0 && (

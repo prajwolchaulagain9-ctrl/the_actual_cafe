@@ -2,7 +2,7 @@
 
 
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
 
@@ -32,7 +32,29 @@ import {
 
   NotebookPen,
 
+  Search,
+
+  Download,
+
+  SlidersHorizontal,
+
+  AlertTriangle,
+
+  Crown,
+
 } from 'lucide-react';
+
+import {
+
+  LineChart,
+
+  Line,
+
+  ResponsiveContainer,
+
+} from 'recharts';
+
+import { downloadTextFile } from '@/lib/export';
 
 import {
 
@@ -71,6 +93,30 @@ function formatMoney(value: number | string) {
   return `Rs. ${money(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 }
+
+
+
+type CustomerSegment = 'vip' | 'regular' | 'at-risk';
+
+function getSegment(c: Customer): CustomerSegment {
+  const spent = money(c.total_spent);
+  const ageDays = (Date.now() - new Date(c.created_at).getTime()) / 86400000;
+  if (spent > 5000 || c.total_visits > 20) return 'vip';
+  if (ageDays > 30 && c.total_visits <= 2) return 'at-risk';
+  return 'regular';
+}
+
+const SEGMENT_LABEL: Record<CustomerSegment, string> = {
+  vip: 'VIP',
+  regular: 'Regular',
+  'at-risk': 'At Risk',
+};
+
+const SEGMENT_CLS: Record<CustomerSegment, string> = {
+  vip: 'bg-saffron/10 text-saffron',
+  regular: 'bg-forest/10 text-forest',
+  'at-risk': 'bg-crimson/10 text-crimson',
+};
 
 
 
@@ -500,7 +546,25 @@ function DetailSheet({ customer, onClose, onOpenKhata, onCustomerUpdated }: Deta
 
             </div>
 
+            {crm && crm.recent_orders.length >= 2 && (
 
+              <div className="rounded-2xl border border-border p-4">
+
+                <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Spending trend</p>
+
+                <ResponsiveContainer width="100%" height={56}>
+
+                  <LineChart data={[...crm.recent_orders].reverse().map((o) => ({ total: money(o.grand_total) }))}>
+
+                    <Line type="monotone" dataKey="total" stroke="#F59E0B" strokeWidth={2} dot={false} />
+
+                  </LineChart>
+
+                </ResponsiveContainer>
+
+              </div>
+
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
@@ -706,6 +770,8 @@ interface CustomerRowProps {
 
   customer: Customer;
 
+  segment: CustomerSegment;
+
   onViewDetail: () => void;
 
   onOpenKhata: (tab: 'charge' | 'payment') => void;
@@ -714,7 +780,7 @@ interface CustomerRowProps {
 
 
 
-function CustomerRow({ customer, onViewDetail, onOpenKhata }: CustomerRowProps) {
+function CustomerRow({ customer, segment, onViewDetail, onOpenKhata }: CustomerRowProps) {
 
   const balance = money(customer.khata_balance);
 
@@ -738,7 +804,19 @@ function CustomerRow({ customer, onViewDetail, onOpenKhata }: CustomerRowProps) 
 
         <div className="flex-1 min-w-0">
 
-          <p className="font-semibold text-ink text-sm leading-tight truncate">{customer.name || 'Guest'}</p>
+          <div className="flex items-center gap-1.5 flex-wrap">
+
+            <p className="font-semibold text-ink text-sm leading-tight truncate">{customer.name || 'Guest'}</p>
+
+            <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wide flex-shrink-0 ${SEGMENT_CLS[segment]}`}>
+
+              {segment === 'vip' && <Crown size={8} />}
+
+              {SEGMENT_LABEL[segment]}
+
+            </span>
+
+          </div>
 
           <p className="text-ink-soft text-xs truncate">{customer.phone}</p>
 
@@ -826,6 +904,12 @@ function CustomersContent() {
 
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
 
+  const [search, setSearch] = useState('');
+
+  const [sortBy, setSortBy] = useState<'spent' | 'visits' | 'khata' | 'newest'>('newest');
+
+  const [segmentFilter, setSegmentFilter] = useState<CustomerSegment | 'all'>('all');
+
 
 
   useEffect(() => {
@@ -858,6 +942,22 @@ function CustomersContent() {
 
   };
 
+  const handleExportCsv = () => {
+    const header = 'Name,Phone,Email,Visits,Total Spent,Khata Balance,Segment';
+    const rows = filteredCustomers.map((c) =>
+      [
+        (c.name ?? '').replace(/,/g, ' '),
+        c.phone,
+        (c.email ?? '').replace(/,/g, ' '),
+        c.total_visits,
+        money(c.total_spent).toFixed(2),
+        money(c.khata_balance).toFixed(2),
+        getSegment(c),
+      ].join(','),
+    );
+    downloadTextFile('customers.csv', [header, ...rows].join('\n'), 'text/csv');
+  };
+
 
 
   const totalVisits = customers.reduce((sum, c) => sum + c.total_visits, 0);
@@ -865,6 +965,28 @@ function CustomersContent() {
   const totalSpent = customers.reduce((sum, c) => sum + money(c.total_spent || 0), 0);
 
   const totalKhata = customers.reduce((sum, c) => sum + money(c.khata_balance || 0), 0);
+
+  const filteredCustomers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = q
+      ? customers.filter((c) => (c.name ?? '').toLowerCase().includes(q) || c.phone.includes(q))
+      : customers;
+    if (segmentFilter !== 'all') list = list.filter((c) => getSegment(c) === segmentFilter);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'spent') return money(b.total_spent) - money(a.total_spent);
+      if (sortBy === 'visits') return b.total_visits - a.total_visits;
+      if (sortBy === 'khata') return money(b.khata_balance) - money(a.khata_balance);
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [customers, search, sortBy, segmentFilter]);
+
+  const atRiskCustomers = useMemo(
+    () => customers.filter((c) => {
+      const ageDays = (Date.now() - new Date(c.created_at).getTime()) / 86400000;
+      return ageDays > 30 && c.total_visits <= 2;
+    }),
+    [customers],
+  );
 
 
 
@@ -881,6 +1003,16 @@ function CustomersContent() {
             <h1 className="font-fraunces text-2xl font-bold text-ink">Customers</h1>
 
             {!loading && <span className="inline-flex items-center gap-1.5 bg-saffron/10 text-saffron text-xs font-bold px-2.5 py-1 rounded-full"><Users size={12} />{customers.length} {customers.length === 1 ? 'customer' : 'customers'}</span>}
+
+            {!loading && customers.length > 0 && (
+
+              <button onClick={handleExportCsv} className="ml-auto h-9 px-3 rounded-xl border border-border text-xs font-bold text-ink-soft hover:bg-paper-dark transition-colors flex items-center gap-1.5">
+
+                <Download size={13} /> Export CSV
+
+              </button>
+
+            )}
 
           </div>
 
@@ -936,7 +1068,127 @@ function CustomersContent() {
 
 
 
-          {!loading && customers.length > 0 && <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Customer Directory</p>}
+          {!loading && atRiskCustomers.length > 0 && (
+
+            <details className="rounded-2xl border border-crimson/20 bg-crimson/5 mb-5 group">
+
+              <summary className="flex items-center gap-3 px-5 py-3.5 cursor-pointer select-none">
+
+                <AlertTriangle size={16} className="text-crimson flex-shrink-0" />
+
+                <p className="text-sm font-semibold text-ink flex-1"><span className="text-crimson">{atRiskCustomers.length}</span> at-risk customer{atRiskCustomers.length !== 1 ? 's' : ''} — visited rarely or not returned</p>
+
+                <SlidersHorizontal size={14} className="text-ink-soft group-open:rotate-90 transition-transform" />
+
+              </summary>
+
+              <div className="px-5 pb-4 space-y-2">
+
+                {atRiskCustomers.map((c) => (
+
+                  <div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2.5">
+
+                    <div>
+
+                      <p className="text-sm font-semibold text-ink">{c.name || 'Guest'}</p>
+
+                      <p className="text-xs text-ink-soft">{c.phone} · {c.total_visits} visit{c.total_visits !== 1 ? 's' : ''}</p>
+
+                    </div>
+
+                    <button onClick={() => setModal({ type: 'detail', customer: c })} className="h-8 px-3 rounded-xl border border-border text-xs font-bold hover:bg-paper-dark transition-colors">View</button>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            </details>
+
+          )}
+
+          {!loading && customers.length > 0 && (
+
+            <>
+
+              <div className="flex items-center gap-2 mb-3 flex-wrap">
+
+                <div className="relative flex-1 min-w-[160px]">
+
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+
+                  <input
+
+                    type="text"
+
+                    value={search}
+
+                    onChange={(e) => setSearch(e.target.value)}
+
+                    placeholder="Search by name or phone…"
+
+                    className="w-full h-9 pl-8 pr-3 rounded-xl border border-border bg-paper text-sm text-ink outline-none focus:border-saffron transition-colors"
+
+                  />
+
+                </div>
+
+                <select
+
+                  value={sortBy}
+
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+
+                  className="h-9 px-3 rounded-xl border border-border bg-paper text-sm text-ink-soft outline-none focus:border-saffron transition-colors"
+
+                >
+
+                  <option value="newest">Newest</option>
+
+                  <option value="spent">Top Spenders</option>
+
+                  <option value="visits">Most Visits</option>
+
+                  <option value="khata">Khata Balance</option>
+
+                </select>
+
+              </div>
+
+              <div className="flex items-center gap-1.5 mb-4 flex-wrap">
+
+                {(['all', 'vip', 'regular', 'at-risk'] as const).map((seg) => (
+
+                  <button
+
+                    key={seg}
+
+                    onClick={() => setSegmentFilter(seg)}
+
+                    className={`h-7 px-3 rounded-full text-xs font-bold transition-colors ${segmentFilter === seg ? (seg === 'vip' ? 'bg-saffron text-white' : seg === 'regular' ? 'bg-forest text-white' : seg === 'at-risk' ? 'bg-crimson text-white' : 'bg-ink text-white') : 'border border-border text-ink-soft hover:bg-paper-dark'}`}
+
+                  >
+
+                    {seg === 'all' ? 'All' : SEGMENT_LABEL[seg]}
+
+                  </button>
+
+                ))}
+
+                {(search || segmentFilter !== 'all') && (
+
+                  <span className="text-xs text-ink-soft ml-1">{filteredCustomers.length} result{filteredCustomers.length !== 1 ? 's' : ''}</span>
+
+                )}
+
+              </div>
+
+              <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Customer Directory</p>
+
+            </>
+
+          )}
 
 
 
@@ -958,9 +1210,43 @@ function CustomersContent() {
 
           )}
 
+          {!loading && customers.length > 0 && filteredCustomers.length === 0 && (
 
+            <div className="flex flex-col items-center justify-center py-14 text-center">
 
-          {!loading && customers.length > 0 && <div className="space-y-3">{customers.map((c) => <CustomerRow key={c.id} customer={c} onViewDetail={() => setModal({ type: 'detail', customer: c })} onOpenKhata={(tab) => setModal({ type: 'khata', customer: c, tab })} />)}</div>}
+              <Search size={32} className="text-ink-soft/40 mb-3" />
+
+              <p className="text-sm text-ink-soft">No customers match your search.</p>
+
+            </div>
+
+          )}
+
+          {!loading && filteredCustomers.length > 0 && (
+
+            <div className="space-y-3">
+
+              {filteredCustomers.map((c) => (
+
+                <CustomerRow
+
+                  key={c.id}
+
+                  customer={c}
+
+                  segment={getSegment(c)}
+
+                  onViewDetail={() => setModal({ type: 'detail', customer: c })}
+
+                  onOpenKhata={(tab) => setModal({ type: 'khata', customer: c, tab })}
+
+                />
+
+              ))}
+
+            </div>
+
+          )}
 
         </div>
 

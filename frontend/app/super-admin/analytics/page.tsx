@@ -9,6 +9,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -23,13 +25,23 @@ import {
   DollarSign,
   Loader2,
   Package,
+  Search,
   Shield,
+  TrendingDown,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import { PriceTag, LoadError } from '@/components/shared';
-import { ROLE_CHART_COLORS, planLabel, roleLabel } from '@/lib/display';
+import { PLAN_CHIP_COLORS, PLAN_DOT_COLORS, ROLE_CHART_COLORS, planLabel, roleLabel } from '@/lib/display';
 import { getPlatformAnalytics, type PlatformAnalytics } from '@/lib/services/reportService';
+
+function planClass(plan: string) {
+  return PLAN_CHIP_COLORS[plan] ?? 'bg-paper-dark text-ink-soft border-border';
+}
+
+function planDotClass(plan: string) {
+  return PLAN_DOT_COLORS[plan] ?? 'bg-ink-soft/40';
+}
 
 
 const formatDay = (day: string) => {
@@ -46,6 +58,7 @@ export default function SuperAdminAnalyticsPage() {
   const [selectedCafeIds, setSelectedCafeIds] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [drilldownSearch, setDrilldownSearch] = useState('');
 
   const load = () => {
     setLoading(true);
@@ -97,6 +110,24 @@ export default function SuperAdminAnalyticsPage() {
   const selectedCustomers = selectedCafeRows.reduce((sum, row) => sum + row.customers, 0);
   const compareAverageRevenue = selectedCafeCount > 0 ? selectedRevenue / selectedCafeCount : 0;
   const compareAverageOrders = selectedCafeCount > 0 ? selectedOrders / selectedCafeCount : 0;
+
+  const filteredComparison = useMemo(() => {
+    const q = drilldownSearch.trim().toLowerCase();
+    if (!q) return cafeComparison;
+    return cafeComparison.filter((row) => row.name.toLowerCase().includes(q) || row.plan_tier.toLowerCase().includes(q));
+  }, [cafeComparison, drilldownSearch]);
+
+  const healthScore = useMemo(() => {
+    if (!analytics || revenueChartData.length < 4) return null;
+    const half = Math.floor(revenueChartData.length / 2);
+    const firstHalf = revenueChartData.slice(0, half).reduce((s, r) => s + r.orders, 0);
+    const secondHalf = revenueChartData.slice(half).reduce((s, r) => s + r.orders, 0);
+    const trend = firstHalf > 0 ? ((secondHalf - firstHalf) / firstHalf) * 100 : 0;
+    const activePct = analytics.total_cafes > 0 ? (analytics.active_cafes / analytics.total_cafes) * 100 : 0;
+    if (trend >= 5 && activePct >= 80) return { label: 'Healthy', color: 'text-forest', bg: 'bg-forest/10', border: 'border-forest/20' };
+    if (trend >= 0 && activePct >= 60) return { label: 'Stable', color: 'text-turmeric', bg: 'bg-turmeric/10', border: 'border-turmeric/20' };
+    return { label: 'Needs attention', color: 'text-crimson', bg: 'bg-crimson/10', border: 'border-crimson/20' };
+  }, [analytics, revenueChartData]);
 
   if (loading) {
     return (
@@ -335,12 +366,22 @@ export default function SuperAdminAnalyticsPage() {
             )}
 
             <div className="overflow-x-auto">
+              <div className="mb-3 relative max-w-xs">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+                <input
+                  value={drilldownSearch}
+                  onChange={(e) => setDrilldownSearch(e.target.value)}
+                  placeholder="Filter by cafe or plan…"
+                  className="h-9 w-full pl-9 pr-3 rounded-lg border border-border outline-none focus:border-saffron text-sm"
+                />
+              </div>
               <table className="min-w-full text-left">
                 <thead>
                   <tr className="border-b border-border text-[10px] uppercase tracking-widest text-ink-soft/60">
                     <th className="py-3 pr-3 w-10"></th>
                     <th className="py-3 pr-4">Rank</th>
                     <th className="py-3 pr-4">Cafe</th>
+                    <th className="py-3 pr-4">Plan</th>
                     <th className="py-3 pr-4">Revenue</th>
                     <th className="py-3 pr-4">Orders</th>
                     <th className="py-3 pr-4">Customers</th>
@@ -350,7 +391,7 @@ export default function SuperAdminAnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {cafeComparison.map((row) => {
+                  {filteredComparison.map((row) => {
                     const selected = selectedCafeIds.includes(row.id);
                     const focused = focusCafeId === row.id;
                     return (
@@ -369,20 +410,39 @@ export default function SuperAdminAnalyticsPage() {
                         <td className="py-3 pr-4">
                           <div className="flex flex-col">
                             <span className="text-sm font-semibold text-ink">{row.name}</span>
-                            <span className="text-[11px] text-ink-soft">{planLabel(row.plan_tier)}{row.is_active ? '' : ' · inactive'}</span>
+                            <span className="text-[11px] text-ink-soft">{row.is_active ? '' : 'inactive'}</span>
                           </div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize ${planClass(row.plan_tier)}`}>
+                            <span className={`mr-1 h-1.5 w-1.5 rounded-full ${planDotClass(row.plan_tier)}`} />
+                            {planLabel(row.plan_tier)}
+                          </span>
                         </td>
                         <td className="py-3 pr-4 text-sm font-semibold text-ink"><PriceTag amount={row.revenue} /></td>
                         <td className="py-3 pr-4 text-sm font-semibold text-ink">{row.orders.toLocaleString()}</td>
                         <td className="py-3 pr-4 text-sm font-semibold text-ink">{row.customers.toLocaleString()}</td>
-                        <td className={`py-3 pr-4 text-sm font-semibold ${row.revenue_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{row.revenue_vs_platform_avg_pct >= 0 ? '+' : ''}{row.revenue_vs_platform_avg_pct.toFixed(1)}%</td>
-                        <td className={`py-3 pr-4 text-sm font-semibold ${row.orders_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>{row.orders_vs_platform_avg_pct >= 0 ? '+' : ''}{row.orders_vs_platform_avg_pct.toFixed(1)}%</td>
+                        <td className={`py-3 pr-4 text-sm font-semibold ${row.revenue_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>
+                          <span className="inline-flex items-center gap-1">
+                            {row.revenue_vs_platform_avg_pct >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+                            {row.revenue_vs_platform_avg_pct >= 0 ? '+' : ''}{row.revenue_vs_platform_avg_pct.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className={`py-3 pr-4 text-sm font-semibold ${row.orders_vs_platform_avg_pct >= 0 ? 'text-forest' : 'text-crimson'}`}>
+                          <span className="inline-flex items-center gap-1">
+                            {row.orders_vs_platform_avg_pct >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+                            {row.orders_vs_platform_avg_pct >= 0 ? '+' : ''}{row.orders_vs_platform_avg_pct.toFixed(1)}%
+                          </span>
+                        </td>
                         <td className="py-3 pr-4 text-right">
                           <button type="button" onClick={() => router.push(`/super-admin/cafes/${row.id}`)} className="text-xs font-semibold text-saffron hover:underline">Details</button>
                         </td>
                       </tr>
                     );
                   })}
+                  {filteredComparison.length === 0 && (
+                    <tr><td colSpan={10} className="py-8 text-center text-sm text-ink-soft">No cafes match your search.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -478,10 +538,17 @@ export default function SuperAdminAnalyticsPage() {
 
           {/* Platform Health */}
           <section className="bg-paper border border-border rounded-2xl p-5 shadow-card">
-            <h2 className="text-base font-bold text-ink font-fraunces mb-1 flex items-center gap-2">
-              <Building2 size={16} className="text-forest" /> Platform Health
-            </h2>
-            <p className="text-xs text-ink-soft mb-5 font-jakarta">Key infrastructure metrics</p>
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-base font-bold text-ink font-fraunces flex items-center gap-2">
+                <Building2 size={16} className="text-forest" /> Platform Health
+              </h2>
+              {healthScore && (
+                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${healthScore.bg} ${healthScore.color} ${healthScore.border}`}>
+                  {healthScore.label}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-ink-soft mb-4 font-jakarta">Key infrastructure metrics</p>
             <div className="grid grid-cols-2 gap-3">
               {[
                 { label: 'Active Cafes', value: analytics?.active_cafes ?? 0, icon: Building2, color: 'text-forest', bg: 'bg-forest/10' },
@@ -498,6 +565,31 @@ export default function SuperAdminAnalyticsPage() {
                 </div>
               ))}
             </div>
+
+            {revenueChartData.length > 0 && (
+              <div className="mt-4 space-y-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-1">30-day revenue trend</p>
+                  <div className="h-12">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={revenueChartData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+                        <Line type="monotone" dataKey="revenue" stroke="#F59E0B" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 font-jakarta mb-1">30-day orders trend</p>
+                  <div className="h-12">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={revenueChartData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+                        <Line type="monotone" dataKey="orders" stroke="#10B981" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 p-3 rounded-xl border border-saffron/20 bg-saffron-light">
               <div className="flex items-center gap-2 mb-1">

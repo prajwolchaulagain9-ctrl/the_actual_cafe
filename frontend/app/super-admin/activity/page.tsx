@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronUp,
-  Clock, Filter, Loader2, RefreshCw, XCircle,
+  Clock, Download, Filter, Loader2, RefreshCw, XCircle,
 } from 'lucide-react';
 import { getPlatformActivity, type PlatformAuditEntry } from '@/lib/services/reportService';
+import { downloadTextFile } from '@/lib/export';
 
 const ACTION_GROUPS: { label: string; prefix: string; color: string }[] = [
   { label: 'Cafe', prefix: 'cafe.', color: 'text-saffron' },
@@ -79,6 +80,8 @@ export default function PlatformActivityPage() {
   const [error, setError] = useState<string | null>(null);
   const [filterAction, setFilterAction] = useState('');
   const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [loadMore, setLoadMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -109,20 +112,41 @@ export default function PlatformActivityPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const fromTs = dateFrom ? new Date(dateFrom).getTime() : null;
+    const toTs = dateTo ? new Date(dateTo + 'T23:59:59').getTime() : null;
     return entries.filter((e) => {
       if (filterAction && !e.action.startsWith(filterAction)) return false;
       if (q) {
         const hay = [e.action, e.actor_name, e.actor_email, e.resource_type, e.resource_id].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      const ts = new Date(e.created_at).getTime();
+      if (fromTs && ts < fromTs) return false;
+      if (toTs && ts > toTs) return false;
       return true;
     });
-  }, [entries, filterAction, search]);
+  }, [entries, filterAction, search, dateFrom, dateTo]);
 
   const distinctCategories = useMemo(() => {
     const cats = new Set(entries.map((e) => e.action.split('.')[0]));
     return Array.from(cats).sort();
   }, [entries]);
+
+  const handleExportCsv = () => {
+    const header = 'Time,Category,Action,Actor Name,Actor Email,Actor Role,Resource Type,Resource ID,Status';
+    const rows = filtered.map((e) => [
+      e.created_at,
+      actionCategory(e.action),
+      e.action,
+      e.actor_name ?? '',
+      e.actor_email ?? '',
+      e.actor_role ?? '',
+      e.resource_type ?? '',
+      e.resource_id ?? '',
+      e.status,
+    ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    downloadTextFile('platform-activity.csv', [header, ...rows].join('\n'), 'text/csv;charset=utf-8');
+  };
 
   return (
     <div className="min-h-screen bg-paper">
@@ -168,10 +192,25 @@ export default function PlatformActivityPage() {
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search actor, action, resource…"
             className="h-9 w-64 px-3 rounded-xl border border-border text-sm outline-none focus:border-saffron bg-paper" />
-          {(filterAction || search) && (
-            <button onClick={() => { setFilterAction(''); setSearch(''); }}
+          <div className="flex items-center gap-2 bg-paper-dark rounded-xl px-3 py-1.5 border border-border">
+            <Clock size={13} className="text-ink-soft" />
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+              className="text-xs font-semibold text-ink bg-transparent outline-none cursor-pointer" />
+            <span className="text-ink-soft text-xs">–</span>
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+              className="text-xs font-semibold text-ink bg-transparent outline-none cursor-pointer" />
+          </div>
+          {(filterAction || search || dateFrom || dateTo) && (
+            <button onClick={() => { setFilterAction(''); setSearch(''); setDateFrom(''); setDateTo(''); }}
               className="text-xs text-ink-soft hover:text-ink underline transition-colors">Clear filters</button>
           )}
+          <button
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-ink hover:bg-paper-dark transition-colors disabled:opacity-50"
+          >
+            <Download size={13} /> Export CSV
+          </button>
         </div>
 
         {/* Activity Feed */}

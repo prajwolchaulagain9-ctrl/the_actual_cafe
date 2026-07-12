@@ -71,6 +71,8 @@ const config: Config = {
         sora: ['var(--font-sora)', 'sans-serif'],
         jakarta: ['var(--font-jakarta)', 'sans-serif'],
         devanagari: ['var(--font-devanagari)', 'sans-serif'],
+        nunito: ['var(--font-nunito)', 'sans-serif'],
+        playfair: ['var(--font-playfair)', 'Georgia', 'serif'],
       }
     },
   },
