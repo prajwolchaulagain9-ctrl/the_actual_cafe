@@ -78,7 +78,7 @@ export const PLAN_SELECTOR_TIERS = [
   {
     key: 'trial',
     label: 'Trial',
-    description: '14-day growth access',
+    description: '14-day full Business access',
     idle: 'border-turmeric/40 bg-turmeric-light text-turmeric',
     active: 'border-turmeric bg-turmeric text-white',
     dot: 'bg-turmeric',
@@ -86,7 +86,7 @@ export const PLAN_SELECTOR_TIERS = [
   {
     key: 'starter',
     label: 'Starter',
-    description: 'Menu, QR & basic analytics',
+    description: 'Menu, QR, staff & POS',
     idle: 'border-blue-200 bg-blue-50 text-blue-700',
     active: 'border-blue-600 bg-blue-600 text-white',
     dot: 'bg-blue-500',
@@ -94,7 +94,7 @@ export const PLAN_SELECTOR_TIERS = [
   {
     key: 'growth',
     label: 'Growth',
-    description: 'Orders, kitchen, staff & more',
+    description: 'Tables, orders, kitchen & customers',
     idle: 'border-forest/40 bg-forest/5 text-forest',
     active: 'border-forest bg-forest text-white',
     dot: 'bg-forest',
@@ -102,7 +102,7 @@ export const PLAN_SELECTOR_TIERS = [
   {
     key: 'business',
     label: 'Business',
-    description: 'Inventory, loyalty & full suite',
+    description: 'Inventory, loyalty, coupons & branding',
     idle: 'border-saffron/40 bg-saffron/5 text-saffron',
     active: 'border-saffron bg-saffron text-white',
     dot: 'bg-saffron',
@@ -117,9 +117,9 @@ export const PLAN_SIDEBAR_CHIP: Record<string, { bg: string; text: string; dot: 
 };
 
 export const TIER_INCLUDES: Record<string, string[]> = {
-  starter: ['Menu management', 'QR code generation', 'Basic dashboard', 'Staff management', 'POS billing'],
-  growth: ['Everything in Starter', 'Table & QR ordering', 'Kitchen display', 'Customer tracking', 'Reviews'],
-  business: ['Everything in Growth', 'Inventory management', 'Loyalty programs', 'Streak rewards', 'Coupons & discounts', 'Advanced reports'],
+  starter:  ['Menu management', 'QR customer menu', 'Staff management', 'POS billing', 'Reports & dashboard'],
+  growth:   ['Everything in Starter', 'Tables & QR ordering', 'Kitchen display (KDS)', 'Customer management', 'Reviews & replies'],
+  business: ['Everything in Growth', 'Inventory & stock tracking', 'Expenses & P&L', 'Loyalty program & streaks', 'Coupons & discounts', 'Custom customer theme'],
 };
 
 export const TIER_PRICES: Record<string, string> = {

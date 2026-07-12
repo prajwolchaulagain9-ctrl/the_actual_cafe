@@ -11,38 +11,38 @@ const TIERS = [
     name: 'Starter',
     price: 'Rs. 999',
     period: '/ month',
-    description: 'For cafes that need a live menu, QR entry, staff management, POS billing, and basic reporting.',
+    description: 'Digital menu, staff management, and POS billing for takeaway or counter-service cafes.',
     accent: '#C67C4E',
     accentBg: '#FBF0E6',
     featured: false,
-    features: ['Menu management', 'QR customer menu', 'Basic dashboard', 'Reports access', 'Cafe public profile', 'Staff management', 'POS billing'],
-    locked: ['Visual Floor Plan, kitchen, tracking', 'Inventory, loyalty, coupons'],
+    features: ['Menu management', 'QR customer menu', 'Staff management', 'POS billing', 'Reports & dashboard', 'Cafe public profile'],
+    locked: ['Tables & dine-in ordering', 'Kitchen display (KDS)', 'Customer management', 'Reviews', 'Inventory, loyalty, coupons'],
   },
   {
     name: 'Growth',
     price: 'Rs. 2,499',
     period: '/ month',
-    description: 'For active dine-in operations with staff workflows and order control.',
+    description: 'Full dine-in operations — tables, kitchen workflow, customer tracking, and reviews.',
     accent: '#92400E',
     accentBg: '#44260F',
     featured: true,
-    features: ['Everything in Starter', 'Visual Floor Plan', 'Orders, Waiter POS, KDS', 'Reviews and replies', 'Customer order tracking'],
-    locked: ['Inventory & Expense P&L', 'Loyalty streaks', 'Coupons', 'Custom customer theme'],
+    features: ['Everything in Starter', 'Tables & QR ordering', 'Orders & Kitchen display (KDS)', 'Customer management', 'Reviews & replies'],
+    locked: ['Inventory & Expense P&L', 'Loyalty program & streaks', 'Coupons & discounts', 'Custom customer theme'],
   },
   {
     name: 'Business',
     price: 'Rs. 4,999',
     period: '/ month',
-    description: 'For cafes that want full operations plus a branded customer experience.',
+    description: 'Full operations plus the retention and financial intelligence layer.',
     accent: '#15803D',
     accentBg: '#F0FBF4',
     featured: false,
-    features: ['Everything in Growth', 'Inventory & stock tracking', 'Real-time P&L & inclusive VAT', 'Loyalty, streaks, coupons', 'Custom customer UI themes'],
+    features: ['Everything in Growth', 'Inventory & stock tracking', 'Expenses & real-time P&L', 'Loyalty program & streak rewards', 'Coupons & discount campaigns', 'Custom customer UI theme'],
     locked: [],
   },
 ];
 
-const TRIAL_PERKS = ['14-day Growth trial', 'No setup fee', 'Full feature access', 'Upgrade when ready'];
+const TRIAL_PERKS = ['14-day full Business access', 'No setup fee', 'No credit card required', 'Upgrade when ready'];
 
 export default function Pricing() {
   const ref = useRef(null);
@@ -66,7 +66,7 @@ export default function Pricing() {
             Start with QR.<br className="hidden sm:block" /> Grow into operations.
           </h2>
           <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
-            Trial cafes receive Growth-level access for 14 days. Starter includes staff management and POS billing. Business unlocks inventory, loyalty campaigns, coupons, and custom customer UI.
+          Trial gives you full Business access for 14 days. Starter covers menu, staff, and POS. Growth adds the full dine-in layer. Business unlocks inventory, loyalty, coupons, and custom customer branding.
           </p>
         </motion.div>
 

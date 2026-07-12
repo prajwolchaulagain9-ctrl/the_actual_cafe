@@ -15,35 +15,41 @@ const FEATURE_GROUPS = [
     color: '#3B82F6',
     items: [
       { icon: QrCode, title: 'QR & Live Tracking', text: 'Scan to order, and watch a live progress tracker as your food moves from kitchen to table.' },
-      { icon: Star, title: 'Reviews & Loyalty', text: 'Leave post-order feedback and earn configurable loyalty points to redeem on future visits.' },
-      { icon: Users, title: 'Customer Accounts', text: 'Log in to view active orders, track order history, redeem loyalty, and continue from any QR.' },
+      { icon: Star, title: 'Reviews & Loyalty', text: 'Leave post-order feedback and earn configurable loyalty points to redeem on future visits.', plan: 'Growth+' },
+      { icon: Users, title: 'Customer Accounts', text: 'Log in to view active orders, track order history, redeem loyalty, and continue from any QR.', plan: 'Growth+' },
     ],
   },
   {
     group: 'For Cafe Owners',
     color: '#92400E',
     items: [
-      { icon: ClipboardList, title: 'Visual Floor Plan', text: 'Design your cafe layout with a drag-and-drop spatial editor and view live table statuses.' },
-      { icon: Palette, title: 'Branded Experience', text: 'Configure custom themes, brand colors, and fonts for the customer-facing mobile menu.' },
-      { icon: Package, title: 'Inventory & Expenses', text: 'Monitor low-stock alerts and track P&L via real-time expense donut charts and inclusive VAT billing.' },
+      { icon: ClipboardList, title: 'Visual Floor Plan', text: 'Design your cafe layout with a drag-and-drop spatial editor and view live table statuses.', plan: 'Growth+' },
+      { icon: Palette, title: 'Branded Experience', text: 'Configure custom themes, brand colors, and fonts for the customer-facing mobile menu.', plan: 'Business' },
+      { icon: Package, title: 'Inventory & Expenses', text: 'Monitor low-stock alerts and track P&L via real-time expense donut charts and inclusive VAT billing.', plan: 'Business' },
     ],
   },
   {
     group: 'For Staff',
     color: '#F97316',
     items: [
-      { icon: ChefHat, title: 'Live KDS & POS', text: 'Real-time kitchen display and Waiter POS with instant WebSocket updates and order handling.' },
-      { icon: Ticket, title: 'Discount Engine', text: 'Create exact percentage or flat-rate coupon codes with live application previews.' },
+      { icon: ChefHat, title: 'Live KDS & POS', text: 'Real-time kitchen display and Waiter POS with instant WebSocket updates and order handling.', plan: 'Growth+' },
+      { icon: Ticket, title: 'Discount Engine', text: 'Create exact percentage or flat-rate coupon codes with live application previews.', plan: 'Business' },
       { icon: UserCog, title: 'Role-Based Flow', text: 'Dedicated, scoped workflows for Waiters, Kitchen Staff, Cashiers, and Administrators.' },
     ],
   },
 ];
 
-type FeatureItem = { icon: typeof QrCode; title: string; text: string };
+type FeatureItem = { icon: typeof QrCode; title: string; text: string; plan?: string };
 
-function FeatureCard({ icon: Icon, title, text, color, index }: FeatureItem & { color: string; index: number }) {
+const PLAN_BADGE: Record<string, { bg: string; text: string }> = {
+  'Growth+': { bg: '#F0FBF4', text: '#15803D' },
+  'Business': { bg: '#FBF1E8', text: '#92400E' },
+};
+
+function FeatureCard({ icon: Icon, title, text, plan, color, index }: FeatureItem & { color: string; index: number }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, margin: '-40px' });
+  const badge = plan ? PLAN_BADGE[plan] : null;
 
   return (
     <motion.div
@@ -58,11 +64,21 @@ function FeatureCard({ icon: Icon, title, text, color, index }: FeatureItem & { 
         className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
         style={{ background: `radial-gradient(ellipse at 0% 0%, ${color}0d 0%, transparent 55%)` }}
       />
-      <div
-        className="w-10 h-10 rounded-xl flex items-center justify-center mb-4 transition-transform group-hover:scale-110 duration-300"
-        style={{ background: `${color}15` }}
-      >
-        <Icon size={19} style={{ color }} />
+      <div className="flex items-start justify-between mb-4">
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 duration-300"
+          style={{ background: `${color}15` }}
+        >
+          <Icon size={19} style={{ color }} />
+        </div>
+        {badge && (
+          <span
+            className="text-[10px] font-jakarta font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+            style={{ background: badge.bg, color: badge.text }}
+          >
+            {plan}
+          </span>
+        )}
       </div>
       <h3 className="font-jakarta font-bold text-[#1C1208] text-[15px] mb-1.5 leading-snug">{title}</h3>
       <p className="text-sm text-[#6B4220]/80 font-jakarta leading-relaxed">{text}</p>
@@ -88,7 +104,7 @@ function FeatureGroup({ group, color, items, globalOffset }: { group: string; co
       </motion.div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.map((f, i) => (
-          <FeatureCard key={f.title} {...f} color={color} index={globalOffset + i} />
+          <FeatureCard key={f.title} icon={f.icon} title={f.title} text={f.text} plan={f.plan} color={color} index={globalOffset + i} />
         ))}
       </div>
     </div>

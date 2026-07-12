@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ElementType } from 'react';
 import { Loader2, Plus, ReceiptText, RefreshCw, Trash2, TrendingUp, Wallet, BadgeDollarSign, PieChart as PieChartIcon } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { PriceTag, Toast, ConfirmSheet, type ToastType } from '@/components/shared';
+import FeatureGate from '@/components/shared/FeatureGate';
 import { createExpense, deleteExpense, getExpenseSummary, listExpenses, type ExpenseCategory, type ExpenseRecord, type ExpenseSummary } from '@/lib/services/expenseService';
 
 const CATEGORY_OPTIONS: { value: ExpenseCategory; label: string }[] = [
@@ -41,7 +42,7 @@ function Stat({ label, value, icon: Icon, hint }: { label: string; value: string
   );
 }
 
-export default function OwnerExpensesPage() {
+function ExpensesContent() {
   const [summary, setSummary] = useState<ExpenseSummary | null>(null);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -305,5 +306,13 @@ export default function OwnerExpensesPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function OwnerExpensesPage() {
+  return (
+    <FeatureGate feature="expenses">
+      <ExpensesContent />
+    </FeatureGate>
   );
 }

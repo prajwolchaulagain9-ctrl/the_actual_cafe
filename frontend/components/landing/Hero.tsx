@@ -7,7 +7,7 @@ import { Coffee, Scan, ShieldCheck } from 'lucide-react';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const METRICS = [
-  { value: '14 days', label: 'Growth trial', cls: 'float-card' },
+  { value: '14 days', label: 'Business trial', cls: 'float-card' },
   { value: '4 roles', label: 'Customer, owner, staff, operations', cls: 'float-card-delay' },
   { value: 'QR first', label: 'Scan, order, track', cls: 'float-card-delay2' },
   { value: 'Business', label: 'Custom customer UI', cls: 'float-card-delay3' },

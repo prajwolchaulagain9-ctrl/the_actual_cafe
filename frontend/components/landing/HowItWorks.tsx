@@ -22,13 +22,13 @@ const STEPS = [
   {
     step: '03', icon: Palette,
     title: 'Owner configures the cafe',
-    text: 'Set your profile, cover image, menu, tables, QR codes, staff, and custom theme.',
+    text: 'During your 14-day Business trial, configure everything: menu, tables, QR codes, staff, and custom theme. Your paid plan determines what stays on.',
     accent: '#92400E', accentBg: '#FBF1E8',
   },
   {
     step: '04', icon: QrCode,
     title: 'Customers scan and order',
-    text: 'Guests use table QR sessions to browse, place orders, apply coupons, and track status.',
+    text: 'Guests use table QR sessions to browse, place orders, track status, and apply coupons if your plan includes them.',
     accent: '#3B82F6', accentBg: '#EFF6FF',
   },
   {

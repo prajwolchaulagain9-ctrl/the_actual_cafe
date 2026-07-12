@@ -9,7 +9,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 const STATS = [
   { value: '4', label: 'Role-specific surfaces' },
-  { value: '14d', label: 'Growth trial' },
+  { value: '14d', label: 'Business trial' },
   { value: 'QR', label: 'First ordering' },
 ];
 
