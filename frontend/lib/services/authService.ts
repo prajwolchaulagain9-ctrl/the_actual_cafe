@@ -18,6 +18,12 @@ export interface LoginRequest {
   cafe_id?: string;
 }
 
+export interface StaffLoginRequest {
+  staff_id: string;
+  password: string;
+  cafe_id: string;
+}
+
 export interface CustomerRegisterRequest {
   name: string;
   email: string;
@@ -34,6 +40,11 @@ export interface PasswordChangeRequest {
 // Returns { message: string } and sets HttpOnly cookies (access_token, refresh_token, csrf_token)
 export async function login(payload: LoginRequest): Promise<{ message: string }> {
   const res = await api.post('/auth/login', payload);
+  return res.data;
+}
+
+export async function staffLogin(payload: StaffLoginRequest): Promise<{ message: string }> {
+  const res = await api.post('/auth/staff-login', payload);
   return res.data;
 }
 

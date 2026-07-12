@@ -171,6 +171,7 @@ class CafeRequestCreate(BaseModel):
     whatsapp_number: str | None = Field(default=None, max_length=32)
     location: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=1000)
+    table_count: int | None = Field(default=None, ge=1, le=200)
     requested_plan_tier: str = Field(default="trial", max_length=20)
 
     @field_validator("requested_plan_tier")
@@ -201,6 +202,7 @@ class CafeRequestResponse(BaseModel):
     whatsapp_number: str | None
     location: str | None
     notes: str | None
+    table_count: int | None = None
     requested_plan_tier: str
     admin_message: str | None = None
     status: str

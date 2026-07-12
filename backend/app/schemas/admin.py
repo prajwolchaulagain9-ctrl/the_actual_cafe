@@ -9,16 +9,9 @@ from app.utils.validation import NEPAL_PHONE_RE, SafeName, sanitize_plain_text
 
 
 class StaffCreate(BaseModel):
-    name: SafeName = Field(max_length=100)
-    email: EmailStr
-    phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
+    username: str = Field(min_length=2, max_length=100)
     role: UserRole = UserRole.waiter
     password: str = Field(min_length=6, max_length=128)
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return value.lower().strip()
 
 
 class StaffUpdate(BaseModel):
@@ -31,7 +24,7 @@ class StaffUpdate(BaseModel):
 class StaffResponse(BaseModel):
     id: uuid.UUID
     name: str
-    email: EmailStr
+    staff_id: str | None = None
     role: UserRole
     phone: str | None
     is_active: bool

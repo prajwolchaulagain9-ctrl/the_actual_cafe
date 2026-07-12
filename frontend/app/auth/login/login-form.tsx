@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, Lock, Loader2, AlertCircle, User, ChefHat } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { RoleChip } from '@/components/shared';
-import { login, getMe, type UserResponse } from '@/lib/services/authService';
+import { login, staffLogin, getMe, type UserResponse } from '@/lib/services/authService';
 import { setActiveBranchId } from '@/lib/services/cafeService';
 import { dashboardRouteForRole, type AppRole } from '@/lib/routes';
 import { apiOrigin } from '@/lib/url';
@@ -46,7 +46,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
   const { setUser, setCafeLoginToken } = useAuthStore();
 
   const [mode, setMode] = useState<LoginMode>(forcedMode || 'customer');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -62,7 +62,16 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
     setError(null);
 
     try {
-      await login({ email, password, cafe_id: cafeId || undefined });
+      if (mode === 'staff' && identifier && !identifier.includes('@')) {
+        if (!cafeId) {
+          setError({ type: 'invalid', message: 'Staff must use the cafe-specific login link.' });
+          setIsLoading(false);
+          return;
+        }
+        await staffLogin({ staff_id: identifier, password, cafe_id: cafeId });
+      } else {
+        await login({ email: identifier, password, cafe_id: cafeId || undefined });
+      }
       const user = await getMe();
       const uppercaseRole = normalizeRole(user.role);
 
@@ -237,14 +246,16 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-email">Email Address</label>
+            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-email">
+              {mode === 'staff' ? 'Email or Staff ID' : 'Email Address'}
+            </label>
             <input
               id="login-email"
-              type="email"
+              type={mode === 'staff' && !identifier.includes('@') ? 'text' : 'email'}
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={mode !== 'customer' ? 'name@cafe.com' : 'you@example.com'}
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value.trim())}
+              placeholder={mode !== 'customer' ? 'name@cafe.com or S001' : 'you@example.com'}
               className="w-full h-14 px-5 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50"
             />
           </div>

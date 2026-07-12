@@ -598,6 +598,7 @@ async def submit_cafe_request(
         whatsapp_number=payload.whatsapp_number,
         location=payload.location,
         notes=payload.notes,
+        table_count=payload.table_count,
         requested_plan_tier=payload.requested_plan_tier,
     )
     db.add(cafe_request)

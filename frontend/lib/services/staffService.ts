@@ -3,7 +3,7 @@ import api from '@/lib/api';
 export interface StaffMember {
   id: string;
   name: string;
-  email: string;
+  staff_id: string | null;
   phone: string | null;
   role: string;
   is_active: boolean;
@@ -14,9 +14,7 @@ export interface StaffMember {
 }
 
 export interface StaffCreate {
-  name: string;
-  email: string;
-  phone?: string;
+  username: string;
   role: string;
   password: string;
 }

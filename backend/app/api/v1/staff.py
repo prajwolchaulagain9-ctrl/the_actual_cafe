@@ -143,9 +143,6 @@ async def create_staff(
     redis: Redis = Depends(get_redis),
     admin: User = Depends(require_cafe_manager),
 ) -> StaffCreateResponse:
-    exists = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
-    if exists:
-        raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "This already exists. Please check and try again."})
     if payload.role in {UserRole.platform_admin, UserRole.cafe_owner}:
         if not user_is_platform_admin(admin):
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
@@ -154,7 +151,28 @@ async def create_staff(
             raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     elif payload.role not in STAFF_MANAGED_ROLES:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})
-    staff = User(name=payload.name, email=payload.email, phone=payload.phone, role=payload.role, password_hash=hash_password(payload.password), is_active=True, cafe_id=admin.cafe_id)
+
+    # Generate sequential staff_id within this cafe (S001, S002, ...)
+    existing_count = await db.scalar(
+        select(func.count(User.id)).where(
+            User.cafe_id == admin.cafe_id,
+            User.staff_id.isnot(None),
+        )
+    ) or 0
+    staff_id = f"S{existing_count + 1:03d}"
+
+    # Internal email — never shown to staff, used only for auth lookup
+    internal_email = f"{staff_id}-{str(admin.cafe_id)[:8]}@staff.internal"
+
+    staff = User(
+        name=payload.username,
+        email=internal_email,
+        staff_id=staff_id,
+        role=payload.role,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        cafe_id=admin.cafe_id,
+    )
     db.add(staff)
     await db.flush()
     await write_audit_log(db, request=request, action="staff.created", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))

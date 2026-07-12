@@ -15,6 +15,7 @@ from app.core.security import hash_password, remember_password, require_platform
 from app.models.domain import (
     AuditStatus,
     Cafe,
+    CafeBrand,
     CafeRequest,
     CafeRequestStatus,
     CafeSettings,
@@ -105,7 +106,12 @@ async def approve_cafe_request(
             slug = f"{base_slug}-{counter}"
             admin_login_token = f"{slug}-{random_suffix}"
             counter += 1
+        brand = CafeBrand(name=cafe_request.cafe_name.strip(), slug=slug)
+        db.add(brand)
+        await db.flush()
+        brand.owner_user_id = existing_user.id
         cafe = Cafe(
+            brand_id=brand.id,
             name=cafe_request.cafe_name.strip(),
             slug=slug,
             admin_login_token=admin_login_token,
@@ -147,6 +153,17 @@ async def approve_cafe_request(
     cafe_request.reviewed_by = current_user.id
     cafe_request.reviewed_at = utc_now()
     cafe_request.admin_message = payload.message
+
+    # Auto-create tables if requested
+    if cafe_request.table_count and cafe_request.table_count > 0:
+        for i in range(1, cafe_request.table_count + 1):
+            db.add(Table(
+                cafe_id=cafe.id,
+                name=f"Table {i}",
+                capacity=4,
+                qr_token=secrets.token_hex(16),
+            ))
+
     await write_audit_log(
         db,
         request=request,

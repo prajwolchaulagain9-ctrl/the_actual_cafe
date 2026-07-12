@@ -193,6 +193,7 @@ class CafeRequest(Base):
     whatsapp_number: Mapped[str | None] = mapped_column(String(32))
     location: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(String(1000))
+    table_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     requested_plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="trial")
     status: Mapped[CafeRequestStatus] = mapped_column(
         Enum(CafeRequestStatus, name="cafe_request_status"),
@@ -230,6 +231,7 @@ class User(Base):
         DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
     )
     cafe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cafes.id"), nullable=True, index=True)
+    staff_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     cafe: Mapped["Cafe | None"] = relationship(back_populates="users")
     password_history: Mapped[list["PasswordHistory"]] = relationship(back_populates="user")

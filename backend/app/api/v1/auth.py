@@ -52,6 +52,7 @@ from app.schemas.auth import (
     PhoneUpdateRequest,
     PasswordSetRequest,
     ResetPasswordRequest,
+    StaffLoginRequest,
     UserResponse,
     validate_password_policy,
 )
@@ -199,6 +200,58 @@ async def login(
     await db.commit()
     set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
     return AuthMessageResponse(message=f"Welcome back, {user.name}")
+
+
+@router.post("/staff-login", response_model=AuthMessageResponse)
+@limiter.limit("10/15minutes")
+async def staff_login(
+    request: Request,
+    response: Response,
+    payload: StaffLoginRequest,
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> AuthMessageResponse:
+    user = await db.scalar(
+        select(User).where(
+            User.staff_id == payload.staff_id.upper(),
+            User.cafe_id == payload.cafe_id,
+            User.is_active.is_(True),
+        )
+    )
+    dummy_hash = "$2b$12$C6UzMDM.H6dfI/f/IKcEeOwrT9P9G9pQf/r1ANeL15Wl6Lw2QbZaa"
+    if user is None:
+        verify_password(payload.password, dummy_hash)
+        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": "Invalid staff ID or password."})
+
+    if user.locked_until and user.locked_until > utc_now():
+        raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": "Account locked. Contact your admin."})
+
+    if not verify_password(payload.password, user.password_hash):
+        await _record_failed_login(db, redis, request, user)
+        await db.commit()
+        raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": "Invalid staff ID or password."})
+
+    csrf_token = create_csrf_token()
+    access_token, _ = create_access_token(user, csrf_token, settings)
+    refresh_token, refresh_jti = create_refresh_token(user, settings)
+    await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
+
+    previous_login = user.last_login_at
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = utc_now()
+    await write_audit_log(
+        db,
+        request=request,
+        action="auth.login_success",
+        status=AuditStatus.success,
+        actor=user,
+        new_value={"last_login_at": user.last_login_at.isoformat(), "previous_login_at": previous_login.isoformat() if previous_login else None},
+    )
+    await db.commit()
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    return AuthMessageResponse(message=f"Welcome, {user.name}")
 
 
 @router.post("/register-customer", response_model=AuthMessageResponse, status_code=status.HTTP_201_CREATED)

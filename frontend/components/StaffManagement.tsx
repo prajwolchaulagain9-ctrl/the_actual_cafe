@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import {
   Eye, EyeOff, Loader2, UserPlus, Shield, Ban, Key, CheckCircle,
-  Copy, Unlock, ChevronDown, BarChart2, Phone, Mail, UserCog,
+  Copy, Unlock, ChevronDown, BarChart2, Phone, User, UserCog,
 } from 'lucide-react';
 import {
   listStaff, createStaff, updateStaffRole, deactivateStaff, unlockStaff,
@@ -67,7 +67,7 @@ export default function StaffManagement() {
 
   const notify = (msg: string, type: ToastType) => setToast({ msg, type });
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'waiter', password: '' });
+  const [form, setForm] = useState({ username: '', role: 'waiter', password: '' });
   const [setupLink, setSetupLink] = useState<string | null>(null);
 
   const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'BRANCH_ADMIN' || user?.role === 'PLATFORM_ADMIN';
@@ -93,10 +93,9 @@ export default function StaffManagement() {
     setSetupLink(null);
     try {
       await createStaff({
-        name: form.name, email: form.email, role: form.role, password: form.password,
-        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+        username: form.username, role: form.role, password: form.password,
       });
-      setForm({ name: '', email: '', phone: '', role: 'waiter', password: '' });
+      setForm({ username: '', role: 'waiter', password: '' });
       setShowForm(false);
       notify('Staff account created successfully.', 'success');
       await loadStaff();
@@ -247,33 +246,13 @@ export default function StaffManagement() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-ink-soft">Full Name *</label>
+              <label className="text-xs font-semibold text-ink-soft">Username *</label>
               <input
-                value={form.name}
-                onChange={e => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Sita Rai"
+                value={form.username}
+                onChange={e => setForm({ ...form, username: e.target.value })}
+                placeholder="e.g. sita123"
                 className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
                 required
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-ink-soft">Email *</label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={e => setForm({ ...form, email: e.target.value })}
-                placeholder="staff@example.com"
-                className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-ink-soft">Phone (optional)</label>
-              <input
-                value={form.phone}
-                onChange={e => setForm({ ...form, phone: e.target.value })}
-                placeholder="+977 98XXXXXXXX"
-                className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
               />
             </div>
             <div className="flex flex-col gap-1.5">
@@ -345,7 +324,7 @@ export default function StaffManagement() {
             return (
               <div key={staff.id} className="group bg-paper rounded-2xl border border-border shadow-sm p-4 hover:border-saffron/30 hover:shadow-md transition-all">
                 <div className="flex items-center gap-3">
-                  <InitialsAvatar name={staff.name} email={staff.email} />
+                  <InitialsAvatar name={staff.name} email={staff.staff_id || ''} />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -359,7 +338,7 @@ export default function StaffManagement() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
-                      <span className="flex items-center gap-1 text-xs text-ink-soft"><Mail size={11} />{staff.email}</span>
+                      {staff.staff_id && <span className="flex items-center gap-1 text-xs text-ink-soft"><User size={11} />{staff.staff_id}</span>}
                       {staff.phone && <span className="flex items-center gap-1 text-xs text-ink-soft"><Phone size={11} />{staff.phone}</span>}
                     </div>
                   </div>
