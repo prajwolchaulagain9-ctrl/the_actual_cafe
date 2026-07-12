@@ -118,7 +118,7 @@ export default function SuperAdminCafesPage() {
   const availablePlans = useMemo(() => {
     const seen = new Set<string>();
     cafes.forEach((c) => { if (c.plan_tier) seen.add(c.plan_tier); });
-    return [...seen].sort();
+    return Array.from(seen).sort();
   }, [cafes]);
 
   const filteredCafes = useMemo(() => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, Building2, CheckCircle2, Clock, Loader2, RefreshCw,
   Search, WalletCards, XCircle, Zap,
@@ -31,7 +31,7 @@ export default function SubscriptionsPage() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [bulkResult, setBulkResult] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -39,16 +39,16 @@ export default function SubscriptionsPage() {
     } catch (err) {
       setError(apiErrorMessage(err, 'Failed to load cafes.'));
     } finally { setLoading(false); }
-  };
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   const handleBulkExtend = async () => {
     if (selectedIds.size === 0) return;
     setBulkLoading(true);
     setBulkResult(null);
     let ok = 0; let fail = 0;
-    for (const id of selectedIds) {
+    for (const id of Array.from(selectedIds)) {
       try {
         const updated = await rechargeCafe(id, { days: 30 });
         setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
@@ -257,7 +257,7 @@ export default function SubscriptionsPage() {
                               checked={checked}
                               onChange={(e) => setSelectedIds((prev) => {
                                 const next = new Set(prev);
-                                e.target.checked ? next.add(cafe.id) : next.delete(cafe.id);
+                                if (e.target.checked) next.add(cafe.id); else next.delete(cafe.id);
                                 return next;
                               })}
                               className="rounded border-border"

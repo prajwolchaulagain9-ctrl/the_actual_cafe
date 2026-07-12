@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft, Building2, CheckCircle2, Clock, Copy, DollarSign,
@@ -25,7 +25,7 @@ export default function CafeDetailPage() {
   const [managePlanOpen, setManagePlanOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -40,9 +40,9 @@ export default function CafeDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [cafeId]);
 
-  useEffect(() => { load(); }, [cafeId]);
+  useEffect(() => { load(); }, [load]);
 
   const handleToggle = async () => {
     if (!cafe) return;

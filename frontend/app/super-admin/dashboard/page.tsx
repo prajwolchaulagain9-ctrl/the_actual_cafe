@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, Building2, ChevronDown, ChevronUp, DollarSign, Loader2, Package,
@@ -24,7 +24,7 @@ export default function SuperAdminDashboard() {
 
   const [period, setPeriod] = useState<'today' | '7d' | '30d' | 'all'>('30d');
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     let date_from: string | undefined = undefined;
     const now = new Date();
@@ -47,9 +47,9 @@ export default function SuperAdminDashboard() {
       setSummary(s); setCafes(c); setRequests(r); setLoadError(null);
     }).catch(() => setLoadError('Could not load platform data.'))
       .finally(() => setLoading(false));
-  };
+  }, [period]);
 
-  useEffect(() => { load(); }, [period]);
+  useEffect(() => { load(); }, [load]);
 
   const pendingRequests = requests.filter((r) => r.status === 'pending');
   const expiringSoon = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; });

@@ -35,6 +35,7 @@ const PAYMENT_COLORS: Record<string, string> = {
 };
 const STAR_COLORS = ['', '#EF4444', '#F97316', '#F59E0B', '#84CC16', '#22C55E'];
 const PIE_COLORS = ['#D97706', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
+const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const RANGES = [
   { label: '7d', days: 7 },
@@ -193,7 +194,6 @@ function AnalyticsContent() {
   const totalItemsSold = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
   const prevItemsSold = useMemo(() => prevItems.reduce((s, i) => s + i.quantity, 0), [prevItems]);
 
-  const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const dowData = useMemo(() => {
     const buckets = DOW_LABELS.map((day) => ({ day, orders: 0 }));
     dailyFilled.forEach((r) => { buckets[new Date(r.day).getDay()].orders += r.orders; });
@@ -212,7 +212,7 @@ function AnalyticsContent() {
       if (existing) { existing.total += money(row.total); }
       else { buckets.set(catId, { name: catName, total: money(row.total) }); }
     });
-    return [...buckets.values()].sort((a, b) => b.total - a.total);
+    return Array.from(buckets.values()).sort((a, b) => b.total - a.total);
   }, [items, menuItems, categories]);
 
   function delta(current: number, prev: number): string | null {

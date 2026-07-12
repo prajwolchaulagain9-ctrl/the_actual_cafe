@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Area,
@@ -60,7 +60,7 @@ export default function SuperAdminAnalyticsPage() {
   const [dateTo, setDateTo] = useState('');
   const [drilldownSearch, setDrilldownSearch] = useState('');
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     const params: Record<string, string> = {};
     if (dateFrom) params.date_from = new Date(dateFrom).toISOString();
@@ -75,9 +75,9 @@ export default function SuperAdminAnalyticsPage() {
       })
       .catch(() => setLoadError('Could not load platform analytics.'))
       .finally(() => setLoading(false));
-  };
+  }, [dateFrom, dateTo]);
 
-  useEffect(() => { load(); }, [dateFrom, dateTo]);
+  useEffect(() => { load(); }, [load]);
 
   const revenueChartData = useMemo(
     () => (analytics?.daily_trend ?? []).map((row) => ({
@@ -98,7 +98,7 @@ export default function SuperAdminAnalyticsPage() {
 
   const totalRevenue30d = (analytics?.daily_trend ?? []).reduce((s, r) => s + r.revenue, 0);
   const totalOrders30d = (analytics?.daily_trend ?? []).reduce((s, r) => s + r.orders, 0);
-  const cafeComparison = analytics?.cafe_comparison ?? [];
+  const cafeComparison = useMemo(() => analytics?.cafe_comparison ?? [], [analytics]);
   const topCafe = cafeComparison[0] ?? null;
   const avgRevenuePerCafe = analytics?.avg_revenue_per_cafe ?? 0;
   const avgOrdersPerCafe = analytics?.avg_orders_per_cafe ?? 0;
