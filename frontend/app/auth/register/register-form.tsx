@@ -120,7 +120,7 @@ export default function RegisterForm() {
         </div>
 
         <a
-          href={`${apiOrigin()}/api/v1/auth/google/start`}
+          href={`${apiOrigin()}/api/v1/auth/google/start?intent=customer`}
           className="w-full h-[52px] border border-border rounded-xl font-semibold text-ink flex items-center justify-center hover:border-saffron transition-colors"
         >
           Continue with Google

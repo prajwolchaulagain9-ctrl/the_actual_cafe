@@ -304,12 +304,23 @@ async def register_customer(
 async def google_oauth_start(
     redis: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
+    intent: str | None = None,
 ) -> RedirectResponse:
+    """Start the Google OAuth flow.
+
+    Pass ``?intent=customer`` when triggered from the customer-facing login page
+    so the callback knows to resolve (or create) a customer-role account even if
+    the same email is also a cafe owner.  Without the parameter the callback
+    prefers a staff/owner account.
+    """
     if not settings.google_oauth_enabled:
         raise HTTPException(status_code=503, detail={"code": "OAUTH_NOT_CONFIGURED", "message": "Google sign-in is not configured yet."})
 
     state = token_urlsafe(32)
-    await redis.set(f"oauth-state:google:{sanitize_redis_value(state)}", "1", ex=10 * 60)
+    # Store the intent alongside the state so the callback can read it after
+    # Google redirects back (Google only echoes our `state` param, not extras).
+    state_payload = json.dumps({"intent": intent or ""})
+    await redis.set(f"oauth-state:google:{sanitize_redis_value(state)}", state_payload, ex=10 * 60)
     params = {
         "client_id": settings.google_oauth_client_id,
         "redirect_uri": settings.google_oauth_redirect_uri,
@@ -335,9 +346,19 @@ async def google_oauth_callback(
         raise HTTPException(status_code=503, detail={"code": "OAUTH_NOT_CONFIGURED", "message": "Google sign-in is not configured yet."})
 
     state_key = f"oauth-state:google:{sanitize_redis_value(state)}"
-    if not await redis.get(state_key):
+    state_raw = await redis.get(state_key)
+    if not state_raw:
         raise HTTPException(status_code=401, detail={"code": "OAUTH_FAILED", "message": "Google sign-in failed. Please try again."})
     await redis.delete(state_key)
+
+    # Decode the intent stored at start time.  Legacy state entries may just be
+    # the string "1" (before this change), so handle both gracefully.
+    try:
+        state_payload = json.loads(state_raw)
+        intent = str(state_payload.get("intent") or "")
+    except (ValueError, TypeError):
+        intent = ""
+    customer_intent = intent == "customer"
 
     async with httpx.AsyncClient(timeout=10) as client:
         token_response = await client.post(
@@ -366,28 +387,74 @@ async def google_oauth_callback(
 
     email = str(profile["email"]).strip().lower()
     name = str(profile.get("name") or email.split("@", 1)[0])
-    user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
-    if user and not user.is_active:
-        raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
-    if not user:
-        user = User(
-            name=name[:100],
-            email=email,
-            role=UserRole.customer,
-            password_hash=hash_password(token_urlsafe(32)),
-            is_active=True,
-        )
-        db.add(user)
-        await db.flush()
 
-        # Per-cafe Customer CRM row is created lazily on first paid order.
-        await remember_password(db, user, user.password_hash)
-        await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+    # Fetch ALL rows for this email — the same email can appear as both a
+    # cafe_owner account and a customer account (the DB unique constraint was
+    # intentionally removed to support this).
+    all_users: list[User] = list(
+        (await db.execute(select(User).where(User.email == email))).scalars().all()
+    )
+    active_users = [u for u in all_users if u.is_active]
+
+    if customer_intent:
+        # Customer login path: prefer the customer-role account; if one doesn't
+        # exist yet, create it — even if the email already has a staff/owner row.
+        user = next((u for u in active_users if u.role == UserRole.customer), None)
+        if user is None:
+            # Check if there's an inactive customer account (edge case)
+            inactive_customer = next((u for u in all_users if u.role == UserRole.customer), None)
+            if inactive_customer:
+                raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Your customer account is inactive."})
+            # Create a fresh customer account for this Google identity.
+            user = User(
+                name=name[:100],
+                email=email,
+                role=UserRole.customer,
+                password_hash=hash_password(token_urlsafe(32)),
+                is_active=True,
+            )
+            db.add(user)
+            await db.flush()
+            await remember_password(db, user, user.password_hash)
+            await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+        else:
+            await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
     else:
-        await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
+        # Staff / owner login path: prefer a non-customer account so that a cafe
+        # owner who also has a customer row isn't accidentally downgraded.
+        staff_user = next((u for u in active_users if u.role != UserRole.customer), None)
+        if staff_user:
+            user = staff_user
+            await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
+        elif active_users:
+            # Only a customer account exists — sign them in as customer.
+            user = active_users[0]
+            await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
+        elif all_users:
+            # All matching accounts are inactive.
+            raise HTTPException(status_code=401, detail={"code": "USER_INACTIVE", "message": "Session expired. Please log in again."})
+        else:
+            # Brand-new Google user — create a customer account.
+            user = User(
+                name=name[:100],
+                email=email,
+                role=UserRole.customer,
+                password_hash=hash_password(token_urlsafe(32)),
+                is_active=True,
+            )
+            db.add(user)
+            await db.flush()
+            await remember_password(db, user, user.password_hash)
+            await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
 
+    # Issue tokens with the correct role expiry.
+    expire_minutes = (
+        settings.staff_access_token_expire_minutes
+        if user.role != UserRole.customer
+        else settings.access_token_expire_minutes
+    )
     csrf_token = create_csrf_token()
-    app_access_token, _ = create_access_token(user, csrf_token, settings)
+    app_access_token, _ = create_access_token(user, csrf_token, settings, expire_minutes=expire_minutes)
     refresh_token, refresh_jti = create_refresh_token(user, settings)
     await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
     user.failed_login_attempts = 0
@@ -410,7 +477,7 @@ async def google_oauth_callback(
     )
 
     response = RedirectResponse(with_query_param(settings.frontend_auth_redirect_url, "ticket", ticket))
-    set_auth_cookies(response, access_token=app_access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    set_auth_cookies(response, access_token=app_access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings, access_expire_minutes=expire_minutes)
     return response
 
 
