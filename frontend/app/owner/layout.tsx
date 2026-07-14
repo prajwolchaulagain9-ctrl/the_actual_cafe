@@ -6,7 +6,8 @@ import {
   BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
   Lock, ArrowRight, CheckCircle2, SlidersHorizontal, ReceiptText,
-  ChevronDown, MapPin, Phone, Plus, GitBranch, Search, Check, Store
+  ChevronDown, MapPin, Phone, Plus, GitBranch, Search, Check, Store,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { logoutRouteForRole } from '@/lib/routes';
@@ -107,6 +108,7 @@ const navSections = [
     label: 'Operations',
     items: [
       { label: 'Dashboard',  icon: LayoutDashboard, path: '/owner/dashboard',  feature: 'analytics_basic' },
+      { label: 'Orders',     icon: ClipboardList,   path: '/owner/orders',     feature: 'orders' },
       { label: 'Analytics',  icon: BarChart3,        path: '/owner/analytics',  feature: 'reports' },
       { label: 'Menu',       icon: FileText,         path: '/owner/menu',       feature: 'menu' },
       { label: 'Tables & QR',icon: QrCode,           path: '/owner/tables',     feature: 'tables' },

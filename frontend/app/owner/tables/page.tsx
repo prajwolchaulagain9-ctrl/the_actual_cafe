@@ -211,7 +211,7 @@ function TablesContent() {
 
   const runQuickSetup = async () => {
     if (!quickSetup) return;
-    const n = Math.min(100, Math.max(1, Number(quickSetup.count) || 1));
+    const n = Math.max(1, Number(quickSetup.count) || 1);
     setQuickCreating(true);
     try {
       for (let i = 1; i <= n; i++) {
@@ -276,7 +276,7 @@ function TablesContent() {
               <p className="text-sm text-ink-soft mt-0.5">How many tables does your cafe have? QR codes are auto-generated for each.</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <input type="number" min={1} max={100} value={quickSetup.count}
+              <input type="number" min={1} value={quickSetup.count}
                 onChange={(e) => setQuickSetup({ count: e.target.value })}
                 className="h-10 w-20 rounded-xl border border-border px-3 text-sm font-semibold text-ink outline-none focus:border-saffron bg-paper" />
               <button onClick={runQuickSetup} disabled={quickCreating}

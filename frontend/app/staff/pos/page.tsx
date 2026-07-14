@@ -1,210 +1,142 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, SplitSquareVertical, User, X, ChevronDown, BookOpen } from 'lucide-react';
-import { ItemCard, PriceTag, Toast, type ToastType } from '@/components/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Loader2, Search, SplitSquareVertical, User, X, BookOpen,
+  ShoppingCart, Utensils, Package, ChevronDown, Plus, Minus, Trash2,
+  FileText, CheckCircle2,
+} from 'lucide-react';
+import { PriceTag, Toast, type ToastType } from '@/components/shared';
 import { usePosStore } from '@/store/posStore';
+import type { Item } from '@/components/shared/ItemCard';
+
+type PosItem = Item & { qty: number };
 import { listCategories, listMenuItems, type CategoryResponse, type MenuItemResponse } from '@/lib/services/menuService';
 import { createOrder, type OrderType } from '@/lib/services/orderService';
 import { listTables, type Table } from '@/lib/services/tableService';
 import { listCustomers, type Customer } from '@/lib/services/customerService';
-import type { Item } from '@/components/shared/ItemCard';
 
-const fallbackImage = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200';
-
-function toItem(item: MenuItemResponse, categoryName: string): Item {
-  return {
-    id: item.id,
-    name: item.name_en,
-    price: Math.round(Number(item.effective_price ?? item.price)),
-    image: item.image_url || fallbackImage,
-    description: item.description_en || '',
-    category: categoryName,
-    preparationTimeMins: item.preparation_time_mins,
-  };
-}
+const FALLBACK = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200';
 
 // ─── Bill Split Modal ────────────────────────────────────────────────────────
-function BillSplitModal({
-  total,
-  onClose,
-}: {
-  total: number;
-  onClose: () => void;
-}) {
+function BillSplitModal({ total, onClose }: { total: number; onClose: () => void }) {
   const [splits, setSplits] = useState(2);
   const perPerson = splits > 0 ? Math.ceil((total / splits) * 100) / 100 : 0;
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center p-4">
-      <div className="bg-paper rounded-3xl border border-border shadow-elevated w-full max-w-sm overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center p-4">
+      <div className="bg-paper rounded-3xl border border-border shadow-elevated w-full max-w-sm animate-in slide-in-from-bottom-4 duration-200">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <SplitSquareVertical size={18} className="text-saffron" />
-            <h2 className="font-bold text-ink text-base">Split Bill</h2>
+            <SplitSquareVertical size={16} className="text-saffron" />
+            <h2 className="font-bold text-ink">Split Bill</h2>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-paper-dark text-ink-soft">
-            <X size={16} />
-          </button>
+          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-paper-dark text-ink-soft"><X size={15} /></button>
         </div>
-
         <div className="p-5 space-y-5">
           <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Total Bill</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">Total Bill</p>
             <p className="font-fraunces text-3xl font-bold text-ink">Rs {total.toLocaleString()}</p>
           </div>
-
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Split between</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Split between</p>
             <div className="flex items-center gap-3">
-              <button
-                onClick={() => setSplits(Math.max(1, splits - 1))}
-                className="w-11 h-11 rounded-2xl border border-border bg-paper hover:bg-paper-dark font-bold text-xl text-ink flex items-center justify-center transition-colors"
-              >−</button>
+              <button onClick={() => setSplits(Math.max(1, splits - 1))} className="w-11 h-11 rounded-2xl border border-border bg-paper hover:bg-paper-dark font-bold text-xl text-ink flex items-center justify-center">−</button>
               <div className="flex-1 h-11 rounded-2xl border border-saffron bg-saffron/5 flex items-center justify-center">
                 <span className="font-bold text-xl text-saffron">{splits} {splits === 1 ? 'person' : 'people'}</span>
               </div>
-              <button
-                onClick={() => setSplits(splits + 1)}
-                className="w-11 h-11 rounded-2xl border border-border bg-paper hover:bg-paper-dark font-bold text-xl text-ink flex items-center justify-center transition-colors"
-              >+</button>
+              <button onClick={() => setSplits(splits + 1)} className="w-11 h-11 rounded-2xl border border-border bg-paper hover:bg-paper-dark font-bold text-xl text-ink flex items-center justify-center">+</button>
             </div>
           </div>
-
           {splits > 1 && (
-            <div className="rounded-2xl border border-border bg-paper-dark/50 p-4 space-y-3">
+            <div className="rounded-2xl border border-border bg-paper-dark/50 p-4 space-y-2">
               {Array.from({ length: splits }, (_, i) => (
                 <div key={i} className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-ink-soft">Person {i + 1}</span>
-                  <span className="text-base font-bold text-ink">Rs {perPerson.toLocaleString()}</span>
+                  <span className="text-sm text-ink-soft">Person {i + 1}</span>
+                  <span className="font-bold text-ink">Rs {perPerson.toLocaleString()}</span>
                 </div>
               ))}
             </div>
           )}
-
-          <div className="rounded-2xl bg-forest/5 border border-forest/20 p-3 flex items-center gap-2 text-xs text-forest font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-forest" />
-            Each person pays <strong className="ml-1">Rs {perPerson.toLocaleString()}</strong>
-          </div>
         </div>
-
         <div className="px-5 pb-5">
-          <button
-            onClick={onClose}
-            className="w-full h-11 rounded-2xl bg-ink text-white font-bold text-sm hover:bg-ink/90 transition-colors"
-          >
-            Done
-          </button>
+          <button onClick={onClose} className="w-full h-11 rounded-2xl bg-ink text-white font-bold text-sm">Done</button>
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Customer Link Panel ─────────────────────────────────────────────────────
-function CustomerLinkPanel({
-  customers,
-  selectedCustomer,
-  onSelect,
-  onClear,
-}: {
-  customers: Customer[];
-  selectedCustomer: Customer | null;
-  onSelect: (c: Customer) => void;
-  onClear: () => void;
+// ─── Customer Picker ─────────────────────────────────────────────────────────
+function CustomerPicker({ customers, selected, onSelect, onClear }: {
+  customers: Customer[]; selected: Customer | null;
+  onSelect: (c: Customer) => void; onClear: () => void;
 }) {
-  const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
-    if (!q) return customers.slice(0, 8);
-    return customers.filter(
-      (c) =>
-        (c.name || '').toLowerCase().includes(q) ||
-        c.phone.includes(q),
-    ).slice(0, 8);
-  }, [customers, query]);
+    const lq = q.toLowerCase().trim();
+    const list = lq ? customers.filter(c => (c.name || '').toLowerCase().includes(lq) || c.phone.includes(lq)) : customers;
+    return list.slice(0, 8);
+  }, [customers, q]);
 
-  const khataBalance = selectedCustomer ? Number(selectedCustomer.khata_balance || 0) : 0;
+  useEffect(() => {
+    function handler(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
-  if (selectedCustomer) {
+  if (selected) {
+    const balance = Number(selected.khata_balance || 0);
     return (
-      <div className="rounded-2xl border border-forest/30 bg-forest/5 p-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-forest/10 flex items-center justify-center shrink-0">
-              <User size={14} className="text-forest" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-ink truncate">{selectedCustomer.name || 'Guest'}</p>
-              <p className="text-xs text-ink-soft">{selectedCustomer.phone}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {khataBalance > 0 && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-crimson bg-crimson-light px-2 py-0.5 rounded-full">
-                <BookOpen size={10} />
-                Rs {khataBalance.toFixed(0)} Khata
-              </span>
-            )}
-            <button onClick={onClear} className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-paper border border-border text-ink-soft">
-              <X size={12} />
-            </button>
-          </div>
+      <div className="flex items-center gap-2 bg-forest/8 border border-forest/25 rounded-xl px-3 py-2">
+        <div className="w-7 h-7 rounded-full bg-forest/15 flex items-center justify-center shrink-0">
+          <User size={12} className="text-forest" />
         </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-ink truncate leading-tight">{selected.name || 'Guest'}</p>
+          <p className="text-[11px] text-ink-soft leading-tight">{selected.phone}</p>
+        </div>
+        {balance > 0 && (
+          <span className="flex items-center gap-1 text-[10px] font-bold text-crimson bg-crimson-light px-1.5 py-0.5 rounded-full shrink-0">
+            <BookOpen size={9} />Rs {balance.toFixed(0)}
+          </span>
+        )}
+        <button onClick={onClear} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-paper-dark text-ink-soft shrink-0"><X size={11} /></button>
       </div>
     );
   }
 
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full h-10 rounded-xl border border-border bg-paper px-3 flex items-center justify-between text-sm text-ink-soft hover:border-saffron/40 transition-colors"
+        className="w-full h-9 rounded-xl border border-dashed border-border px-3 flex items-center gap-2 text-xs text-ink-soft hover:border-saffron/50 hover:text-ink transition-colors"
       >
-        <span className="flex items-center gap-2">
-          <User size={14} />
-          Link customer (optional)
-        </span>
-        <ChevronDown size={14} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <User size={13} />
+        <span>Attach customer</span>
+        <ChevronDown size={12} className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-
       {open && (
-        <div className="absolute bottom-full left-0 right-0 mb-1 bg-paper border border-border rounded-2xl shadow-elevated z-30 overflow-hidden">
+        <div className="absolute bottom-full mb-1 left-0 right-0 bg-paper border border-border rounded-2xl shadow-elevated z-40 overflow-hidden">
           <div className="p-2 border-b border-border">
-            <input
-              type="text"
-              placeholder="Search by name or phone…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus
-              className="w-full h-9 px-3 rounded-xl bg-paper-dark border border-border text-sm outline-none focus:border-saffron"
-            />
+            <input autoFocus type="text" placeholder="Name or phone…" value={q} onChange={e => setQ(e.target.value)}
+              className="w-full h-8 px-3 rounded-lg bg-paper-dark text-sm outline-none border border-border focus:border-saffron" />
           </div>
-          <div className="max-h-48 overflow-y-auto">
-            {filtered.length === 0 && (
-              <p className="px-4 py-3 text-xs text-ink-soft text-center">No customers found</p>
-            )}
-            {filtered.map((c) => {
-              const balance = Number(c.khata_balance || 0);
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => { onSelect(c); setOpen(false); setQuery(''); }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-paper-dark transition-colors text-left"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{c.name || 'Guest'}</p>
-                    <p className="text-xs text-ink-soft">{c.phone}</p>
-                  </div>
-                  {balance > 0 && (
-                    <span className="text-xs font-bold text-crimson bg-crimson-light px-2 py-0.5 rounded-full">
-                      Rs {balance.toFixed(0)} Khata
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <div className="max-h-44 overflow-y-auto">
+            {filtered.length === 0 && <p className="p-3 text-xs text-ink-soft text-center">No matches</p>}
+            {filtered.map(c => (
+              <button key={c.id} onClick={() => { onSelect(c); setOpen(false); setQ(''); }}
+                className="w-full flex items-center justify-between px-3 py-2 hover:bg-paper-dark text-left">
+                <div>
+                  <p className="text-sm font-semibold text-ink">{c.name || 'Guest'}</p>
+                  <p className="text-xs text-ink-soft">{c.phone}</p>
+                </div>
+                {Number(c.khata_balance || 0) > 0 && (
+                  <span className="text-[10px] font-bold text-crimson bg-crimson-light px-1.5 py-0.5 rounded-full">Rs {Number(c.khata_balance).toFixed(0)}</span>
+                )}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -212,7 +144,247 @@ function CustomerLinkPanel({
   );
 }
 
-// ─── Main POS Page ────────────────────────────────────────────────────────────
+// ─── Menu Item Tile ──────────────────────────────────────────────────────────
+function MenuTile({ item, qtyInCart, onAdd }: {
+  item: MenuItemResponse & { categoryName: string };
+  qtyInCart: number;
+  onAdd: () => void;
+}) {
+  return (
+    <button
+      onClick={onAdd}
+      className="relative group bg-paper border border-border rounded-2xl overflow-hidden text-left hover:border-saffron/40 hover:shadow-md active:scale-[0.97] transition-all duration-150 flex flex-col"
+    >
+      {/* Image */}
+      <div className="relative w-full aspect-[4/3] bg-paper-dark overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.image_url || FALLBACK}
+          alt={item.name_en}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          loading="lazy"
+        />
+        {/* Qty badge */}
+        {qtyInCart > 0 && (
+          <div className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-forest text-white text-[11px] font-bold flex items-center justify-center shadow-lg">
+            {qtyInCart}
+          </div>
+        )}
+        {/* Add indicator on hover */}
+        <div className="absolute inset-0 bg-saffron/0 group-hover:bg-saffron/8 transition-colors flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full bg-white/0 group-hover:bg-white/90 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 shadow-md">
+            <Plus size={16} className="text-saffron" />
+          </div>
+        </div>
+      </div>
+      {/* Info */}
+      <div className="p-2.5 flex-1 flex flex-col justify-between">
+        <p className="text-sm font-semibold text-ink leading-tight line-clamp-2">{item.name_en}</p>
+        <p className="text-sm font-bold text-saffron mt-1">Rs {Math.round(Number(item.effective_price ?? item.price))}</p>
+      </div>
+    </button>
+  );
+}
+
+// ─── Order Panel (shared between desktop sidebar + mobile sheet) ─────────────
+function OrderPanel({
+  items, updateQty, removeItem, clearCart, total,
+  tables, customers, orderType, setOrderType,
+  tableId, setTableId, selectedCustomer, setSelectedCustomer,
+  notes, setNotes, submitting, onCheckout, onSplitOpen,
+  onClose,
+}: {
+  items: PosItem[];
+  updateQty: (id: string, qty: number) => void;
+  removeItem: (id: string) => void;
+  clearCart: () => void;
+  total: number;
+  tables: Table[];
+  customers: Customer[];
+  orderType: OrderType;
+  setOrderType: (t: OrderType) => void;
+  tableId: string;
+  setTableId: (id: string) => void;
+  selectedCustomer: Customer | null;
+  setSelectedCustomer: (c: Customer | null) => void;
+  notes: string;
+  setNotes: (n: string) => void;
+  submitting: boolean;
+  onCheckout: () => void;
+  onSplitOpen: () => void;
+  onClose?: () => void;
+}) {
+  const [showNotes, setShowNotes] = useState(false);
+  const cartCount = items.reduce((s, i) => s + i.qty, 0);
+
+  const ORDER_TYPES: { type: OrderType; label: string; icon: React.ReactNode }[] = [
+    { type: 'dine_in', label: 'Dine In', icon: <Utensils size={14} /> },
+    { type: 'takeaway', label: 'Takeaway', icon: <Package size={14} /> },
+  ];
+
+  return (
+    <div className="flex flex-col h-full bg-paper">
+      {/* Header */}
+      <div className="px-4 pt-4 pb-3 border-b border-border shrink-0">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-fraunces text-lg font-bold text-ink">Current Order</h2>
+          <div className="flex items-center gap-2">
+            {items.length > 0 && (
+              <>
+                <button onClick={onSplitOpen} className="text-xs font-bold text-ink-soft hover:text-saffron flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-saffron/8 transition-colors">
+                  <SplitSquareVertical size={13} /> Split
+                </button>
+                <button onClick={clearCart} className="text-xs font-bold text-ink-soft hover:text-crimson flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-crimson/8 transition-colors">
+                  <Trash2 size={13} /> Clear
+                </button>
+              </>
+            )}
+            {onClose && (
+              <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-paper-dark text-ink-soft ml-1"><X size={16} /></button>
+            )}
+          </div>
+        </div>
+
+        {/* Order type tabs */}
+        <div className="flex gap-1.5 bg-paper-dark rounded-xl p-1">
+          {ORDER_TYPES.map(({ type, label, icon }) => (
+            <button
+              key={type}
+              onClick={() => setOrderType(type)}
+              className={`flex-1 h-9 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-all ${
+                orderType === type ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {icon}{label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table selector */}
+      {orderType === 'dine_in' && (
+        <div className="px-4 py-3 border-b border-border shrink-0">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-2">Table</p>
+          <div className="flex flex-wrap gap-1.5">
+            {tables.length === 0 && <p className="text-xs text-ink-soft">No tables set up</p>}
+            {tables.map(t => (
+              <button
+                key={t.id}
+                onClick={() => setTableId(tableId === t.id ? '' : t.id)}
+                className={`h-9 px-3 rounded-xl text-xs font-bold border transition-all ${
+                  tableId === t.id
+                    ? 'bg-saffron text-white border-saffron shadow-sm'
+                    : 'bg-paper border-border text-ink-soft hover:border-saffron/40 hover:text-ink'
+                }`}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Cart items */}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {items.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center px-6 py-10">
+            <div className="w-14 h-14 rounded-2xl bg-paper-dark flex items-center justify-center mb-3">
+              <ShoppingCart size={22} className="text-ink-soft/40" />
+            </div>
+            <p className="text-sm font-semibold text-ink-soft">Order is empty</p>
+            <p className="text-xs text-ink-soft/60 mt-1">Tap menu items to add them</p>
+          </div>
+        ) : (
+          <div className="p-3 space-y-1.5">
+            {items.map((item, idx) => (
+              <div key={item.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${idx % 2 === 0 ? 'bg-paper-dark/50' : ''}`}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-ink truncate">{item.name}</p>
+                  <p className="text-xs text-ink-soft mt-0.5">Rs {item.price} each</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => item.qty <= 1 ? removeItem(item.id) : updateQty(item.id, item.qty - 1)}
+                    className="w-7 h-7 rounded-lg bg-paper border border-border flex items-center justify-center hover:border-saffron/50 hover:text-saffron text-ink-soft transition-colors"
+                  >
+                    {item.qty <= 1 ? <Trash2 size={11} /> : <Minus size={11} />}
+                  </button>
+                  <span className="w-7 text-center text-sm font-bold text-ink">{item.qty}</span>
+                  <button
+                    onClick={() => updateQty(item.id, item.qty + 1)}
+                    className="w-7 h-7 rounded-lg bg-paper border border-border flex items-center justify-center hover:border-saffron/50 hover:text-saffron text-ink-soft transition-colors"
+                  >
+                    <Plus size={11} />
+                  </button>
+                  <span className="w-14 text-right text-sm font-bold text-ink">Rs {item.price * item.qty}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="shrink-0 border-t border-border bg-paper" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+        {/* Customer + Notes */}
+        {(items.length > 0) && (
+          <div className="px-4 py-3 space-y-2 border-b border-border">
+            <CustomerPicker
+              customers={customers}
+              selected={selectedCustomer}
+              onSelect={c => setSelectedCustomer(c)}
+              onClear={() => setSelectedCustomer(null)}
+            />
+            <button
+              onClick={() => setShowNotes(!showNotes)}
+              className="flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink transition-colors"
+            >
+              <FileText size={12} />
+              {showNotes ? 'Hide note' : 'Add note'}
+            </button>
+            {showNotes && (
+              <textarea
+                value={notes}
+                onChange={e => setNotes(e.target.value.slice(0, 300))}
+                placeholder="e.g. No onion, extra spicy…"
+                className="w-full h-16 resize-none rounded-xl border border-border bg-paper-dark px-3 py-2 text-xs text-ink outline-none focus:border-saffron"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Totals */}
+        <div className="px-4 pt-3 pb-2 space-y-1">
+          <div className="flex items-center justify-between text-sm text-ink-soft">
+            <span>{cartCount} item{cartCount !== 1 ? 's' : ''}</span>
+            <span>Rs {total.toLocaleString()}</span>
+          </div>
+          <div className="flex items-center justify-between font-fraunces">
+            <span className="text-base font-bold text-ink">Total</span>
+            <span className="text-xl font-bold text-ink">Rs {total.toLocaleString()}</span>
+          </div>
+        </div>
+
+        <div className="px-4 pb-3">
+          <button
+            onClick={onCheckout}
+            disabled={items.length === 0 || submitting || (orderType === 'dine_in' && !tableId)}
+            className="w-full h-13 min-h-[52px] rounded-2xl font-bold text-base bg-forest text-white disabled:opacity-40 hover:bg-forest/90 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-forest/20"
+          >
+            {submitting
+              ? <Loader2 size={20} className="animate-spin" />
+              : orderType === 'dine_in' && !tableId
+                ? 'Select a table'
+                : <><CheckCircle2 size={18} /> Place Order</>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main POS ────────────────────────────────────────────────────────────────
 export default function POSPage() {
   const { items, addItem, updateQty, removeItem, getTotalPrice, clearCart } = usePosStore();
   const [search, setSearch] = useState('');
@@ -221,48 +393,42 @@ export default function POSPage() {
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [orderType, setOrderType] = useState<OrderType>('takeaway');
+  const [orderType, setOrderType] = useState<OrderType>('dine_in');
   const [tableId, setTableId] = useState('');
   const [notes, setNotes] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [loading, setLoading] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'menu' | 'order'>('menu');
 
   useEffect(() => {
-    Promise.all([
-      listCategories(),
-      listMenuItems(),
-      listTables().catch(() => []),
-      listCustomers().catch(() => []),
-    ])
-      .then(([cats, items, tableRows, customerRows]) => {
-        setCategories(cats.filter((c) => c.is_active));
-        setMenuItems(items);
-        setTables(tableRows);
-        setCustomers(customerRows);
+    Promise.all([listCategories(), listMenuItems(), listTables().catch(() => []), listCustomers().catch(() => [])])
+      .then(([cats, its, tbl, cust]) => {
+        setCategories(cats.filter(c => c.is_active));
+        setMenuItems(its);
+        setTables(tbl);
+        setCustomers(cust);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const categoryById = useMemo(() => {
-    return Object.fromEntries(categories.map((category) => [category.id, category.name_en]));
-  }, [categories]);
-
-  const posItems = useMemo(() => menuItems.map((item) => toItem(item, categoryById[item.category_id] || 'Other')), [menuItems, categoryById]);
-  const categoryLabels = useMemo(() => ['All', ...categories.map((category) => category.name_en)], [categories]);
-  const filteredPosItems = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return posItems.filter((item) => {
-      if (activeCategory !== 'All' && item.category !== activeCategory) return false;
-      if (query && !item.name.toLowerCase().includes(query)) return false;
+  const categoryById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name_en])), [categories]);
+  const enrichedItems = useMemo(() => menuItems.map(i => ({ ...i, categoryName: categoryById[i.category_id] || 'Other' })), [menuItems, categoryById]);
+  const categoryLabels = useMemo(() => ['All', ...categories.map(c => c.name_en)], [categories]);
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enrichedItems.filter(i => {
+      if (activeCategory !== 'All' && i.categoryName !== activeCategory) return false;
+      if (q && !i.name_en.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [activeCategory, posItems, search]);
+  }, [enrichedItems, search, activeCategory]);
 
   const total = getTotalPrice();
+  const cartCount = items.reduce((s, i) => s + i.qty, 0);
 
   const handleCheckout = async () => {
     if (items.length === 0 || submitting) return;
@@ -270,213 +436,221 @@ export default function POSPage() {
       setToast({ msg: 'Select a table for dine-in orders.', type: 'error' });
       return;
     }
-
     setSubmitting(true);
     try {
-      const phone = selectedCustomer?.phone || customerPhone.trim() || undefined;
       const order = await createOrder({
         order_type: orderType,
         table_id: orderType === 'dine_in' ? tableId : undefined,
         notes: notes.trim() || undefined,
-        customer_phone: phone,
-        items: items.map((item) => ({
-          menu_item_id: item.id,
-          quantity: item.qty,
-        })),
+        customer_phone: selectedCustomer?.phone || undefined,
+        items: items.map(i => ({ menu_item_id: i.id, quantity: i.qty })),
       });
       clearCart();
       setNotes('');
       setTableId('');
-      setOrderType('takeaway');
-      setCustomerPhone('');
       setSelectedCustomer(null);
-      setToast({ msg: `Order #${order.id.slice(0, 8)} sent to kitchen.`, type: 'success' });
+      setMobileCartOpen(false);
+      setMobileTab('menu');
+      setToast({ msg: `Order #${order.id.slice(0, 8).toUpperCase()} sent to kitchen.`, type: 'success' });
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: { message?: string }; error?: { message?: string } } } })?.response?.data;
-      setToast({ msg: detail?.detail?.message || detail?.error?.message || 'Could not send order.', type: 'error' });
+      const d = (err as { response?: { data?: { detail?: { message?: string }; error?: { message?: string } } } })?.response?.data;
+      setToast({ msg: d?.detail?.message || d?.error?.message || 'Could not place order.', type: 'error' });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const cartItemCount = items.reduce((sum, i) => sum + i.qty, 0);
+  const orderPanelProps = {
+    items, updateQty, removeItem, clearCart, total, tables, customers,
+    orderType, setOrderType, tableId, setTableId,
+    selectedCustomer, setSelectedCustomer,
+    notes, setNotes, submitting,
+    onCheckout: handleCheckout,
+    onSplitOpen: () => setSplitOpen(true),
+  };
 
   return (
-    <div className="flex flex-col md:flex-row h-full absolute inset-0 md:static bg-paper">
-      {/* Menu area */}
-      <div className="flex-1 flex flex-col p-3 md:p-4 overflow-auto" style={{ paddingBottom: cartItemCount > 0 ? 'calc(56vh + 56px + env(safe-area-inset-bottom) + 12px)' : 'calc(180px + 56px + env(safe-area-inset-bottom) + 12px)' }}>
-        <div className="relative mb-3 shrink-0">
-          <input
-            type="text"
-            placeholder="Search menu…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full h-11 pl-11 pr-4 rounded-xl border border-border focus:border-saffron outline-none font-jakarta text-sm"
-          />
-          <Search className="absolute left-3 top-3 text-ink-soft" size={18} />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-3 -mx-3 px-3 md:mx-0 md:px-0">
-          {categoryLabels.map((category) => (
-            <button
-              key={category}
-              onClick={() => setActiveCategory(category)}
-              className={`h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors ${activeCategory === category ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink-soft border-border hover:bg-paper-dark'}`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {loading && (
-            <div className="col-span-full text-ink-soft text-sm py-8 text-center">Loading menu…</div>
-          )}
-          {!loading && filteredPosItems.map(item => (
-            <div key={item.id} onClick={() => addItem(item, 1)} className="cursor-pointer active:scale-95 transition-transform">
-              <ItemCard variant="staff" item={item} cartQty={items.find(i => i.id === item.id)?.qty || 0} />
-            </div>
-          ))}
-          {!loading && filteredPosItems.length === 0 && (
-            <div className="col-span-full text-center text-ink-soft text-sm py-8">No matching items.</div>
-          )}
-        </div>
-      </div>
-
-      {/* Cart panel */}
-      <div
-        className="w-full md:w-80 lg:w-[400px] bg-paper border-t md:border-t-0 md:border-l border-border flex flex-col fixed md:static z-30 md:h-full"
-        style={{
-          bottom: 'calc(56px + env(safe-area-inset-bottom))',
-          height: cartItemCount > 0 ? '56vh' : 180,
-        }}
-      >
-        {/* Panel header */}
-        <div className="h-12 flex items-center justify-between px-4 border-b border-border bg-paper-dark shrink-0">
-          <h2 className="font-bold text-ink text-sm">Current Order</h2>
-          <div className="flex items-center gap-2">
-            {items.length > 0 && (
-              <button
-                onClick={() => setSplitOpen(true)}
-                title="Split Bill"
-                className="flex items-center gap-1.5 text-xs font-bold text-saffron hover:bg-saffron/10 px-2 py-1 rounded-lg transition-colors"
-              >
-                <SplitSquareVertical size={13} />
-                Split
-              </button>
-            )}
-            {cartItemCount > 0 && (
-              <span className="bg-saffron text-white text-xs font-bold rounded-full min-w-[22px] h-[22px] flex items-center justify-center px-1.5">
-                {cartItemCount}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Cart items */}
-        <div className="flex-1 overflow-auto p-3 flex flex-col gap-2 min-h-0">
-          {items.map(item => (
-            <div key={item.id} className="flex items-center gap-3 bg-paper rounded-xl p-3 border border-border">
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm text-ink truncate">{item.name}</p>
-                <p className="text-xs text-ink-soft mt-0.5">Rs {item.price} × {item.qty} = <span className="font-bold text-ink">Rs {item.price * item.qty}</span></p>
-              </div>
-              <div className="flex items-center gap-1.5 bg-paper-dark rounded-xl px-2 py-1 border border-border shrink-0">
-                <button
-                  onClick={() => item.qty <= 1 ? removeItem(item.id) : updateQty(item.id, item.qty - 1)}
-                  className="w-7 h-7 flex items-center justify-center font-bold text-ink-soft active:text-saffron rounded-lg hover:bg-paper"
-                >−</button>
-                <span className="text-sm font-bold w-5 text-center text-ink">{item.qty}</span>
-                <button
-                  onClick={() => updateQty(item.id, item.qty + 1)}
-                  className="w-7 h-7 flex items-center justify-center font-bold text-ink-soft active:text-saffron rounded-lg hover:bg-paper"
-                >+</button>
-              </div>
-            </div>
-          ))}
-          {items.length === 0 && (
-            <div className="m-auto text-center">
-              <p className="text-ink-soft text-sm">Tap items to add</p>
-            </div>
-          )}
-        </div>
-
-        {/* Checkout footer */}
-        <div className="shrink-0 p-3 border-t border-border bg-paper-dark space-y-2" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
-          {/* Order type */}
-          <div className="grid grid-cols-2 gap-2">
-            {(['takeaway', 'dine_in'] as OrderType[]).map((type) => (
-              <button
-                key={type}
-                onClick={() => setOrderType(type)}
-                className={`h-9 rounded-xl border text-xs font-bold capitalize ${orderType === type ? 'bg-saffron text-white border-saffron' : 'bg-paper text-ink border-border'}`}
-              >
-                {type.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-
-          {/* Table select */}
-          {orderType === 'dine_in' && (
-            <select
-              value={tableId}
-              onChange={(event) => setTableId(event.target.value)}
-              className="h-10 w-full rounded-xl border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
-            >
-              <option value="">Select table…</option>
-              {tables.map((table) => (
-                <option key={table.id} value={table.id}>{table.name}{table.floor ? ` — ${table.floor}` : ''}</option>
-              ))}
-            </select>
-          )}
-
-          {/* Customer link */}
-          <CustomerLinkPanel
-            customers={customers}
-            selectedCustomer={selectedCustomer}
-            onSelect={(c) => { setSelectedCustomer(c); setCustomerPhone(c.phone); }}
-            onClear={() => { setSelectedCustomer(null); setCustomerPhone(''); }}
-          />
-
-          {/* Notes */}
-          <textarea
-            value={notes}
-            onChange={(event) => setNotes(event.target.value.slice(0, 300))}
-            placeholder="Order notes (optional)"
-            className="h-12 w-full resize-none rounded-xl border border-border bg-paper p-2.5 text-xs outline-none focus:border-saffron"
-          />
-
-          {/* Total & split hint */}
-          <div className="flex justify-between items-center">
-            <div>
-              <span className="font-bold text-ink">Total</span>
-              {items.length > 0 && (
-                <button
-                  onClick={() => setSplitOpen(true)}
-                  className="ml-2 text-[10px] font-bold text-saffron uppercase tracking-wide hover:underline"
-                >
-                  Split →
-                </button>
+    <div className="flex flex-col h-full font-jakarta">
+      {/* ── DESKTOP layout ─────────────────────────────────────────────────── */}
+      <div className="hidden md:flex flex-1 min-h-0">
+        {/* Menu panel */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          {/* Search + categories */}
+          <div className="px-4 pt-4 pb-3 space-y-3 border-b border-border bg-paper shrink-0">
+            <div className="relative">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search menu…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="w-full h-10 pl-10 pr-4 rounded-xl border border-border focus:border-saffron bg-paper text-sm outline-none transition-colors"
+              />
+              {search && (
+                <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"><X size={14} /></button>
               )}
             </div>
-            <PriceTag amount={total} className="text-xl font-bold" />
+            <div className="flex gap-2 overflow-x-auto scrollbar-none pb-0.5">
+              {categoryLabels.map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`h-8 px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                    activeCategory === cat
+                      ? 'bg-ink text-white shadow-sm'
+                      : 'bg-paper-dark text-ink-soft hover:text-ink hover:bg-border'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <button
-            disabled={items.length === 0 || submitting}
-            onClick={handleCheckout}
-            className="w-full h-12 bg-forest text-white rounded-xl font-bold text-base disabled:opacity-50 transition-colors active:bg-forest-dark"
-          >
-            {submitting ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Send to Kitchen'}
-          </button>
+          {/* Grid */}
+          <div className="flex-1 overflow-y-auto p-4">
+            {loading ? (
+              <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-saffron" /></div>
+            ) : filteredItems.length === 0 ? (
+              <div className="flex flex-col items-center py-20 text-center">
+                <Search size={28} className="text-ink-soft/30 mb-3" />
+                <p className="text-sm text-ink-soft">No items match</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+                {filteredItems.map(item => (
+                  <MenuTile
+                    key={item.id}
+                    item={item}
+                    qtyInCart={items.find(i => i.id === item.id)?.qty || 0}
+                    onAdd={() => addItem({
+                      id: item.id,
+                      name: item.name_en,
+                      price: Math.round(Number(item.effective_price ?? item.price)),
+                      image: item.image_url || FALLBACK,
+                      description: item.description_en || '',
+                      category: item.categoryName,
+                    }, 1)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Order panel */}
+        <div className="w-[340px] lg:w-[380px] border-l border-border flex flex-col min-h-0">
+          <OrderPanel {...orderPanelProps} />
         </div>
       </div>
 
-      {/* Bill Split Modal */}
-      {splitOpen && (
-        <BillSplitModal total={total} onClose={() => setSplitOpen(false)} />
-      )}
+      {/* ── MOBILE layout ──────────────────────────────────────────────────── */}
+      <div className="flex flex-col flex-1 min-h-0 md:hidden overflow-hidden">
+        {/* Tab bar */}
+        <div className="flex border-b border-border bg-paper shrink-0">
+          <button
+            onClick={() => setMobileTab('menu')}
+            className={`flex-1 h-11 flex items-center justify-center gap-2 text-sm font-bold transition-colors border-b-2 ${
+              mobileTab === 'menu' ? 'border-saffron text-saffron' : 'border-transparent text-ink-soft'
+            }`}
+          >
+            Menu
+          </button>
+          <button
+            onClick={() => setMobileTab('order')}
+            className={`flex-1 h-11 flex items-center justify-center gap-2 text-sm font-bold transition-colors border-b-2 relative ${
+              mobileTab === 'order' ? 'border-saffron text-saffron' : 'border-transparent text-ink-soft'
+            }`}
+          >
+            Order
+            {cartCount > 0 && (
+              <span className="absolute top-2 right-[calc(50%-30px)] w-5 h-5 rounded-full bg-forest text-white text-[10px] font-bold flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
 
+        {/* Menu tab */}
+        {mobileTab === 'menu' && (
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="px-3 pt-3 pb-2 space-y-2 shrink-0">
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search…"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-border text-sm outline-none focus:border-saffron"
+                />
+              </div>
+              <div className="flex gap-2 overflow-x-auto scrollbar-none">
+                {categoryLabels.map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setActiveCategory(cat)}
+                    className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition-all ${
+                      activeCategory === cat ? 'bg-ink text-white' : 'bg-paper-dark text-ink-soft'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-3 pb-20">
+              {loading ? (
+                <div className="flex justify-center py-16"><Loader2 size={22} className="animate-spin text-saffron" /></div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {filteredItems.map(item => (
+                    <MenuTile
+                      key={item.id}
+                      item={item}
+                      qtyInCart={items.find(i => i.id === item.id)?.qty || 0}
+                      onAdd={() => {
+                        addItem({
+                          id: item.id,
+                          name: item.name_en,
+                          price: Math.round(Number(item.effective_price ?? item.price)),
+                          image: item.image_url || FALLBACK,
+                          description: item.description_en || '',
+                          category: item.categoryName,
+                        }, 1);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            {/* Floating cart button */}
+            {cartCount > 0 && (
+              <div className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] left-4 right-4 z-20">
+                <button
+                  onClick={() => setMobileTab('order')}
+                  className="w-full h-13 min-h-[52px] rounded-2xl bg-forest text-white font-bold flex items-center justify-between px-5 shadow-xl shadow-forest/30"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShoppingCart size={18} />
+                    {cartCount} item{cartCount !== 1 ? 's' : ''}
+                  </span>
+                  <span>Rs {total.toLocaleString()} →</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Order tab */}
+        {mobileTab === 'order' && (
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <OrderPanel {...orderPanelProps} />
+          </div>
+        )}
+      </div>
+
+      {splitOpen && <BillSplitModal total={total} onClose={() => setSplitOpen(false)} />}
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </div>
   );
