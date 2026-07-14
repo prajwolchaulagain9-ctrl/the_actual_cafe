@@ -13,6 +13,12 @@ import { getScanSession } from '@/lib/qrSession';
 type AuthCheckError = {
   response?: {
     status?: number;
+    data?: {
+      detail?: {
+        code?: string;
+        message?: string;
+      };
+    };
   };
   message?: string;
 };
@@ -33,6 +39,7 @@ function OAuthCallbackContent() {
   const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
+  const next = searchParams?.get('next');
 
   useEffect(() => {
     let active = true;
@@ -51,6 +58,9 @@ function OAuthCallbackContent() {
           const role = user.role.toUpperCase() as AppRole;
           setUser({ id: user.id, name: user.name, email: user.email, role });
           let postLoginRoute = dashboardRouteForRole(role);
+          if (next && next.startsWith('/')) {
+            postLoginRoute = next;
+          }
           if (role === 'CUSTOMER') {
             const qrSession = getScanSession();
             if (qrSession) {
@@ -70,8 +80,13 @@ function OAuthCallbackContent() {
       }
 
       if (!active) return;
+      const detail = lastError?.response?.data?.detail;
       const status = lastError?.response?.status ? ` Status: ${lastError.response.status}.` : '';
-      setError(`Google sign-in completed, but the app could not read your backend session.${status} API: ${apiBaseUrl()}`);
+      if (detail?.code === 'CONFLICT') {
+        setError(detail.message || 'This Google account is already linked to another role. Use customer login for table access, or owner/staff login for the dashboard.');
+      } else {
+        setError(`Google sign-in completed, but the app could not read your backend session.${status} API: ${apiBaseUrl()}`);
+      }
     }
 
     finishSignIn();
@@ -79,7 +94,7 @@ function OAuthCallbackContent() {
     return () => {
       active = false;
     };
-  }, [router, searchParams, setUser]);
+  }, [next, router, searchParams, setUser]);
 
   return (
     <main className="min-h-screen bg-paper flex items-center justify-center px-4">

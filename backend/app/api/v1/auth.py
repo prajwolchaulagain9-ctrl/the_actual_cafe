@@ -268,7 +268,7 @@ async def register_customer(
 ) -> AuthMessageResponse:
     exists = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
     if exists:
-        raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+        raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "This Google email is already tied to a different account type. Use the customer login flow for table access, or apply the email-duplicate migration / contact support if this is an owner account."})
 
     errors = validate_password_policy(payload.password, payload.name, payload.email)
     if errors:
@@ -306,6 +306,7 @@ async def google_oauth_start(
     redis: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
     intent: str | None = None,
+    next: str | None = None,
 ) -> RedirectResponse:
     """Start the Google OAuth flow.
 
@@ -320,7 +321,8 @@ async def google_oauth_start(
     state = token_urlsafe(32)
     # Store the intent alongside the state so the callback can read it after
     # Google redirects back (Google only echoes our `state` param, not extras).
-    state_payload = json.dumps({"intent": intent or ""})
+    safe_next = next if next and next.startswith('/') else ''
+    state_payload = json.dumps({"intent": intent or "", "next": safe_next})
     await redis.set(f"oauth-state:google:{sanitize_redis_value(state)}", state_payload, ex=10 * 60)
     params = {
         "client_id": settings.google_oauth_client_id,
@@ -357,8 +359,10 @@ async def google_oauth_callback(
     try:
         state_payload = json.loads(state_raw)
         intent = str(state_payload.get("intent") or "")
+        next_path = str(state_payload.get("next") or "")
     except (ValueError, TypeError):
         intent = ""
+        next_path = ""
     customer_intent = intent == "customer"
 
     async with httpx.AsyncClient(timeout=10) as client:
@@ -421,9 +425,15 @@ async def google_oauth_callback(
                 created_user = True
             except IntegrityError:
                 await db.rollback()
-                user = await db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+                user = await db.scalar(
+                    select(User).where(
+                        User.email == email,
+                        User.is_active.is_(True),
+                        User.role == UserRole.customer,
+                    )
+                )
                 if user is None:
-                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "This Google email is already tied to a different account type. Use the customer login flow for table access, or apply the email-duplicate migration / contact support if this is an owner account."})
             if created_user:
                 await remember_password(db, user, user.password_hash)
                 await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
@@ -461,9 +471,15 @@ async def google_oauth_callback(
                 created_user = True
             except IntegrityError:
                 await db.rollback()
-                user = await db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+                user = await db.scalar(
+                    select(User).where(
+                        User.email == email,
+                        User.is_active.is_(True),
+                        User.role == UserRole.customer,
+                    )
+                )
                 if user is None:
-                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "This Google email is already tied to a different account type. Use the customer login flow for table access, or apply the email-duplicate migration / contact support if this is an owner account."})
             if created_user:
                 await remember_password(db, user, user.password_hash)
                 await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
@@ -499,7 +515,7 @@ async def google_oauth_callback(
         ex=OAUTH_TICKET_TTL_SECONDS,
     )
 
-    response = RedirectResponse(with_query_param(settings.frontend_auth_redirect_url, "ticket", ticket))
+    response = RedirectResponse(with_query_param(with_query_param(settings.frontend_auth_redirect_url, "ticket", ticket), "next", next_path) if next_path else with_query_param(settings.frontend_auth_redirect_url, "ticket", ticket))
     set_auth_cookies(response, access_token=app_access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings, access_expire_minutes=expire_minutes)
     return response
 
