@@ -119,6 +119,18 @@ class CustomerKhataTransactionResponse(BaseModel):
     staff_name: str | None = None
 
 
+class WhatsAppTemplateResponse(BaseModel):
+    id: str
+    label: str
+    text: str
+
+
+class CustomerWhatsAppInfoResponse(BaseModel):
+    phone: str | None
+    customer_name: str | None = None
+    templates: list[WhatsAppTemplateResponse] = []
+
+
 class CustomerCrmResponse(BaseModel):
     customer: CustomerResponse
     note: str | None = None
@@ -129,6 +141,22 @@ class CustomerCrmResponse(BaseModel):
     visit_frequency_days: Decimal | None = None
     recent_orders: list[CustomerCrmOrderResponse] = []
     khata_transactions: list[CustomerKhataTransactionResponse] = []
+
+
+class CustomerVisitDayResponse(BaseModel):
+    day: str
+    visits: int
+    unique_customers: int
+
+
+class CustomerVisitAnalyticsResponse(BaseModel):
+    range_days: int
+    total_visits: int
+    today_visits: int
+    unique_customers: int
+    active_customers: int
+    returning_customers: int
+    daily: list[CustomerVisitDayResponse] = []
 
 
 class KhataTransactionRequest(BaseModel):

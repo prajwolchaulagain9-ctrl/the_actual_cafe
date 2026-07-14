@@ -2,7 +2,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   ClipboardList, Loader2, Minus, Plus, RefreshCw, Trash2,
-  MapPin, Clock, Bell, MessageCircle, CheckCircle2,
+  MapPin, Clock, MessageCircle, CheckCircle2,
 } from 'lucide-react';
 import {
   listRecentOrders, updateOrderStatus, removeOrderItem, updateOrderItemQty,

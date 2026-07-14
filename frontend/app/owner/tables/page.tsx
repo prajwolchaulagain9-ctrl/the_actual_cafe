@@ -8,6 +8,7 @@ import {
 import { QRCodeCanvas } from 'qrcode.react';
 import { regenerateTableQr } from '@/lib/services/qrService';
 import { createTable, listTables, type Table } from '@/lib/services/tableService';
+import { getCafeProfile } from '@/lib/services/cafeService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 import FeatureGate from '@/components/shared/FeatureGate';
 import LoadError from '@/components/shared/LoadError';
@@ -188,13 +189,15 @@ function TablesContent() {
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [quickSetup, setQuickSetup] = useState<{ count: string } | null>(null);
   const [quickCreating, setQuickCreating] = useState(false);
+  const [tableLimit, setTableLimit] = useState<number | null>(null);
   const [activeFloor, setActiveFloor] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'qr' | 'floorplan'>('qr');
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
-    listTables().then((rows) => {
+    Promise.all([listTables(), getCafeProfile()]).then(([rows, profile]) => {
       setTables(rows);
+      setTableLimit(profile.max_tables ?? null);
       setLoadError(null);
       if (rows.length === 0) setQuickSetup((prev) => prev ?? { count: '10' });
     }).catch(() => setLoadError('Could not load tables.'));
@@ -297,7 +300,7 @@ function TablesContent() {
           <div>
             <h1 className="font-fraunces text-2xl font-bold text-ink">Tables & QR Codes</h1>
             <p className="text-ink-soft text-sm mt-1">
-              {tables.length} table{tables.length !== 1 ? 's' : ''} · {floors.length} zone{floors.length !== 1 ? 's' : ''}
+              {tables.length}{tableLimit !== null ? ` / ${tableLimit}` : ''} table{tables.length !== 1 ? 's' : ''} · {floors.length} zone{floors.length !== 1 ? 's' : ''}
             </p>
           </div>
           <button

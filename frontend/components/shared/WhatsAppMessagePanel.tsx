@@ -11,32 +11,45 @@ interface Template {
 
 interface WhatsAppInfo {
   phone: string | null;
+  customer_name?: string | null;
   templates: Template[];
 }
 
-interface Props {
-  orderId: string;
+type Props = {
   onClose: () => void;
-}
+  title?: string;
+} & (
+  { orderId: string; customerId?: never } |
+  { customerId: string; orderId?: never }
+);
 
-export default function WhatsAppMessagePanel({ orderId, onClose }: Props) {
+export default function WhatsAppMessagePanel(props: Props) {
   const [info, setInfo] = useState<WhatsAppInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string>('thank_you');
   const [customText, setCustomText] = useState('');
 
+  const endpoint = 'orderId' in props
+    ? `/orders/${props.orderId}/whatsapp-info`
+    : `/customers/${props.customerId}/whatsapp-info`;
+
   useEffect(() => {
-    api.get(`/orders/${orderId}/whatsapp-info`)
+    setLoading(true);
+    setSelectedId('thank_you');
+    setCustomText('');
+
+    api.get(endpoint)
       .then((r) => {
         setInfo(r.data);
         if (r.data.templates?.length) setSelectedId(r.data.templates[0].id);
       })
       .catch(() => setInfo(null))
       .finally(() => setLoading(false));
-  }, [orderId]);
+  }, [endpoint]);
 
   const selected = info?.templates.find((t) => t.id === selectedId);
   const messageText = selectedId === 'custom' ? customText : (selected?.text ?? '');
+  const title = props.title ?? 'WhatsApp Message';
 
   const openWhatsApp = () => {
     if (!info?.phone || !messageText.trim()) return;
@@ -47,30 +60,30 @@ export default function WhatsAppMessagePanel({ orderId, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={props.onClose}>
       <div
         className="w-full sm:max-w-md bg-paper rounded-t-3xl sm:rounded-2xl border border-border shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 bg-[#25D366] rounded-xl flex items-center justify-center shrink-0">
               <MessageCircle size={16} className="text-white" />
             </div>
-            <div>
-              <p className="font-bold text-ink text-sm">WhatsApp Message</p>
-              {info?.phone && (
+            <div className="min-w-0">
+              <p className="font-bold text-ink text-sm truncate">{title}</p>
+              {info?.customer_name ? (
+                <p className="text-xs text-ink-soft truncate">{info.customer_name}</p>
+              ) : info?.phone ? (
                 <p className="text-xs text-ink-soft">+977 {info.phone}</p>
-              )}
+              ) : null}
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-paper-dark text-ink-soft transition-colors">
+          <button onClick={props.onClose} className="p-2 rounded-xl hover:bg-paper-dark text-ink-soft transition-colors">
             <X size={18} />
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-5 flex flex-col gap-4">
           {loading ? (
             <div className="py-10 flex items-center justify-center">

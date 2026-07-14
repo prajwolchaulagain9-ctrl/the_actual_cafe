@@ -41,6 +41,22 @@ export interface CustomerCrm {
   khata_transactions: CustomerKhataTransaction[];
 }
 
+export interface CustomerVisitDay {
+  day: string;
+  visits: number;
+  unique_customers: number;
+}
+
+export interface CustomerVisitAnalytics {
+  range_days: number;
+  total_visits: number;
+  today_visits: number;
+  unique_customers: number;
+  active_customers: number;
+  returning_customers: number;
+  daily: CustomerVisitDay[];
+}
+
 export async function listCustomers(): Promise<Customer[]> {
   const res = await api.get('/customers');
   return res.data;
@@ -63,5 +79,26 @@ export async function addCustomerCharge(customerId: string, amount: number, desc
 
 export async function recordCustomerPayment(customerId: string, amount: number, description?: string): Promise<CustomerCrm> {
   const res = await api.post(`/customers/${customerId}/payment`, { amount, description });
+  return res.data;
+}
+
+export interface WhatsAppTemplate {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface CustomerWhatsAppInfo {
+  phone: string | null;
+  customer_name: string | null;
+  templates: WhatsAppTemplate[];
+}
+
+export async function getCustomerWhatsAppInfo(customerId: string): Promise<CustomerWhatsAppInfo> {
+  const res = await api.get(`/customers/${customerId}/whatsapp-info`);
+  return res.data;
+}
+export async function getCustomerVisitAnalytics(days = 7): Promise<CustomerVisitAnalytics> {
+  const res = await api.get('/customers/visit-analytics', { params: { days } });
   return res.data;
 }

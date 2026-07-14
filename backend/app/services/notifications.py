@@ -4,7 +4,7 @@ import uuid
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import CAFE_MANAGER_ROLES, user_has_role, user_is_customer, utc_now
+from app.core.security import CAFE_MANAGER_ROLES, STAFF_ROLES, user_has_role, user_is_customer, utc_now
 from app.models.domain import Notification, NotificationRecipientRole, NotificationStatus, Order, User, UserRole
 
 
@@ -76,7 +76,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
     if user_has_role(user, CAFE_MANAGER_ROLES):
         return query
-    if user_has_role(user, frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})):
+    if user_has_role(user, STAFF_ROLES):
         return query.where(Notification.recipient_role.in_([
             NotificationRecipientRole.staff,
             NotificationRecipientRole.waiter,
@@ -90,7 +90,7 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
 def visible_notification_filter(user: User):
     if user_has_role(user, CAFE_MANAGER_ROLES):
         return True
-    if user_has_role(user, frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})):
+    if user_has_role(user, STAFF_ROLES):
         return Notification.recipient_role.in_([
             NotificationRecipientRole.staff,
             NotificationRecipientRole.waiter,

@@ -22,19 +22,19 @@ const STEPS = [
   {
     step: '03', icon: Palette,
     title: 'Owner configures the cafe',
-    text: 'During your 14-day Business trial, configure everything: menu, tables, QR codes, staff, and custom theme. Your paid plan determines what stays on.',
+    text: 'During your free trial, configure everything: menu, tables, QR codes, staff, and custom theme. All features stay active when you subscribe.',
     accent: '#92400E', accentBg: '#FBF1E8',
   },
   {
     step: '04', icon: QrCode,
     title: 'Customers scan and order',
-    text: 'Guests use table QR sessions to browse, place orders, track status, and apply coupons if your plan includes them.',
+    text: 'Guests scan the table QR, browse the menu, place orders, and track live status. They can apply coupons, earn loyalty points, and log in to their account.',
     accent: '#3B82F6', accentBg: '#EFF6FF',
   },
   {
     step: '05', icon: ChefHat,
     title: 'Staff fulfills in real time',
-    text: 'Waiter POS, kitchen display, orders, and cashier pages keep service moving from order to bill.',
+    text: 'Staff use POS, kitchen display, and order management to move orders from pending to ready to completed — all in one unified workflow.',
     accent: '#F97316', accentBg: '#FFF7ED',
   },
 ];

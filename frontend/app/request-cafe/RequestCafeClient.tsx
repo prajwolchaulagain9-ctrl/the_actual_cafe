@@ -12,16 +12,14 @@ type ErrorShape = { response?: { status?: number; data?: { error?: { message?: s
 type LatLng = { lat: number; lng: number };
 type Tile = { key: string; left: number; top: number; url: string };
 type SearchResult = { lat: number; lng: number; label: string };
-type PlanTier = 'trial' | 'starter' | 'growth' | 'business';
+type PlanTier = 'trial' | 'subscribed';
 
 const PLAN_META: Record<PlanTier, { label: string; title: string; description: string }> = {
-  trial: { label: 'Free trial', title: 'Get a free trial', description: 'Try the full system with a temporary trial plan.' },
-  starter: { label: 'Starter', title: 'Starter plan request', description: 'For simple menu, QR ordering, staff, and billing setups.' },
-  growth: { label: 'Growth', title: 'Growth plan request', description: 'For active dine-in operations with staff workflows.' },
-  business: { label: 'Business', title: 'Business plan request', description: 'For cafes that need inventory, loyalty, and custom theme control.' },
+  trial:      { label: 'Free trial',  title: 'Get a free trial',         description: 'Try every feature free for 14 days. No card required.' },
+  subscribed: { label: 'Paid plan',   title: 'Request a paid account',   description: 'Full access to all features with a monthly subscription.' },
 };
 
-const VALID_PLANS: PlanTier[] = ['starter', 'growth', 'business', 'trial'];
+const VALID_PLANS: PlanTier[] = ['trial', 'subscribed'];
 
 const TILE_SIZE = 256;
 const MAP_WIDTH = 512;

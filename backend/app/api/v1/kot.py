@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import require_kitchen_staff
+from app.core.security import require_staff as require_kitchen_staff
 from app.models.domain import AuditStatus, Kot, Order, OrderItem, User
 from app.schemas.orders import KotItemStatusUpdate, KotResponse
 from app.utils.audit import emit_structured_event, write_audit_log

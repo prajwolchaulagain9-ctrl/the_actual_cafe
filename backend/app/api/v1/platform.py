@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, sta
 from pydantic import BaseModel
 from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.api.v1.cafes import _generate_slug, create_cafe_owner_account
 from app.core.config import Settings, get_settings
@@ -461,9 +462,13 @@ class CafeListItem(BaseModel):
     owner_email: str | None = None
     owner_name: str | None = None
     user_count: int = 0
+    table_count: int = 0
+    branch_count: int = 0
     plan_tier: str = "trial"
     plan_expires_at: datetime | None = None
     days_remaining: int | None = None
+    max_tables: int | None = None
+    max_branches: int | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -475,13 +480,17 @@ async def list_cafes(
     _: User = Depends(require_platform_admin),
 ) -> list[dict]:
     user_count_subq = select(func.count(User.id)).where(User.cafe_id == Cafe.id).correlate(Cafe).scalar_subquery()
+    table_count_subq = select(func.count(Table.id)).where(Table.cafe_id == Cafe.id).correlate(Cafe).scalar_subquery()
+    brand_cafe = aliased(Cafe)
+    branch_count_subq = select(func.count(brand_cafe.id)).where(brand_cafe.brand_id == Cafe.brand_id).correlate(Cafe).scalar_subquery()
     rows = (await db.execute(
-        select(Cafe, User.email, User.name, user_count_subq)
+        select(Cafe, User.email, User.name, user_count_subq, table_count_subq, branch_count_subq, CafeBrand.max_branches)
         .outerjoin(User, (User.cafe_id == Cafe.id) & (User.role == UserRole.cafe_owner))
+        .outerjoin(CafeBrand, CafeBrand.id == Cafe.brand_id)
         .order_by(Cafe.created_at.desc())
     )).all()
     changed = False
-    for cafe, _, _, _ in rows:
+    for cafe, _, _, _, _, _, _ in rows:
         was_active = cafe.is_active
         sync_plan_status(cafe)
         changed = changed or was_active != cafe.is_active
@@ -498,19 +507,27 @@ async def list_cafes(
             owner_email=owner_email,
             owner_name=owner_name,
             user_count=user_count,
+            table_count=table_count,
+            branch_count=branch_count,
             plan_tier=cafe.plan_tier,
             plan_expires_at=cafe.plan_expires_at,
             days_remaining=days_remaining(cafe.plan_expires_at),
+            max_tables=cafe.max_tables,
+            max_branches=max_branches,
             created_at=cafe.created_at,
         )
-        for cafe, owner_email, owner_name, user_count in rows
+        for cafe, owner_email, owner_name, user_count, table_count, branch_count, max_branches in rows
     ]
-
 
 
 class CafeRechargeRequest(BaseModel):
     days: int = 0  # 0 = tier change only; > 0 = extend expiry
     tier: str | None = None
+
+
+class CafeLimitsUpdate(BaseModel):
+    max_tables: int | None = None
+    max_branches: int | None = None
 
 
 @router.post("/cafes/{cafe_id}/recharge", response_model=CafeListItem)
@@ -559,6 +576,9 @@ async def recharge_cafe(
     await db.refresh(cafe)
     owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
     user_count = await db.scalar(select(func.count(User.id)).where(User.cafe_id == cafe_id)) or 0
+    table_count = await db.scalar(select(func.count(Table.id)).where(Table.cafe_id == cafe_id)) or 0
+    branch_count = await db.scalar(select(func.count(Cafe.id)).where(Cafe.brand_id == cafe.brand_id)) or 0
+    max_branches = await db.scalar(select(CafeBrand.max_branches).where(CafeBrand.id == cafe.brand_id))
     return CafeListItem(
         id=cafe.id,
         name=cafe.name,
@@ -568,11 +588,79 @@ async def recharge_cafe(
         owner_email=owner.email if owner else None,
         owner_name=owner.name if owner else None,
         user_count=user_count,
+        table_count=table_count,
+        branch_count=branch_count,
         plan_tier=cafe.plan_tier,
         plan_expires_at=cafe.plan_expires_at,
         days_remaining=days_remaining(cafe.plan_expires_at),
+        max_tables=cafe.max_tables,
+        max_branches=max_branches,
         created_at=cafe.created_at,
     )
+
+
+@router.patch("/cafes/{cafe_id}/limits", response_model=CafeListItem)
+async def set_cafe_limits(
+    request: Request,
+    cafe_id: uuid.UUID,
+    payload: CafeLimitsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+) -> CafeListItem:
+    cafe = await db.get(Cafe, cafe_id)
+    if not cafe:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
+    brand = await db.get(CafeBrand, cafe.brand_id)
+    if payload.max_tables is not None and payload.max_tables < 1:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "max_tables must be at least 1."})
+    if payload.max_branches is not None and payload.max_branches < 1:
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "max_branches must be at least 1."})
+
+    old_value = {
+        "max_tables": cafe.max_tables,
+        "max_branches": brand.max_branches if brand else None,
+    }
+    cafe.max_tables = payload.max_tables
+    if brand:
+        brand.max_branches = payload.max_branches
+    await write_audit_log(
+        db,
+        request=request,
+        action="cafe.limits_updated",
+        status=AuditStatus.success,
+        actor=current_user,
+        resource_type="cafe",
+        resource_id=str(cafe_id),
+        old_value=old_value,
+        new_value={"max_tables": payload.max_tables, "max_branches": payload.max_branches},
+    )
+    await db.commit()
+    await db.refresh(cafe)
+    if brand:
+        await db.refresh(brand)
+    owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
+    user_count = await db.scalar(select(func.count(User.id)).where(User.cafe_id == cafe_id)) or 0
+    table_count = await db.scalar(select(func.count(Table.id)).where(Table.cafe_id == cafe_id)) or 0
+    branch_count = await db.scalar(select(func.count(Cafe.id)).where(Cafe.brand_id == cafe.brand_id)) or 0
+    return CafeListItem(
+        id=cafe.id,
+        name=cafe.name,
+        slug=cafe.slug,
+        is_active=cafe.is_active,
+        admin_login_token=cafe.admin_login_token,
+        owner_email=owner.email if owner else None,
+        owner_name=owner.name if owner else None,
+        user_count=user_count,
+        table_count=table_count,
+        branch_count=branch_count,
+        plan_tier=cafe.plan_tier,
+        plan_expires_at=cafe.plan_expires_at,
+        days_remaining=days_remaining(cafe.plan_expires_at),
+        max_tables=cafe.max_tables,
+        max_branches=brand.max_branches if brand else None,
+        created_at=cafe.created_at,
+    )
+
 
 @router.patch("/cafes/{cafe_id}/toggle", status_code=status.HTTP_200_OK)
 async def toggle_cafe_active(

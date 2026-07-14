@@ -1,9 +1,9 @@
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, literal, select
+from sqlalchemy import Date, String, case, cast, func, literal, select
 from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +25,7 @@ from app.models.domain import (
     Table,
     User,
 )
-from app.schemas.admin import CustomerCreate, CustomerCrmOrderResponse, CustomerCrmResponse, CustomerKhataTransactionResponse, CustomerNotesUpdate, CustomerResponse, KhataTransactionRequest
+from app.schemas.admin import CustomerCreate, CustomerCrmOrderResponse, CustomerCrmResponse, CustomerKhataTransactionResponse, CustomerNotesUpdate, CustomerResponse, CustomerVisitAnalyticsResponse, CustomerWhatsAppInfoResponse, KhataTransactionRequest
 from app.schemas.cafes import CafePublicResponse, normalize_customer_theme
 from app.schemas.customer_portal import CustomerAnalyticsResponse, CustomerOrderAnalyticsPoint, CustomerSummaryResponse, CustomerTopItemAnalytics
 from app.services.loyalty import loyalty_balance
@@ -504,6 +504,102 @@ async def get_customer_crm(customer_id: uuid.UUID, db: AsyncSession = Depends(ge
     if not customer or customer.cafe_id != staff.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     return await _customer_crm_response(db, customer)
+
+
+@router.get("/{customer_id}/whatsapp-info", response_model=CustomerWhatsAppInfoResponse)
+async def get_customer_whatsapp_info(customer_id: uuid.UUID, db: AsyncSession = Depends(get_db), staff: User = Depends(require_staff)) -> CustomerWhatsAppInfoResponse:
+    customer = await db.get(Customer, customer_id)
+    if not customer or customer.cafe_id != staff.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+
+    settings_row = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == staff.cafe_id))).scalar_one_or_none()
+    cafe_name = settings_row.cafe_name if settings_row else "our cafe"
+    customer_name = customer.name or "there"
+
+    templates = [
+        {"id": "thank_you", "label": "Thank You", "text": f"Hi {customer_name}, thank you for visiting {cafe_name}. We appreciate your support and hope to see you again soon."},
+        {"id": "review", "label": "Review Request", "text": f"Hi {customer_name}, thank you for coming to {cafe_name}. If you enjoyed your visit, we would really value a quick review from you."},
+        {"id": "come_again", "label": "Come Again", "text": f"Hi {customer_name}, we enjoyed serving you at {cafe_name}. Drop by again soon — we would love to welcome you back."},
+        {"id": "custom", "label": "Custom Message", "text": ""},
+    ]
+
+    return CustomerWhatsAppInfoResponse(phone=customer.phone, customer_name=customer.name, templates=templates)
+
+
+@router.get("/visit-analytics", response_model=CustomerVisitAnalyticsResponse)
+async def customer_visit_analytics(
+    days: int = 7,
+    db: AsyncSession = Depends(get_db),
+    staff: User = Depends(require_staff),
+) -> CustomerVisitAnalyticsResponse:
+    range_days = max(1, min(days, 30))
+    start_date = utc_now().astimezone(UTC).date() - timedelta(days=range_days - 1)
+    since = datetime.combine(start_date, time.min, tzinfo=UTC)
+    customer_key = case(
+        (Order.customer_user_id.is_not(None), func.concat('u:', cast(Order.customer_user_id, String))),
+        (Order.customer_phone.is_not(None), func.concat('p:', Order.customer_phone)),
+        else_=func.concat('o:', cast(Order.id, String)),
+    )
+    window_filters = [
+        Order.cafe_id == staff.cafe_id,
+        Order.status == OrderStatus.completed,
+        Order.payment_status == PaymentStatus.paid,
+        Order.created_at >= since,
+    ]
+    day_bucket = func.date_trunc(literal('day'), Order.created_at)
+    daily_rows = (
+        await db.execute(
+            select(
+                day_bucket.label('day'),
+                func.count(Order.id).label('visits'),
+                func.count(func.distinct(customer_key)).label('unique_customers'),
+            )
+            .where(*window_filters)
+            .group_by(day_bucket)
+            .order_by(day_bucket)
+        )
+    ).all()
+
+    counts_subq = (
+        select(
+            customer_key.label('customer_key'),
+            func.count(Order.id).label('visits'),
+        )
+        .where(*window_filters)
+        .group_by(customer_key)
+        .subquery()
+    )
+    unique_customers = int((await db.scalar(select(func.count()).select_from(counts_subq))) or 0)
+    returning_customers = int((await db.scalar(select(func.count()).select_from(counts_subq).where(counts_subq.c.visits > 1))) or 0)
+
+    today = utc_now().astimezone(UTC).date()
+    daily_map = {
+        row.day.astimezone(UTC).date() if hasattr(row.day, 'astimezone') else row.day: row
+        for row in daily_rows
+    }
+    daily = []
+    total_visits = 0
+    today_visits = 0
+    for offset in range(range_days):
+        day = start_date + timedelta(days=offset)
+        row = daily_map.get(day)
+        visits = int(row.visits or 0) if row else 0
+        uniq = int(row.unique_customers or 0) if row else 0
+        total_visits += visits
+        if day == today:
+            today_visits = visits
+        daily.append(CustomerVisitDayResponse(day=day.isoformat(), visits=visits, unique_customers=uniq))
+
+    active_customers = unique_customers
+    return CustomerVisitAnalyticsResponse(
+        range_days=range_days,
+        total_visits=total_visits,
+        today_visits=today_visits,
+        unique_customers=unique_customers,
+        active_customers=active_customers,
+        returning_customers=returning_customers,
+        daily=daily,
+    )
 
 
 @router.patch("/{customer_id}/note", response_model=CustomerCrmResponse)

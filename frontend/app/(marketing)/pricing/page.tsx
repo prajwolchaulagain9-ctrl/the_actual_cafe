@@ -4,8 +4,8 @@ import CTA from '@/components/landing/CTA';
 import Footer from '@/components/landing/Footer';
 
 export const metadata = {
-  title: 'Pricing | Swad Link',
-  description: 'Compare Swad Link Starter, Growth, Business, and Trial access across QR ordering, staff operations, inventory, loyalty, coupons, reports, and customer themes.',
+  title: 'Request a quote | Swad Link',
+  description: 'Swad Link pricing is quote-based. Start with a free 14-day trial, then contact us for pricing matched to your table count, branch count, and support needs.',
 };
 
 export default function PricingPage() {

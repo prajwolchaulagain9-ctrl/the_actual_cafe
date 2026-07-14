@@ -15,7 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, STAFF_ROLES, decode_token, require_customer, require_staff, require_waiter, user_has_role, user_is_customer, user_is_platform_admin, user_is_staff, utc_now
+from app.core.security import ACCESS_COOKIE, STAFF_ROLES, decode_token, require_customer, require_staff, user_has_role, user_is_customer, user_is_platform_admin, user_is_staff, utc_now
 from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
@@ -49,11 +49,12 @@ VALID_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.ready: {OrderStatus.completed, OrderStatus.cancelled},
     OrderStatus.completed: set(),
     OrderStatus.cancelled: set(),
-    # Legacy statuses — treated as pending if encountered in existing data
+    # Legacy DB rows — allow them to reach the new terminal states so
+    # old orders can be closed out, but don't drive forward workflow on them.
     OrderStatus.confirmed: {OrderStatus.ready, OrderStatus.cancelled},
     OrderStatus.preparing: {OrderStatus.ready, OrderStatus.cancelled},
-    OrderStatus.served: {OrderStatus.completed, OrderStatus.cancelled},
-    OrderStatus.billed: {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.served:    {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.billed:    {OrderStatus.completed, OrderStatus.cancelled},
 }
 
 TERMINAL_STATUSES = {OrderStatus.completed, OrderStatus.cancelled}
@@ -217,7 +218,7 @@ async def assign_random_waiter(db: AsyncSession, cafe_id: uuid.UUID) -> uuid.UUI
             select(User.id)
             .where(
                 User.cafe_id == cafe_id,
-                User.role.in_([UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier, UserRole.admin, UserRole.branch_admin]),
+                User.role.in_(list(STAFF_ROLES - {UserRole.cafe_owner, UserRole.platform_admin})),
                 User.is_active.is_(True),
             )
         )
@@ -476,7 +477,7 @@ async def update_order(
     request: Request,
     payload: OrderUpdate,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -535,12 +536,12 @@ async def add_order_item(
     request: Request,
     payload: OrderItemsAdd,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
-    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
-        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items once an order has been billed, completed, or cancelled."})
+    if order.status in TERMINAL_STATUSES:
+        raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot add items to a completed or cancelled order."})
     menu_ids = [item.menu_item_id for item in payload.items]
     menu_items = (
         await db.execute(select(MenuItem).where(MenuItem.id.in_(menu_ids), MenuItem.cafe_id == order.cafe_id, MenuItem.is_available.is_(True)))
@@ -575,12 +576,13 @@ async def pay_order(
     request: Request,
     payload: OrderPayRequest,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     for attempt in range(3):
         order = await load_order_or_404(db, order_id)
         ensure_order_access(order, user)
-        if order.status not in {OrderStatus.pending, OrderStatus.ready, OrderStatus.served, OrderStatus.billed}:
+        if order.status not in {OrderStatus.pending, OrderStatus.ready,
+                                  OrderStatus.served, OrderStatus.billed}:  # served/billed: legacy rows
             raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
         if payload.discount_code and not order.discount_code:
             discount = await resolve_valid_discount(
@@ -680,7 +682,7 @@ async def cancel_order(
     order_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
@@ -749,11 +751,11 @@ async def remove_order_item(
     item_id: uuid.UUID,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
-    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+    if order.status in TERMINAL_STATUSES:
         raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
     item = next((i for i in order.items if i.id == item_id), None)
     if not item:
@@ -782,13 +784,13 @@ async def update_order_item_qty(
     payload: OrderItemQtyUpdate,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_waiter),
+    user: User = Depends(require_staff),
 ) -> Order:
     if payload.quantity < 1:
         raise HTTPException(status_code=422, detail={"code": "INVALID_QTY", "message": "Quantity must be at least 1."})
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
-    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+    if order.status in TERMINAL_STATUSES:
         raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
     item = next((i for i in order.items if i.id == item_id), None)
     if not item:
@@ -817,7 +819,7 @@ async def update_order_item_status(
 ) -> Order:
     order = await load_order_or_404(db, order_id)
     ensure_order_access(order, user)
-    if order.status in TERMINAL_STATUSES or order.status == OrderStatus.billed:
+    if order.status in TERMINAL_STATUSES:
         raise HTTPException(status_code=422, detail={"code": "ORDER_CLOSED", "message": "Cannot edit items once an order has been billed, completed, or cancelled."})
     
     item = next((i for i in order.items if i.id == item_id), None)
@@ -832,7 +834,7 @@ async def update_order_item_status(
     notifications = []
     # Auto-transition order to ready if all items are ready/served
     all_items_ready = all(i.status in {OrderItemStatus.ready, OrderItemStatus.served} for i in order.items)
-    if all_items_ready and order.status in {OrderStatus.pending, OrderStatus.confirmed, OrderStatus.preparing}:
+    if all_items_ready and order.status == OrderStatus.pending:
         order.status = OrderStatus.ready
         notifications = await create_order_event_notifications(db, order, "order.ready")
 

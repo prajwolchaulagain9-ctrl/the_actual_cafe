@@ -47,6 +47,7 @@ export interface CafeBranch {
   address: string | null;
   phone: string | null;
   email: string | null;
+  max_tables: number | null;
   created_at: string;
 }
 
@@ -57,6 +58,8 @@ export interface CafeBrandBranches {
     slug: string;
     owner_user_id: string | null;
     branches: CafeBranch[];
+    branch_count: number;
+    max_branches: number | null;
   };
   active_branch_id: string | null;
 }
@@ -67,6 +70,7 @@ export interface CafeProfile extends CafePublic {
   plan_tier?: string;
   plan_expires_at?: string | null;
   days_remaining?: number | null;
+  max_tables?: number | null;
 }
 
 export interface PublicTable {
@@ -133,9 +137,13 @@ export interface CafeListItem {
   owner_email: string | null;
   owner_name: string | null;
   user_count: number;
+  table_count: number;
+  branch_count: number;
   plan_tier: string;
   plan_expires_at: string | null;
   days_remaining: number | null;
+  max_tables: number | null;
+  max_branches: number | null;
   created_at: string;
 }
 
@@ -162,6 +170,14 @@ export async function rechargeCafe(
   payload: { days?: number; tier?: string },
 ): Promise<CafeListItem> {
   const res = await api.post(`/platform/cafes/${cafeId}/recharge`, { days: 0, ...payload });
+  return res.data;
+}
+
+export async function setCafeLimits(
+  cafeId: string,
+  payload: { max_tables?: number | null; max_branches?: number | null },
+): Promise<CafeListItem> {
+  const res = await api.patch(`/platform/cafes/${cafeId}/limits`, payload);
   return res.data;
 }
 

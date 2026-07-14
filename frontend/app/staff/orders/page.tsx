@@ -38,13 +38,14 @@ function formatTime(iso: string) {
 
 const STATUS_BORDER: Record<string, string> = {
   pending:   'border-l-amber-400',
-  confirmed: 'border-l-orange-400',
-  preparing: 'border-l-saffron',
   ready:     'border-l-forest',
-  served:    'border-l-blue-400',
-  billed:    'border-l-purple-400',
   completed: 'border-l-ink-soft/30',
   cancelled: 'border-l-crimson/40',
+  // Legacy statuses kept for old DB rows
+  confirmed: 'border-l-amber-400',
+  preparing: 'border-l-amber-400',
+  served:    'border-l-forest',
+  billed:    'border-l-ink-soft/30',
 };
 
 export default function OrdersPage() {
@@ -124,7 +125,8 @@ export default function OrdersPage() {
     } finally { setEditingItemId(null); }
   };
 
-  const isDone = (status: string) => ['ready', 'served', 'billed', 'completed', 'cancelled'].includes(status);
+  // Include legacy statuses so old DB rows land in the right tab
+  const isDone    = (status: string) => ['ready', 'served', 'billed', 'completed', 'cancelled'].includes(status);
   const isPending = (status: string) => ['pending', 'confirmed', 'preparing'].includes(status);
 
   const filtered = useMemo(() => {

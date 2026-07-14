@@ -9,7 +9,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 const STATS = [
   { value: '4', label: 'Role-specific surfaces' },
-  { value: '14d', label: 'Business trial' },
+  { value: '14d', label: 'Free trial' },
   { value: 'QR', label: 'First ordering' },
 ];
 
@@ -95,7 +95,7 @@ export default function CTA() {
                 className="flex items-center gap-2 px-8 py-3.5 rounded-full bg-[#F59E0B] text-[#44260F] font-jakarta font-bold shadow-[0_8px_32px_rgba(245,158,11,0.35)] hover:shadow-[0_8px_40px_rgba(245,158,11,0.5)] hover:bg-[#D97706] transition-all duration-200 group"
               >
                 <Coffee size={16} />
-                Choose plan
+                Request quote
                 <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
               </motion.a>
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>

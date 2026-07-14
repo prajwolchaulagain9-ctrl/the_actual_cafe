@@ -11,7 +11,7 @@ export interface CafeRequestPayload {
   location?: string;
   notes?: string;
   table_count?: number;
-  requested_plan_tier: 'trial' | 'starter' | 'growth' | 'business';
+  requested_plan_tier: 'trial' | 'subscribed';
 }
 
 export interface CafeRequest {
@@ -24,7 +24,7 @@ export interface CafeRequest {
   location: string | null;
   notes: string | null;
   table_count: number | null;
-  requested_plan_tier: 'trial' | 'starter' | 'growth' | 'business';
+  requested_plan_tier: 'trial' | 'subscribed' | string;  // string fallback for legacy DB rows
   admin_message: string | null;
   status: CafeRequestStatus;
   reviewed_by: string | null;

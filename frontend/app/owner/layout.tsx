@@ -152,6 +152,8 @@ interface BranchSwitcherModalProps {
   canManage: boolean;
   branchForm: { name: string; address: string; phone: string; email: string };
   setBranchForm: React.Dispatch<React.SetStateAction<{ name: string; address: string; phone: string; email: string }>>;
+  branchCount: number;
+  maxBranches: number | null;
   branchFormOpen: boolean;
   setBranchFormOpen: React.Dispatch<React.SetStateAction<boolean>>;
   branchSaving: boolean;
@@ -168,7 +170,7 @@ interface BranchSwitcherModalProps {
 
 function BranchSwitcherModal({
   branches, activeBranchId, brandName, canManage,
-  branchForm, setBranchForm, branchFormOpen, setBranchFormOpen,
+  branchForm, setBranchForm, branchCount, maxBranches, branchFormOpen, setBranchFormOpen,
   branchSaving, branchError, setBranchError,
   branchGpsLoading, branchGpsCoords, onDetectLocation,
   onClose, onBranchChange, onBranchCreate, onSummary,
@@ -217,6 +219,7 @@ function BranchSwitcherModal({
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/50">Switch Branch</p>
               <h2 className="font-fraunces text-lg font-bold text-ink leading-tight">{brandName}</h2>
+              <p className="text-xs text-ink-soft mt-0.5">{branchCount}{maxBranches !== null ? ` / ${maxBranches}` : ''} branches</p>
             </div>
           </div>
           <button
@@ -422,9 +425,10 @@ function BranchSwitcherModal({
             <button
               type="button"
               onClick={handleOpenCreateForm}
-              className="flex-1 h-10 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-ink-soft hover:border-saffron/50 hover:text-saffron hover:bg-saffron/5 transition-all flex items-center justify-center gap-1.5"
+              disabled={maxBranches !== null && branchCount >= maxBranches}
+              className="flex-1 h-10 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-ink-soft hover:border-saffron/50 hover:text-saffron hover:bg-saffron/5 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Plus size={14} /> Add Branch
+              <Plus size={14} /> {maxBranches !== null && branchCount >= maxBranches ? 'Branch limit reached' : 'Add Branch'}
             </button>
           )}
           {canManage && (
@@ -457,6 +461,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   const [upgradeModal, setUpgradeModal] = useState<{ label: string; tier: string } | null>(null);
   const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [activeBranchId, setActiveBranchIdState] = useState<string | null>(null);
+  const [maxBranches, setMaxBranches] = useState<number | null>(null);
   const [branchForm, setBranchForm] = useState({ name: '', address: '', phone: '', email: '' });
   const [branchFormOpen, setBranchFormOpen] = useState(false);
   const [branchSwitcherOpen, setBranchSwitcherOpen] = useState(false);
@@ -476,6 +481,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
           name:            profile.name,
         });
         setBranches(brand.brand.branches);
+        setMaxBranches(brand.brand.max_branches);
         setActiveBranchIdState(brand.active_branch_id);
         if (!brand.active_branch_id && brand.brand.branches[0]) {
           setActiveBranchId(brand.brand.branches[0].id);
@@ -834,6 +840,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             canManage={user?.role !== 'BRANCH_ADMIN'}
             branchForm={branchForm}
             setBranchForm={setBranchForm}
+            branchCount={branches.length}
+            maxBranches={maxBranches}
             branchFormOpen={branchFormOpen}
             setBranchFormOpen={setBranchFormOpen}
             branchSaving={branchSaving}

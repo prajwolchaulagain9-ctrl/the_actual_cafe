@@ -1,3 +1,5 @@
+// Active roles. Legacy DB values (WAITER, KITCHEN_STAFF, BRANCH_ADMIN, ADMIN) are kept
+// here so that any old JWT that hasn't been rotated yet still gets the right redirect.
 export type AppRole = 'ADMIN' | 'PLATFORM_ADMIN' | 'CAFE_OWNER' | 'BRANCH_ADMIN' | 'STAFF' | 'WAITER' | 'KITCHEN_STAFF' | 'CUSTOMER';
 
 export const DASHBOARD_ROUTES = {
@@ -11,13 +13,12 @@ export const DASHBOARD_ROUTES = {
 export function dashboardRouteForRole(role: AppRole | string | null | undefined): string {
   const normalized = role?.toUpperCase();
 
-  // PLATFORM_ADMIN = system owner -> super-admin portal
   if (normalized === 'PLATFORM_ADMIN') return DASHBOARD_ROUTES.superAdmin;
-  // ADMIN = per-cafe admin role
   if (normalized === 'ADMIN') return DASHBOARD_ROUTES.admin;
+  // Legacy BRANCH_ADMIN tokens → owner panel
   if (normalized === 'CAFE_OWNER' || normalized === 'BRANCH_ADMIN') return DASHBOARD_ROUTES.owner;
-  if (normalized === 'STAFF' || normalized === 'WAITER') return DASHBOARD_ROUTES.staff;
-  if (normalized === 'KITCHEN_STAFF') return '/staff/kitchen';
+  // All staff variants (including legacy WAITER / KITCHEN_STAFF) → staff dashboard
+  if (normalized === 'STAFF' || normalized === 'WAITER' || normalized === 'KITCHEN_STAFF') return DASHBOARD_ROUTES.staff;
   return DASHBOARD_ROUTES.customer;
 }
 

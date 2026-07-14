@@ -18,15 +18,15 @@ const AREAS = [
     icon: Building2,
     title: 'Owner operations',
     color: '#92400E',
-    pages: ['/owner/dashboard', '/owner/menu', '/owner/tables', '/owner/cafes', '/admin/dashboard'],
-    text: 'Owners configure the cafe, manage operations, and control plan-gated modules.',
+    pages: ['/owner/dashboard', '/owner/orders', '/owner/menu', '/owner/tables', '/owner/analytics'],
+    text: 'Owners configure the cafe, review orders, manage staff, and track analytics.',
   },
   {
     icon: ChefHat,
     title: 'Staff execution',
     color: '#F97316',
-    pages: ['/staff/pos', '/staff/kitchen', '/staff/orders', '/staff/track', '/staff/cashier'],
-    text: 'Role-specific pages keep waiters, kitchen staff, and cashiers focused on service.',
+    pages: ['/staff/pos', '/staff/kitchen', '/staff/orders', '/staff/dashboard'],
+    text: 'Staff pages keep the team focused — POS, kitchen display, and order management in one unified workflow.',
   },
   {
     icon: MonitorCog,
@@ -50,7 +50,7 @@ export default function SystemMap() {
             Every role gets a focused place to work.
           </h2>
           <p className="text-[#6B4220] font-satoshi leading-relaxed">
-            The public site now reflects the real product architecture: separate page families for acquisition, customer ordering, cafe operations, and staff work.
+            Four focused areas keep each person working in the right place — from guest ordering to owner analytics to staff execution.
           </p>
         </motion.div>
 

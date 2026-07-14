@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { approveCafeRequest, listCafeRequests, rejectCafeRequest, type CafeRequest, type CafeRequestStatus } from '@/lib/services/cafeRequestService';
-import { deleteCafe, listCafes, resendWelcomeEmail, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
+import { deleteCafe, listCafes, resendWelcomeEmail, setCafeLimits, toggleCafeActive, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
 import { PLAN_CHIP_COLORS, PLAN_DOT_COLORS, apiErrorMessage, planLabel } from '@/lib/display';
 
@@ -69,6 +69,7 @@ export default function SuperAdminCafesPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'inactive'>('all');
   const [planFilter, setPlanFilter] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'expiry' | 'plan'>('newest');
+  const [limitDrafts, setLimitDrafts] = useState<Record<string, { max_tables: string; max_branches: string }>>({});
 
   // Approve modal
   const [approveTarget, setApproveTarget] = useState<CafeRequest | null>(null);
@@ -108,6 +109,21 @@ export default function SuperAdminCafesPage() {
   };
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    setLimitDrafts((current) => {
+      const next = { ...current };
+      for (const cafe of cafes) {
+        if (!next[cafe.id]) {
+          next[cafe.id] = {
+            max_tables: cafe.max_tables?.toString() ?? '',
+            max_branches: cafe.max_branches?.toString() ?? '',
+          };
+        }
+      }
+      return next;
+    });
+  }, [cafes]);
 
   const pendingCount = useMemo(() => requests.filter((r) => r.status === 'pending').length, [requests]);
   const visibleRequests = useMemo(() => {
@@ -207,6 +223,30 @@ export default function SuperAdminCafesPage() {
       await resendWelcomeEmail(cafe.id);
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not resend email.'));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const saveLimits = async (cafe: CafeListItem) => {
+    const draft = limitDrafts[cafe.id] ?? { max_tables: '', max_branches: '' };
+    setActionLoading(`limits-${cafe.id}`);
+    setError(null);
+    try {
+      const updated = await setCafeLimits(cafe.id, {
+        max_tables: draft.max_tables.trim() ? Number(draft.max_tables) : null,
+        max_branches: draft.max_branches.trim() ? Number(draft.max_branches) : null,
+      });
+      setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
+      setLimitDrafts((prev) => ({
+        ...prev,
+        [cafe.id]: {
+          max_tables: updated.max_tables?.toString() ?? '',
+          max_branches: updated.max_branches?.toString() ?? '',
+        },
+      }));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not update limits.'));
     } finally {
       setActionLoading(null);
     }
@@ -315,6 +355,7 @@ export default function SuperAdminCafesPage() {
                       <th className="px-4 py-3">Owner</th>
                       <th className="px-4 py-3">Users</th>
                       <th className="px-4 py-3">Plan</th>
+                      <th className="px-4 py-3">Limits</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -341,6 +382,48 @@ export default function SuperAdminCafesPage() {
                             {(cafe.days_remaining ?? 0) <= 0 ? 'Expired' : `${cafe.days_remaining} days left`}
                           </p>
                           {cafe.plan_expires_at && <p className="text-[11px] text-ink-soft">Until {new Date(cafe.plan_expires_at).toLocaleDateString()}</p>}
+                        </td>
+                        <td className="px-4 py-3 min-w-64">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Tables</span>
+                              <input
+                                type="number"
+                                min={1}
+                                value={limitDrafts[cafe.id]?.max_tables ?? ''}
+                                onChange={(e) => setLimitDrafts((prev) => ({
+                                  ...prev,
+                                  [cafe.id]: { ...(prev[cafe.id] ?? { max_tables: '', max_branches: '' }), max_tables: e.target.value },
+                                }))}
+                                placeholder="Unlimited"
+                                className="h-9 rounded-lg border border-border bg-paper px-2 text-xs outline-none focus:border-saffron"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Branches</span>
+                              <input
+                                type="number"
+                                min={1}
+                                value={limitDrafts[cafe.id]?.max_branches ?? ''}
+                                onChange={(e) => setLimitDrafts((prev) => ({
+                                  ...prev,
+                                  [cafe.id]: { ...(prev[cafe.id] ?? { max_tables: '', max_branches: '' }), max_branches: e.target.value },
+                                }))}
+                                placeholder="Unlimited"
+                                className="h-9 rounded-lg border border-border bg-paper px-2 text-xs outline-none focus:border-saffron"
+                              />
+                            </label>
+                          </div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <button
+                              onClick={() => saveLimits(cafe)}
+                              disabled={actionLoading === `limits-${cafe.id}`}
+                              className="h-8 rounded-lg bg-saffron px-3 text-xs font-semibold text-white inline-flex items-center gap-1.5 hover:bg-saffron-dark transition-colors disabled:opacity-60"
+                            >
+                              {actionLoading === `limits-${cafe.id}` ? <Loader2 size={12} className="animate-spin" /> : <WalletCards size={12} />} Save
+                            </button>
+                            <p className="text-[11px] text-ink-soft">Blank = unlimited</p>
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${cafe.is_active ? 'bg-forest/10 text-forest border-forest/20' : 'bg-crimson-light text-crimson border-crimson/20'}`}>

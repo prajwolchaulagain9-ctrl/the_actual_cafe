@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import require_cafe_manager, require_plan_feature, require_staff, utc_now
-from app.models.domain import AuditStatus, Expense, Order, OrderStatus, User
+from app.models.domain import AuditStatus, Expense, Order, OrderStatus, PaymentStatus, User
 from app.schemas.expenses import ExpenseCreate, ExpenseResponse, ExpenseSummaryResponse, ExpenseUpdate
 from app.utils.audit import write_audit_log
 from app.utils.validation import money
@@ -127,7 +127,11 @@ async def expense_summary(request: Request, db: AsyncSession = Depends(get_db), 
     income_row = (
         await db.execute(
             select(func.coalesce(func.sum(Order.grand_total), 0), func.count(Order.id))
-            .where(Order.cafe_id == cafe_id, Order.status.in_(PAID_STATUSES))
+            .where(
+                Order.cafe_id == cafe_id,
+                Order.status.in_(PAID_STATUSES),
+                Order.payment_status == PaymentStatus.paid,
+            )
         )
     ).one()
     expense_rows = (

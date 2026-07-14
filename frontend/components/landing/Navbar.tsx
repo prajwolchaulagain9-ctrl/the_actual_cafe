@@ -9,7 +9,7 @@ import { useState, useEffect } from 'react';
 const NAV = [
   { label: 'Features', href: '/features' },
   { label: 'How it works', href: '/how-it-works' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Request quote', href: '/pricing' },
   { label: 'System map', href: '/#system-map' },
   { label: 'Contact', href: '/contact' },
 ];
@@ -66,7 +66,7 @@ export default function Navbar() {
               whileTap={{ scale: 0.97 }}
               className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#44260F] text-white text-sm font-semibold hover:bg-[#2A1A0E] transition-colors font-jakarta shadow-md shadow-[#44260F]/20"
             >
-              Choose plan
+              Request quote
             </motion.a>
             <button
               onClick={() => setOpen(!open)}
@@ -110,7 +110,7 @@ export default function Navbar() {
               </Link>
               <Link href="/pricing" onClick={() => setOpen(false)}
                 className="flex items-center justify-center px-4 py-3 rounded-full bg-[#44260F] text-white text-sm font-semibold font-jakarta shadow-md">
-                Choose plan
+                Request quote
               </Link>
             </div>
           </motion.div>

@@ -104,13 +104,12 @@ export default function StaffDashboardPage() {
           <div className="py-12 flex items-center justify-center"><Loader2 size={22} className="animate-spin text-saffron" /></div>
         ) : summary && (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
               {[
                 ['Orders', summary.today_orders],
-                ['Completed', summary.completed_orders],
                 ['Pending', summary.pending_orders],
                 ['Ready', summary.ready_orders],
-                ['Preparing', summary.preparing_orders],
+                ['Completed', summary.completed_orders],
                 ['Revenue', `Rs ${money(summary.today_revenue).toLocaleString()}`],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-2xl bg-paper-dark p-4">

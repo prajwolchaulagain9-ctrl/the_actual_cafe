@@ -7,8 +7,8 @@ import { Mail, ArrowRight } from 'lucide-react';
 const LINKS = [
   { label: 'Features', href: '/features' },
   { label: 'How it works', href: '/how-it-works' },
-  { label: 'Pricing', href: '/pricing' },
-  { label: 'Choose plan', href: '/pricing' },
+  { label: 'Quote details', href: '/pricing' },
+  { label: 'Request quote', href: '/pricing' },
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms', href: '/terms' },
 ];
@@ -45,7 +45,7 @@ export default function Footer() {
                   <Mail size={13} /> hello@swadlink.com
                 </a>
                 <Link href="/pricing" className="flex items-center gap-1.5 text-sm font-jakarta text-[#F59E0B] hover:text-[#D97706] transition-colors duration-200 font-semibold">
-                  Choose plan <ArrowRight size={13} />
+                  Request quote <ArrowRight size={13} />
                 </Link>
               </div>
             </div>

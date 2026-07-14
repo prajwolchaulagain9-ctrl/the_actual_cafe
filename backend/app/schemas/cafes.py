@@ -262,6 +262,7 @@ class CafeProfileResponse(BaseModel):
     plan_tier: str = "trial"
     plan_expires_at: datetime | None = None
     days_remaining: int | None = None
+    max_tables: int | None = None
 
     model_config = {"from_attributes": True}
 
@@ -292,6 +293,7 @@ class CafeBranchResponse(BaseModel):
     phone: str | None = None
     email: EmailStr | None = None
     created_at: datetime
+    max_tables: int | None = None
 
     model_config = {"from_attributes": True}
 
@@ -302,6 +304,8 @@ class CafeBrandResponse(BaseModel):
     slug: str
     owner_user_id: uuid.UUID | None = None
     branches: list[CafeBranchResponse] = Field(default_factory=list)
+    branch_count: int = 0
+    max_branches: int | None = None
 
     model_config = {"from_attributes": True}
 

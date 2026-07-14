@@ -372,9 +372,6 @@ async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-# Alias — callers that used require_waiter/require_kitchen_staff now use require_staff
-require_waiter = require_staff
-require_kitchen_staff = require_staff
 
 
 async def require_can_view_analytics(user: User = Depends(get_current_user)) -> User:

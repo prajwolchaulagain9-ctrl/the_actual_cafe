@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import BaseModel
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -41,6 +41,20 @@ async def create_table(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> Table:
+    # Enforce per-branch table limit set by the super admin
+    cafe = await db.get(Cafe, admin.cafe_id)
+    if cafe and cafe.max_tables is not None:
+        current_count = await db.scalar(
+            select(func.count(Table.id)).where(Table.cafe_id == admin.cafe_id)
+        ) or 0
+        if current_count >= cafe.max_tables:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "TABLE_LIMIT_REACHED",
+                    "message": f"This branch is limited to {cafe.max_tables} table{'s' if cafe.max_tables != 1 else ''}. Contact support to increase your limit.",
+                },
+            )
     table = Table(**payload.model_dump(), qr_token=secrets.token_hex(16), cafe_id=admin.cafe_id)
     db.add(table)
     await write_audit_log(db, request=request, action="table.created", status=AuditStatus.success, actor=admin, resource_type="table", resource_id=str(table.id))

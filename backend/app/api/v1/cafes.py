@@ -119,6 +119,7 @@ async def _branch_response(db: AsyncSession, cafe: Cafe) -> CafeBranchResponse:
         phone=settings.phone if settings else None,
         email=settings.email if settings else None,
         created_at=cafe.created_at,
+        max_tables=cafe.max_tables,
     )
 
 
@@ -199,6 +200,16 @@ async def create_branch(
     brand = await _get_brand_for_user(db, user)
     if not brand:
         raise HTTPException(status_code=404, detail={"code": "NO_BRAND", "message": "No cafe brand is configured."})
+    if brand.max_branches is not None:
+        branch_count = await db.scalar(select(func.count(Cafe.id)).where(Cafe.brand_id == brand.id)) or 0
+        if branch_count >= brand.max_branches:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "BRANCH_LIMIT_REACHED",
+                    "message": f"This brand is limited to {brand.max_branches} branch{'es' if brand.max_branches != 1 else ''}. Contact support to increase your limit.",
+                },
+            )
     slug = _generate_slug(payload.name)
     suffix = secrets.token_hex(4)
     base_slug = slug

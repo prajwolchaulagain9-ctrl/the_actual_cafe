@@ -7,16 +7,16 @@ import { Coffee, Scan, ShieldCheck } from 'lucide-react';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const METRICS = [
-  { value: '14 days', label: 'Business trial', cls: 'float-card' },
-  { value: '4 roles', label: 'Customer, owner, staff, operations', cls: 'float-card-delay' },
+  { value: '14 days', label: 'Free trial', cls: 'float-card' },
+  { value: '4 areas', label: 'Guest, owner, staff, customer', cls: 'float-card-delay' },
   { value: 'QR first', label: 'Scan, order, track', cls: 'float-card-delay2' },
-  { value: 'Business', label: 'Custom customer UI', cls: 'float-card-delay3' },
+  { value: 'Included', label: 'Custom customer UI', cls: 'float-card-delay3' },
 ];
 
 const FLOWS = [
   'Guest scans table QR',
-  'Order reaches POS and kitchen',
-  'Cashier bills and tracks payment',
+  'Kitchen marks order ready',
+  'Staff marks order complete',
 ];
 
 function fadeUp(delay = 0) {
@@ -96,12 +96,12 @@ export default function Hero() {
         </motion.p>
 
         <motion.p {...fadeUp(0.55)} className="max-w-2xl text-base sm:text-lg text-white/70 font-jakarta leading-relaxed mt-6 mb-10">
-          Owners manage menus, tables, branding, subscriptions, reports, and customer experience. Guests scan, order, pay, review, and track from a mobile-first flow.
+          Owners manage menus, tables, branding, analytics, and customer experience. Guests scan, order, track, and review from a mobile-first flow.
         </motion.p>
 
         <motion.div {...fadeUp(0.7)} className="flex flex-col sm:flex-row items-center gap-3 mb-8">
           <motion.a href="/pricing" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="flex items-center gap-2 bg-[#92400E] hover:bg-[#78350F] text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg shadow-2xl shadow-[#92400E]/40 transition-colors">
-            <Coffee size={18} /> Choose a plan
+            <Coffee size={18} /> Request a quote
           </motion.a>
           <motion.a href="/how-it-works" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} className="flex items-center gap-2 border border-white/40 text-white rounded-2xl px-8 py-4 font-jakarta font-semibold text-lg hover:bg-white/10 backdrop-blur-sm transition-colors">
             See the system flow

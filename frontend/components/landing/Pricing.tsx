@@ -2,47 +2,36 @@
 
 import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
-import { Check, Lock, Zap, ArrowRight } from 'lucide-react';
+import { Check, Zap, ArrowRight } from 'lucide-react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const TIERS = [
   {
-    name: 'Starter',
-    price: 'Rs. 999',
-    period: '/ month',
-    description: 'Digital menu, staff management, and POS billing for takeaway or counter-service cafes.',
+    name: 'Trial',
+    price: 'Free',
+    period: '14 days',
+    description: 'The full system, no cost, no card. Set up your cafe and run live operations from day one.',
     accent: '#C67C4E',
     accentBg: '#FBF0E6',
     featured: false,
-    features: ['Menu management', 'QR customer menu', 'Staff management', 'POS billing', 'Reports & dashboard', 'Cafe public profile'],
-    locked: ['Tables & dine-in ordering', 'Kitchen display (KDS)', 'Customer management', 'Reviews', 'Inventory, loyalty, coupons'],
+    slug: 'trial',
+    features: ['Menu management & QR ordering', 'Tables, kitchen display & POS', 'Staff management', 'Customer CRM & loyalty', 'Inventory & expenses', 'Reviews, coupons & custom theme'],
   },
   {
-    name: 'Growth',
-    price: 'Rs. 2,499',
-    period: '/ month',
-    description: 'Full dine-in operations — tables, kitchen workflow, customer tracking, and reviews.',
+    name: 'Quote-based',
+    price: 'Contact us',
+    period: 'based on scale',
+    description: 'Keep the system running with a quote sized to your table count, branch count, and support needs.',
     accent: '#92400E',
     accentBg: '#44260F',
     featured: true,
-    features: ['Everything in Starter', 'Tables & QR ordering', 'Orders & Kitchen display (KDS)', 'Customer management', 'Reviews & replies'],
-    locked: ['Inventory & Expense P&L', 'Loyalty program & streaks', 'Coupons & discounts', 'Custom customer theme'],
-  },
-  {
-    name: 'Business',
-    price: 'Rs. 4,999',
-    period: '/ month',
-    description: 'Full operations plus the retention and financial intelligence layer.',
-    accent: '#15803D',
-    accentBg: '#F0FBF4',
-    featured: false,
-    features: ['Everything in Growth', 'Inventory & stock tracking', 'Expenses & real-time P&L', 'Loyalty program & streak rewards', 'Coupons & discount campaigns', 'Custom customer UI theme'],
-    locked: [],
+    slug: 'subscribed',
+    features: ['All trial features included', 'Continued QR & dine-in ordering', 'Full analytics & reports', 'WhatsApp customer messaging', 'Multi-branch support', 'Priority support'],
   },
 ];
 
-const TRIAL_PERKS = ['14-day full Business access', 'No setup fee', 'No credit card required', 'Upgrade when ready'];
+const TRIAL_PERKS = ['14-day full access', 'No setup fee', 'No credit card required', 'All features included'];
 
 export default function Pricing() {
   const ref = useRef(null);
@@ -60,13 +49,13 @@ export default function Pricing() {
           className="text-center mb-14"
         >
           <span className="inline-flex items-center gap-2 bg-[#92400E]/8 border border-[#92400E]/15 rounded-full px-4 py-1.5 text-xs font-jakarta font-bold uppercase tracking-[0.15em] text-[#92400E] mb-5">
-            Transparent pricing
+            Scale-based pricing
           </span>
           <h2 className="text-4xl md:text-5xl font-fraunces font-bold text-[#1C1208] tracking-tight mb-4">
-            Start with QR.<br className="hidden sm:block" /> Grow into operations.
+            Get a quote.<br className="hidden sm:block" /> Based on your scale.
           </h2>
           <p className="text-[#6B4220] font-jakarta max-w-xl mx-auto leading-relaxed text-lg">
-          Trial gives you full Business access for 14 days. Starter covers menu, staff, and POS. Growth adds the full dine-in layer. Business unlocks inventory, loyalty, coupons, and custom customer branding.
+            Start with a free trial and access every feature. Subscribe when you&apos;re ready to go live — one plan, full access, no tier decisions.
           </p>
         </motion.div>
 
@@ -90,7 +79,7 @@ export default function Pricing() {
         </motion.div>
 
         {/* Tier cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start max-w-3xl mx-auto">
           {TIERS.map((tier, i) => (
             <motion.div
               key={tier.name}
@@ -99,13 +88,13 @@ export default function Pricing() {
               transition={{ duration: 0.7, ease: EASE, delay: 0.15 + i * 0.1 }}
               className={`relative flex flex-col rounded-3xl border p-7 ${
                 tier.featured
-                  ? 'bg-[#44260F] border-[#44260F] shadow-2xl shadow-[#44260F]/30 md:-translate-y-3 md:scale-[1.02]'
+                  ? 'bg-[#44260F] border-[#44260F] shadow-2xl shadow-[#44260F]/30'
                   : 'bg-white border-[#F0E3CC] hover:border-[#D4B896] hover:shadow-xl transition-all duration-300'
               }`}
             >
               {tier.featured && (
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#F59E0B] text-[#44260F] text-[11px] font-jakarta font-bold uppercase tracking-widest px-4 py-1.5 rounded-full shadow-lg">
-                  Trial match · Most popular
+                  Full access · All features
                 </div>
               )}
 
@@ -129,26 +118,15 @@ export default function Pricing() {
                 ))}
               </ul>
 
-              {tier.locked.length > 0 && (
-                <div className={`mb-6 rounded-2xl p-4 ${tier.featured ? 'bg-white/8 border border-white/10' : 'bg-[#FBF1DF] border border-[#F0E3CC]'}`}>
-                  <p className={`text-[10px] font-bold uppercase tracking-widest mb-2.5 ${tier.featured ? 'text-white/40' : 'text-[#6B4220]/60'}`}>Upgrade to unlock</p>
-                  {tier.locked.map((item) => (
-                    <p key={item} className={`flex items-center gap-1.5 text-xs mb-1.5 ${tier.featured ? 'text-white/55' : 'text-[#6B4220]'}`}>
-                      <Lock size={10} className="shrink-0" /> {item}
-                    </p>
-                  ))}
-                </div>
-              )}
-
               <a
-                href={`/request-cafe?plan=${tier.name.toLowerCase()}`}
+                href={`/request-cafe?plan=${tier.slug}`}
                 className={`mt-auto w-full flex items-center justify-center gap-2 rounded-full py-3.5 text-sm font-jakarta font-semibold transition-all duration-200 group ${
                   tier.featured
                     ? 'bg-[#F59E0B] text-[#44260F] hover:bg-[#D97706] shadow-lg'
                     : 'border border-[#92400E]/25 text-[#92400E] hover:bg-[#FBEAD7] bg-white'
                 }`}
               >
-                Request cafe account
+                {tier.featured ? 'Request a quote' : 'Start free trial'}
                 <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
               </a>
             </motion.div>
@@ -164,7 +142,7 @@ export default function Pricing() {
           <p className="text-xs font-jakarta font-bold uppercase tracking-[0.15em] text-[#92400E]">Prefer to try first?</p>
           <h3 className="mt-2 text-2xl font-fraunces font-bold text-[#1C1208]">Get a free trial</h3>
           <p className="mt-2 text-sm text-[#6B4220] font-jakarta max-w-2xl mx-auto leading-relaxed">
-            Use the separate free-trial request if you want the system provisioned on a 14-day trial instead of requesting Starter, Growth, or Business directly.
+            Request a free trial account and explore every feature before committing to a subscription. No card required.
           </p>
           <a
             href="/request-cafe?plan=trial"
@@ -181,9 +159,9 @@ export default function Pricing() {
           transition={{ duration: 0.6, ease: EASE, delay: 0.5 }}
           className="mt-10 text-center text-sm text-[#6B4220] font-jakarta"
         >
-          Plan access is enforced in the cafe management UI and backend API. Contact{' '}
+          All features are included on the trial. For ongoing use, contact{' '}
           <a href="mailto:hello@swadlink.com" className="underline underline-offset-2 hover:text-[#92400E] transition-colors">hello@swadlink.com</a>{' '}
-          for annual billing or custom plans.
+          for a quote or to request an account.
         </motion.p>
       </div>
     </section>

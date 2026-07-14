@@ -4,15 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Loader2, Users, TrendingUp, Wallet, X, Eye, PlusCircle, CreditCard,
   Phone, Mail, Save, Clock3, NotebookPen, Search, Download, Crown,
-  AlertTriangle, Star, UserCheck,
+  AlertTriangle, Star, UserCheck, MessageCircle,
 } from 'lucide-react';
-import { LineChart, Line, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, CartesianGrid, LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { downloadTextFile } from '@/lib/export';
 import {
-  addCustomerCharge, getCustomerCrm, listCustomers, recordCustomerPayment,
-  updateCustomerNote, type Customer, type CustomerCrm,
+  addCustomerCharge, getCustomerCrm, getCustomerVisitAnalytics, listCustomers, recordCustomerPayment,
+  updateCustomerNote, type Customer, type CustomerCrm, type CustomerVisitAnalytics,
 } from '@/lib/services/customerService';
 import FeatureGate from '@/components/shared/FeatureGate';
+import WhatsAppMessagePanel from '@/components/shared/WhatsAppMessagePanel';
 import { Toast, type ToastType } from '@/components/shared';
 
 function money(value: number | string) { return Number(value || 0); }
@@ -22,6 +23,15 @@ function formatMoney(value: number | string) {
 function shortMoney(value: number | string) {
   const v = money(value);
   return v >= 1000 ? `Rs. ${(v / 1000).toFixed(1)}k` : `Rs. ${v.toFixed(0)}`;
+}
+
+function shortNumber(value: number) {
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value.toString();
+}
+
+function formatDayLabel(value: string) {
+  const d = new Date(value);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 type CustomerSegment = 'top-spenders' | 'regular' | 'at-risk';
@@ -123,10 +133,11 @@ interface DetailSheetProps {
   customer: Customer;
   onClose: () => void;
   onOpenKhata: (tab: 'charge' | 'payment') => void;
+  onOpenWhatsApp: () => void;
   onCustomerUpdated: (c: Customer) => void;
 }
 
-function DetailSheet({ customer, onClose, onOpenKhata, onCustomerUpdated }: DetailSheetProps) {
+function DetailSheet({ customer, onClose, onOpenKhata, onOpenWhatsApp, onCustomerUpdated }: DetailSheetProps) {
   const [crm, setCrm] = useState<CustomerCrm | null>(null);
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState('');
@@ -264,6 +275,7 @@ function DetailSheet({ customer, onClose, onOpenKhata, onCustomerUpdated }: Deta
 
             <div className="flex gap-3 pt-1">
               <button onClick={() => onOpenKhata('charge')} className="flex-1 bg-saffron text-white rounded-xl px-4 py-2.5 font-semibold text-sm flex items-center justify-center gap-2"><Wallet size={15} /> Khata</button>
+              <button onClick={onOpenWhatsApp} className="flex-1 bg-[#25D366] text-white rounded-xl px-4 py-2.5 font-semibold text-sm flex items-center justify-center gap-2"><MessageCircle size={15} /> WhatsApp</button>
               <button onClick={onClose} className="flex-1 bg-paper-dark text-ink rounded-xl px-4 py-2.5 font-semibold text-sm">Close</button>
             </div>
           </div>
@@ -274,7 +286,7 @@ function DetailSheet({ customer, onClose, onOpenKhata, onCustomerUpdated }: Deta
 }
 
 // ── Customer Row ─────────────────────────────────────────────────────────────
-function CustomerRow({ customer, onViewDetail, onOpenKhata }: { customer: Customer; onViewDetail: () => void; onOpenKhata: (tab: 'charge' | 'payment') => void }) {
+function CustomerRow({ customer, onViewDetail, onOpenKhata, onOpenWhatsApp }: { customer: Customer; onViewDetail: () => void; onOpenKhata: (tab: 'charge' | 'payment') => void; onOpenWhatsApp: () => void }) {
   const balance = money(customer.khata_balance);
   const spent = money(customer.total_spent);
   const seg = getSegment(customer);
@@ -318,6 +330,7 @@ function CustomerRow({ customer, onViewDetail, onOpenKhata }: { customer: Custom
 
         <div className="flex items-center gap-1">
           <button onClick={onViewDetail} title="View details" className="p-2 rounded-xl text-ink-soft hover:bg-saffron/10 hover:text-saffron transition-colors"><Eye size={16} /></button>
+          <button onClick={onOpenWhatsApp} title="Send WhatsApp" className="p-2 rounded-xl text-ink-soft hover:bg-[#25D366]/10 hover:text-[#25D366] transition-colors"><MessageCircle size={16} /></button>
           <button onClick={() => onOpenKhata('charge')} title="Add charge" className="p-2 rounded-xl text-ink-soft hover:bg-saffron/10 hover:text-saffron transition-colors"><PlusCircle size={16} /></button>
           <button onClick={() => onOpenKhata('payment')} title="Record payment" className="p-2 rounded-xl text-ink-soft hover:bg-forest/10 hover:text-forest transition-colors"><CreditCard size={16} /></button>
         </div>
@@ -354,12 +367,19 @@ function SegmentCard({ icon, label, count, sublabel, color, active, onClick }: {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-type ModalState = { type: 'none' } | { type: 'detail'; customer: Customer } | { type: 'khata'; customer: Customer; tab: 'charge' | 'payment' };
+type ModalState =
+  | { type: 'none' }
+  | { type: 'detail'; customer: Customer }
+  | { type: 'khata'; customer: Customer; tab: 'charge' | 'payment' }
+  | { type: 'whatsapp'; customer: Customer };
 type ActiveView = 'all' | CustomerSegment;
 
 function CustomersContent() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [visitAnalytics, setVisitAnalytics] = useState<CustomerVisitAnalytics | null>(null);
+  const [visitDays, setVisitDays] = useState<7 | 14 | 30>(7);
+  const [visitLoading, setVisitLoading] = useState(true);
   const [modal, setModal] = useState<ModalState>({ type: 'none' });
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [search, setSearch] = useState('');
@@ -373,6 +393,16 @@ function CustomersContent() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setVisitLoading(true);
+    getCustomerVisitAnalytics(visitDays)
+      .then((data) => { if (!cancelled) setVisitAnalytics(data); })
+      .catch(() => { if (!cancelled) setVisitAnalytics(null); })
+      .finally(() => { if (!cancelled) setVisitLoading(false); });
+    return () => { cancelled = true; };
+  }, [visitDays]);
+
   const updateCustomer = (next: Customer) => setCustomers((cur) => cur.map((r) => r.id === next.id ? next : r));
   const handleCrmSaved = (crm: CustomerCrm) => { updateCustomer(crm.customer); setToast({ msg: 'Customer updated.', type: 'success' }); };
 
@@ -380,8 +410,23 @@ function CustomersContent() {
   const topSpenders = useMemo(() => customers.filter((c) => getSegment(c) === 'top-spenders').sort((a, b) => money(b.total_spent) - money(a.total_spent)), [customers]);
   const regulars = useMemo(() => customers.filter((c) => getSegment(c) === 'regular'), [customers]);
   const atRisk = useMemo(() => customers.filter((c) => getSegment(c) === 'at-risk'), [customers]);
+  const loyalCustomers = useMemo(() => customers.filter((c) => c.total_visits >= 5), [customers]);
+  const returningCustomers = useMemo(() => customers.filter((c) => c.total_visits >= 2), [customers]);
+  const newCustomers = useMemo(() => customers.filter((c) => c.total_visits <= 1), [customers]);
+  const customersWithDebt = useMemo(() => customers.filter((c) => money(c.khata_balance) > 0), [customers]);
+  const customersWithCredit = useMemo(() => customers.filter((c) => money(c.khata_balance) < 0), [customers]);
+  const customersWithEmail = useMemo(() => customers.filter((c) => Boolean(c.email)), [customers]);
   const totalKhata = useMemo(() => customers.reduce((s, c) => s + money(c.khata_balance), 0), [customers]);
   const totalSpent = useMemo(() => customers.reduce((s, c) => s + money(c.total_spent), 0), [customers]);
+  const totalVisits = useMemo(() => customers.reduce((s, c) => s + c.total_visits, 0), [customers]);
+  const avgSpentPerCustomer = customers.length ? totalSpent / customers.length : 0;
+  const avgVisitsPerCustomer = customers.length ? totalVisits / customers.length : 0;
+  const repeatRate = customers.length ? returningCustomers.length / customers.length : 0;
+  const visitChartData = useMemo(() => (visitAnalytics?.daily ?? []).map((row) => ({
+    day: formatDayLabel(row.day),
+    visits: row.visits,
+    unique_customers: row.unique_customers,
+  })), [visitAnalytics]);
 
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -399,10 +444,18 @@ function CustomersContent() {
   }, [customers, search, sortBy, activeView, topSpenders, regulars, atRisk]);
 
   const handleExportCsv = () => {
-    const header = 'Name,Phone,Email,Visits,Total Spent,Khata Balance,Segment';
+    const header = 'Name,Phone,Email,Visits,Total Spent,Khata Balance,Segment,Created At,Repeat Customer,Has Email';
     const rows = filteredCustomers.map((c) => [
-      (c.name ?? '').replace(/,/g, ' '), c.phone, (c.email ?? '').replace(/,/g, ' '),
-      c.total_visits, money(c.total_spent).toFixed(0), money(c.khata_balance).toFixed(0), getSegment(c),
+      (c.name ?? '').replace(/,/g, ' '),
+      c.phone,
+      (c.email ?? '').replace(/,/g, ' '),
+      c.total_visits,
+      money(c.total_spent).toFixed(0),
+      money(c.khata_balance).toFixed(0),
+      getSegment(c),
+      new Date(c.created_at).toLocaleDateString(),
+      c.total_visits >= 2 ? 'Yes' : 'No',
+      c.email ? 'Yes' : 'No',
     ].join(','));
     downloadTextFile('customers.csv', [header, ...rows].join('\n'), 'text/csv');
   };
@@ -435,38 +488,122 @@ function CustomersContent() {
           ) : (
             <>
               {/* Summary stats */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Customers</p>
-                  <p className="font-fraunces text-2xl font-bold text-ink mt-1">{customers.length}</p>
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Quick analytics</p>
+                  <p className="text-xs text-ink-soft">Tap a filter below to narrow the list</p>
                 </div>
-                <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Lifetime Value</p>
-                  <p className="font-fraunces text-2xl font-bold text-saffron mt-1">{totalSpent >= 1000 ? `Rs. ${(totalSpent / 1000).toFixed(1)}k` : `Rs. ${totalSpent.toFixed(0)}`}</p>
-                </div>
-                {totalKhata !== 0 ? (
-                  <div className={`rounded-2xl border p-4 ${totalKhata > 0 ? 'bg-crimson/5 border-crimson/20' : 'bg-forest/5 border-forest/20'}`}>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Outstanding Khata</p>
-                    <p className={`font-fraunces text-2xl font-bold mt-1 ${totalKhata > 0 ? 'text-crimson' : 'text-forest'}`}>{shortMoney(Math.abs(totalKhata))}</p>
-                    <p className="text-xs text-ink-soft mt-0.5">{totalKhata > 0 ? 'owed to you' : 'credit'}</p>
-                  </div>
-                ) : (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Visits</p>
-                    <p className="font-fraunces text-2xl font-bold text-ink mt-1">{customers.reduce((s, c) => s + c.total_visits, 0).toLocaleString()}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Customers</p>
+                    <p className="font-fraunces text-2xl font-bold text-ink mt-1">{shortNumber(customers.length)}</p>
                   </div>
-                )}
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Spent</p>
+                    <p className="font-fraunces text-2xl font-bold text-saffron mt-1">{shortMoney(totalSpent)}</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Avg Spend / Customer</p>
+                    <p className="font-fraunces text-2xl font-bold text-saffron mt-1">{shortMoney(avgSpentPerCustomer)}</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Avg Visits / Customer</p>
+                    <p className="font-fraunces text-2xl font-bold text-ink mt-1">{avgVisitsPerCustomer.toFixed(1)}</p>
+                  </div>
+                  <div className={`rounded-2xl border p-4 shadow-card ${totalKhata > 0 ? 'bg-crimson/5 border-crimson/20' : totalKhata < 0 ? 'bg-forest/5 border-forest/20' : 'bg-paper border-border'}`}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Net Khata</p>
+                    <p className={`font-fraunces text-2xl font-bold mt-1 ${totalKhata > 0 ? 'text-crimson' : totalKhata < 0 ? 'text-forest' : 'text-ink-soft'}`}>{shortMoney(Math.abs(totalKhata))}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{totalKhata > 0 ? 'owed to you' : totalKhata < 0 ? 'credit balance' : 'settled'}</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Repeat Rate</p>
+                    <p className="font-fraunces text-2xl font-bold text-forest mt-1">{Math.round(repeatRate * 100)}%</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{returningCustomers.length} returning customers</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">VIP Customers</p>
+                    <p className="font-fraunces text-2xl font-bold text-saffron mt-1">{shortNumber(topSpenders.length)}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{loyalCustomers.length} loyal, {newCustomers.length} new</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Khata Accounts</p>
+                    <p className="font-fraunces text-2xl font-bold text-crimson mt-1">{shortNumber(customersWithDebt.length)}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{customersWithCredit.length} in credit</p>
+                  </div>
+                  <div className="bg-paper rounded-2xl border border-border p-4 shadow-card">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Email Coverage</p>
+                    <p className="font-fraunces text-2xl font-bold text-ink mt-1">{customers.length ? `${Math.round((customersWithEmail.length / customers.length) * 100)}%` : '0%'}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{customersWithEmail.length} customers reachable by email</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-paper shadow-card overflow-hidden">
+                <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 flex-wrap">
+                  <div>
+                    <h2 className="text-base font-bold text-ink flex items-center gap-2"><TrendingUp size={16} className="text-saffron" /> Day-wise visits</h2>
+                    <p className="text-xs text-ink-soft mt-0.5">See how many customers visited each day.</p>
+                  </div>
+                  <div className="flex items-center gap-1 bg-paper-dark border border-border rounded-xl p-1">
+                    {[7, 14, 30].map((days) => (
+                      <button
+                        key={days}
+                        onClick={() => setVisitDays(days as 7 | 14 | 30)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${visitDays === days ? 'bg-saffron text-white shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+                      >
+                        {days}d
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="p-5 space-y-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="rounded-2xl bg-paper-dark p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Visits</p>
+                      <p className="font-fraunces text-2xl font-bold text-ink mt-1">{visitAnalytics ? shortNumber(visitAnalytics.total_visits) : '—'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-paper-dark p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Today&apos;s Visits</p>
+                      <p className="font-fraunces text-2xl font-bold text-saffron mt-1">{visitAnalytics ? shortNumber(visitAnalytics.today_visits) : '—'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-paper-dark p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Unique Visitors</p>
+                      <p className="font-fraunces text-2xl font-bold text-forest mt-1">{visitAnalytics ? shortNumber(visitAnalytics.unique_customers) : '—'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-paper-dark p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Returning</p>
+                      <p className="font-fraunces text-2xl font-bold text-crimson mt-1">{visitAnalytics ? shortNumber(visitAnalytics.returning_customers) : '—'}</p>
+                    </div>
+                  </div>
+                  <div className="h-56">
+                    {visitLoading ? (
+                      <div className="h-full flex items-center justify-center text-sm text-ink-soft">Loading visit analytics…</div>
+                    ) : visitChartData.length ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={visitChartData} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                          <XAxis dataKey="day" tick={{ fill: '#9CA3AF', fontSize: 11 }} />
+                          <YAxis tick={{ fill: '#9CA3AF', fontSize: 11 }} allowDecimals={false} />
+                          <Tooltip formatter={(v, name) => [v, name === 'unique_customers' ? 'Unique visitors' : 'Visits']} />
+                          <Bar dataKey="visits" fill="#D97706" radius={[4, 4, 0, 0]} maxBarSize={28} name="visits" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-sm text-ink-soft">No visit analytics yet.</div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Segment overview — clickable filter cards */}
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Customer Groups</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-3">Quick filters</p>
                 <div className="grid grid-cols-3 gap-3">
                   <SegmentCard
                     icon={<Crown size={16} className={activeView === 'top-spenders' ? 'text-saffron-dark' : 'text-saffron'} />}
-                    label="Top Spenders"
+                    label="VIPs"
                     count={topSpenders.length}
-                    sublabel={topSpenders[0] ? `#1 — ${topSpenders[0].name || topSpenders[0].phone.slice(-4)}` : 'None yet'}
+                    sublabel={topSpenders[0] ? `#1 — ${topSpenders[0].name || topSpenders[0].phone.slice(-4)}` : 'No VIPs yet'}
                     color="bg-saffron/10 text-saffron-dark border-saffron/30"
                     active={activeView === 'top-spenders'}
                     onClick={() => { setActiveView(activeView === 'top-spenders' ? 'all' : 'top-spenders'); setSortBy('spent'); }}
@@ -475,7 +612,7 @@ function CustomersContent() {
                     icon={<UserCheck size={16} className={activeView === 'regular' ? 'text-forest-dark' : 'text-forest'} />}
                     label="Regulars"
                     count={regulars.length}
-                    sublabel="Visit frequently"
+                    sublabel="2+ visits"
                     color="bg-forest/10 text-forest-dark border-forest/30"
                     active={activeView === 'regular'}
                     onClick={() => { setActiveView(activeView === 'regular' ? 'all' : 'regular'); setSortBy('visits'); }}
@@ -549,7 +686,13 @@ function CustomersContent() {
                     {filteredCustomers.length} {activeView !== 'all' ? (activeView === 'top-spenders' ? 'top spender' : activeView === 'regular' ? 'regular' : 'at-risk') + (filteredCustomers.length !== 1 ? 's' : '') : 'customer' + (filteredCustomers.length !== 1 ? 's' : '')}
                   </p>
                   {filteredCustomers.map((c) => (
-                    <CustomerRow key={c.id} customer={c} onViewDetail={() => setModal({ type: 'detail', customer: c })} onOpenKhata={(tab) => setModal({ type: 'khata', customer: c, tab })} />
+                    <CustomerRow
+                      key={c.id}
+                      customer={c}
+                      onViewDetail={() => setModal({ type: 'detail', customer: c })}
+                      onOpenKhata={(tab) => setModal({ type: 'khata', customer: c, tab })}
+                      onOpenWhatsApp={() => setModal({ type: 'whatsapp', customer: c })}
+                    />
                   ))}
                 </div>
               )}
@@ -558,8 +701,9 @@ function CustomersContent() {
         </div>
       </div>
 
-      {modal.type === 'detail' && <DetailSheet customer={modal.customer} onClose={() => setModal({ type: 'none' })} onOpenKhata={(tab) => setModal({ type: 'khata', customer: modal.customer, tab })} onCustomerUpdated={updateCustomer} />}
+      {modal.type === 'detail' && <DetailSheet customer={modal.customer} onClose={() => setModal({ type: 'none' })} onOpenKhata={(tab) => setModal({ type: 'khata', customer: modal.customer, tab })} onOpenWhatsApp={() => setModal({ type: 'whatsapp', customer: modal.customer })} onCustomerUpdated={updateCustomer} />}
       {modal.type === 'khata' && <KhataModal customer={modal.customer} initialTab={modal.tab} onClose={() => setModal({ type: 'none' })} onSaved={handleCrmSaved} />}
+      {modal.type === 'whatsapp' && <WhatsAppMessagePanel customerId={modal.customer.id} onClose={() => setModal({ type: 'none' })} title="Customer WhatsApp" />}
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </>
   );

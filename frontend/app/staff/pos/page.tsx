@@ -5,7 +5,7 @@ import {
   ShoppingCart, Utensils, Package, ChevronDown, Plus, Minus, Trash2,
   FileText, CheckCircle2,
 } from 'lucide-react';
-import { PriceTag, Toast, type ToastType } from '@/components/shared';
+import { Toast, type ToastType } from '@/components/shared';
 import { usePosStore } from '@/store/posStore';
 import type { Item } from '@/components/shared/ItemCard';
 
@@ -401,7 +401,6 @@ export default function POSPage() {
   const [toast, setToast] = useState<{ msg: string; type: ToastType } | null>(null);
   const [loading, setLoading] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
-  const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'menu' | 'order'>('menu');
 
   useEffect(() => {
@@ -449,7 +448,6 @@ export default function POSPage() {
       setNotes('');
       setTableId('');
       setSelectedCustomer(null);
-      setMobileCartOpen(false);
       setMobileTab('menu');
       setToast({ msg: `Order #${order.id.slice(0, 8).toUpperCase()} sent to kitchen.`, type: 'success' });
     } catch (err: unknown) {

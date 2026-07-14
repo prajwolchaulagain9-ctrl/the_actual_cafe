@@ -43,9 +43,9 @@ async def get_shift_summary(request: Request, db: AsyncSession = Depends(get_db)
             select(
                 func.count(Order.id),
                 func.count(Order.id).filter(Order.status == OrderStatus.completed),
-                func.count(Order.id).filter(Order.status.in_([OrderStatus.pending, OrderStatus.confirmed])),
+                func.count(Order.id).filter(Order.status.in_([OrderStatus.pending, OrderStatus.confirmed, OrderStatus.preparing])),
                 func.count(Order.id).filter(Order.status == OrderStatus.ready),
-                func.count(Order.id).filter(Order.status == OrderStatus.preparing),
+                func.count(Order.id).filter(Order.status == OrderStatus.completed),  # same-day completed (replaces legacy preparing slot)
                 func.coalesce(func.sum(Order.grand_total).filter(Order.payment_status == PaymentStatus.paid), 0),
                 func.coalesce(func.avg(Order.grand_total).filter(Order.payment_status == PaymentStatus.paid), 0),
             )
@@ -111,7 +111,7 @@ async def get_shift_summary(request: Request, db: AsyncSession = Depends(get_db)
         completed_orders=int(totals[1] or 0),
         pending_orders=int(totals[2] or 0),
         ready_orders=int(totals[3] or 0),
-        preparing_orders=int(totals[4] or 0),
+        preparing_orders=0,  # deprecated — field kept for schema compat, always 0
         today_revenue=Decimal(str(totals[5] or '0.00')),
         average_ticket=Decimal(str(totals[6] or '0.00')),
         latest_orders=latest_orders,
