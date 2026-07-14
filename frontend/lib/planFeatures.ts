@@ -14,6 +14,7 @@ export const TIER_FEATURES: Record<string, Set<string>> = {
 };
 
 export function canUseFeature(_tier: string | null | undefined, _feature: string): boolean {
+  void _tier; void _feature;
   return true;
 }
 

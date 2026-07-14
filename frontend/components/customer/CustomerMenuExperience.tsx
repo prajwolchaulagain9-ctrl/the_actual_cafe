@@ -186,7 +186,6 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   // Prices are inclusive of VAT
   const promoDiscount = Number(promo?.discount_amount || 0);
   const finalTotal = Number(Math.max(0, subtotal - promoDiscount).toFixed(2));
-  const vatAmount = Number((finalTotal - (finalTotal / 1.13)).toFixed(2));
 
   const eligibleCoupons = useMemo(() => {
     const now = Date.now();

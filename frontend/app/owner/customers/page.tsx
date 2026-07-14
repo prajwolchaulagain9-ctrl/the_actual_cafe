@@ -514,7 +514,7 @@ function CustomersContent() {
               {/* At-risk quick note */}
               {activeView === 'at-risk' && atRisk.length > 0 && (
                 <div className="rounded-2xl border border-crimson/20 bg-crimson/5 px-4 py-3 text-sm text-ink-soft">
-                  These customers visited but haven't returned in 30+ days. Consider a personal follow-up or discount.
+                  These customers visited but haven&apos;t returned in 30+ days. Consider a personal follow-up or discount.
                 </div>
               )}
 
