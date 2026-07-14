@@ -139,6 +139,9 @@ class CustomerCrmResponse(BaseModel):
     last_visit_at: datetime | None = None
     average_order_value: Decimal = Decimal("0.00")
     visit_frequency_days: Decimal | None = None
+    loyalty_points_balance: int = 0
+    favorite_item_name: str | None = None
+    favorite_item_count: int = 0
     recent_orders: list[CustomerCrmOrderResponse] = []
     khata_transactions: list[CustomerKhataTransactionResponse] = []
 

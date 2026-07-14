@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(alias="JWT_SECRET_KEY", min_length=64)
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     access_token_expire_minutes: int = Field(default=15, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
-    staff_access_token_expire_minutes: int = Field(default=600, alias="STAFF_ACCESS_TOKEN_EXPIRE_MINUTES")
+    staff_access_token_expire_minutes: int = Field(default=1440, alias="STAFF_ACCESS_TOKEN_EXPIRE_MINUTES")
     refresh_token_expire_days: int = Field(default=7, alias="REFRESH_TOKEN_EXPIRE_DAYS")
     encryption_key: str = Field(alias="ENCRYPTION_KEY")
     cloudinary_cloud_name: str = Field(alias="CLOUDINARY_CLOUD_NAME")

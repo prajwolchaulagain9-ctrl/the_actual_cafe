@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 import httpx
 from redis.asyncio import Redis
 from sqlalchemy import and_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -414,9 +415,20 @@ async def google_oauth_callback(
                 is_active=True,
             )
             db.add(user)
-            await db.flush()
-            await remember_password(db, user, user.password_hash)
-            await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+            created_user = False
+            try:
+                await db.flush()
+                created_user = True
+            except IntegrityError:
+                await db.rollback()
+                user = await db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+                if user is None:
+                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+            if created_user:
+                await remember_password(db, user, user.password_hash)
+                await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+            else:
+                await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
         else:
             await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
     else:
@@ -443,9 +455,20 @@ async def google_oauth_callback(
                 is_active=True,
             )
             db.add(user)
-            await db.flush()
-            await remember_password(db, user, user.password_hash)
-            await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+            created_user = False
+            try:
+                await db.flush()
+                created_user = True
+            except IntegrityError:
+                await db.rollback()
+                user = await db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+                if user is None:
+                    raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "An account with this email already exists."})
+            if created_user:
+                await remember_password(db, user, user.password_hash)
+                await write_audit_log(db, request=request, action="auth.customer_oauth_registered", status=AuditStatus.success, actor=user)
+            else:
+                await write_audit_log(db, request=request, action="auth.oauth_login_success", status=AuditStatus.success, actor=user)
 
     # Issue tokens with the correct role expiry.
     expire_minutes = (

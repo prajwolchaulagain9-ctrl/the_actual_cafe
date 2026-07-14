@@ -36,7 +36,7 @@ async def update_loyalty_rule(
     request: Request,
     payload: LoyaltyRuleUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_platform_admin),  # shared platform-wide rule — only platform admins may edit
+    admin: User = Depends(require_cafe_manager),  # editable by cafe owners/managers from the owner panel
 ) -> LoyaltyRule:
     rule = await ensure_loyalty_rule(db, created_by=admin.id)
     old_value = LoyaltyRuleResponse.model_validate(rule).model_dump(mode="json")

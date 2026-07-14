@@ -318,6 +318,28 @@ async def _customer_crm_response(db: AsyncSession, customer: Customer) -> Custom
         for row in khata_rows
     ]
 
+    loyalty_points_balance = await loyalty_balance(db, customer.user_id) if customer.user_id else 0
+    favorite_row = (
+        await db.execute(
+            select(
+                MenuItem.name_en,
+                func.sum(OrderItem.quantity).label('quantity'),
+            )
+            .join(OrderItem, OrderItem.menu_item_id == MenuItem.id)
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(
+                *order_filters,
+                Order.status == OrderStatus.completed,
+                Order.payment_status == PaymentStatus.paid,
+            )
+            .group_by(MenuItem.name_en)
+            .order_by(func.sum(OrderItem.quantity).desc(), func.max(Order.created_at).desc())
+            .limit(1)
+        )
+    ).first()
+    favorite_item_name = favorite_row.name_en if favorite_row else None
+    favorite_item_count = int(favorite_row.quantity or 0) if favorite_row else 0
+
     return CustomerCrmResponse(
         customer=CustomerResponse.model_validate(customer),
         note=note,
@@ -327,6 +349,9 @@ async def _customer_crm_response(db: AsyncSession, customer: Customer) -> Custom
         average_order_value=average_order_value,
         visit_frequency_days=visit_frequency_days,
         recent_orders=recent_orders,
+        loyalty_points_balance=loyalty_points_balance,
+        favorite_item_name=favorite_item_name,
+        favorite_item_count=favorite_item_count,
         khata_transactions=khata_transactions,
     )
 
