@@ -141,7 +141,7 @@ export default function CafeDetailPage() {
             <Copy size={16} /> {copiedUrl ? 'Copied' : 'Login URL'}
           </button>
           <button onClick={() => setManagePlanOpen(true)} className="min-h-10 rounded-xl border border-saffron/30 bg-saffron/5 px-4 text-sm font-semibold text-saffron flex items-center gap-2 hover:bg-saffron/10 transition-colors">
-            <WalletCards size={16} /> Manage Plan
+            <WalletCards size={16} /> Renew Access
           </button>
           <button onClick={load} disabled={loading} className="w-10 h-10 rounded-xl border border-border flex items-center justify-center text-ink-soft hover:bg-paper-dark transition-colors disabled:opacity-60">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />

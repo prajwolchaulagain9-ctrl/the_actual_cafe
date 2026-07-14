@@ -37,6 +37,9 @@ export interface CustomerCrm {
   last_visit_at: string | null;
   average_order_value: string | number;
   visit_frequency_days: string | number | null;
+  loyalty_points_balance: number;
+  favorite_item_name: string | null;
+  favorite_item_count: number;
   recent_orders: CustomerCrmOrder[];
   khata_transactions: CustomerKhataTransaction[];
 }

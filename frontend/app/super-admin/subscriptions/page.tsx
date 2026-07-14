@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { listCafes, rechargeCafe, type CafeListItem } from '@/lib/services/cafeService';
 import ManagePlanModal from '@/components/shared/ManagePlanModal';
-import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel, money } from '@/lib/display';
+import { PLAN_CHIP_COLORS, apiErrorMessage, formatShortDate, planLabel } from '@/lib/display';
 
 
 function urgencyLabel(days: number | null): { label: string; cls: string; rowCls: string } {
@@ -25,7 +25,7 @@ export default function SubscriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [filterTier, setFilterTier] = useState('');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'trial' | 'active' | 'expired' | 'inactive'>('all');
   const [managingCafe, setManagingCafe] = useState<CafeListItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -68,36 +68,31 @@ export default function SubscriptionsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sorted.filter((c) => {
-      if (filterTier && c.plan_tier !== filterTier) return false;
+      if (filterStatus === 'trial' && c.plan_tier !== 'trial') return false;
+      if (filterStatus === 'active' && !c.is_active) return false;
+      if (filterStatus === 'expired' && (c.days_remaining ?? 1) > 0) return false;
+      if (filterStatus === 'inactive' && c.is_active) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.owner_email ?? '').toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [sorted, search, filterTier]);
+  }, [sorted, search, filterStatus]);
 
   const summary = useMemo(() => {
-    let mrr = 0;
     const expired   = cafes.filter((c) => (c.days_remaining ?? 0) <= 0).length;
     const expiring7 = cafes.filter((c) => { const d = c.days_remaining ?? 0; return d > 0 && d <= 7; }).length;
     const trials    = cafes.filter((c) => c.plan_tier === 'trial').length;
     const active    = cafes.filter((c) => c.is_active).length;
-    
-    cafes.forEach(c => {
-      if (c.is_active) {
-        if (c.plan_tier === 'starter') mrr += 999;
-        else if (c.plan_tier === 'growth') mrr += 2499;
-        else if (c.plan_tier === 'business') mrr += 4999;
-      }
-    });
+    const limited   = cafes.filter((c) => c.max_tables != null || c.max_branches != null).length;
 
-    return { total: cafes.length, active, trials, expiring7, expired, mrr };
+    return { total: cafes.length, active, trials, expiring7, expired, limited };
   }, [cafes]);
 
   const summaryCards = [
-    { label: 'Projected MRR',  value: money(summary.mrr),icon: WalletCards, bg: 'bg-forest/10',    color: 'text-forest',       border: 'border-l-forest' },
-    { label: 'Active',         value: summary.active,    icon: CheckCircle2, bg: 'bg-forest/10',   color: 'text-forest',       border: 'border-l-forest' },
-    { label: 'On Trial',       value: summary.trials,    icon: Zap,          bg: 'bg-turmeric/10', color: 'text-turmeric',     border: 'border-l-turmeric' },
-    { label: 'Expiring ≤ 7d',  value: summary.expiring7, icon: AlertTriangle, bg: 'bg-orange-50',  color: 'text-orange-500',   border: 'border-l-orange-400' },
-    { label: 'Expired',        value: summary.expired,   icon: XCircle,      bg: 'bg-crimson/10',  color: 'text-crimson',      border: 'border-l-crimson' },
+    { label: 'Total Cafes',     value: summary.total,     icon: WalletCards,   bg: 'bg-saffron/10',  color: 'text-saffron',      border: 'border-l-saffron' },
+    { label: 'Active',          value: summary.active,    icon: CheckCircle2,  bg: 'bg-forest/10',    color: 'text-forest',       border: 'border-l-forest' },
+    { label: 'On Trial',        value: summary.trials,    icon: Zap,           bg: 'bg-turmeric/10',  color: 'text-turmeric',     border: 'border-l-turmeric' },
+    { label: 'Expiring ≤ 7d',   value: summary.expiring7, icon: AlertTriangle, bg: 'bg-orange-50',    color: 'text-orange-500',   border: 'border-l-orange-400' },
+    { label: 'Custom Limits',   value: summary.limited,   icon: XCircle,       bg: 'bg-crimson/10',   color: 'text-crimson',      border: 'border-l-crimson' },
   ];
 
   return (
@@ -111,7 +106,7 @@ export default function SubscriptionsPage() {
             </div>
             <div>
               <h1 className="font-fraunces text-2xl font-bold text-ink leading-tight">Subscriptions</h1>
-              <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Manage cafe plans, expiry, and recharges</p>
+              <p className="text-ink-soft text-sm mt-0.5 font-jakarta">Manage cafe access, expiry, and recharges</p>
             </div>
           </div>
           <button
@@ -147,7 +142,7 @@ export default function SubscriptionsPage() {
           <div className="flex items-start gap-3 px-4 py-3.5 rounded-xl border border-orange-200 bg-orange-50">
             <AlertTriangle size={16} className="text-orange-500 shrink-0 mt-0.5" />
             <p className="text-sm text-orange-700 font-jakarta">
-              <strong>{summary.expiring7} cafe{summary.expiring7 > 1 ? 's' : ''}</strong> will expire within 7 days. Click <strong>Manage Plan</strong> to recharge.
+              <strong>{summary.expiring7} cafe{summary.expiring7 > 1 ? 's' : ''}</strong> will expire within 7 days. Click <strong>Renew Access</strong> to recharge.
             </p>
           </div>
         )}
@@ -176,15 +171,15 @@ export default function SubscriptionsPage() {
             />
           </div>
           <div className="flex gap-1 bg-paper-dark rounded-xl p-1 border border-border">
-            {(['', 'trial', 'starter', 'growth', 'business'] as const).map((t) => (
+            {([['all', 'All'], ['trial', 'Trial'], ['active', 'Active'], ['expired', 'Expired'], ['inactive', 'Inactive']] as const).map(([value, label]) => (
               <button
-                key={t}
-                onClick={() => setFilterTier(t)}
+                key={value}
+                onClick={() => setFilterStatus(value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  filterTier === t ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'
+                  filterStatus === value ? 'bg-saffron text-white' : 'text-ink-soft hover:text-ink'
                 }`}
               >
-                {t === '' ? 'All' : planLabel(t)}
+                {label}
               </button>
             ))}
           </div>
@@ -298,7 +293,7 @@ export default function SubscriptionsPage() {
                               onClick={() => setManagingCafe(cafe)}
                               className="min-h-8 rounded-lg border border-saffron/30 px-3 text-xs font-semibold text-saffron flex items-center gap-1.5 hover:bg-saffron/5 transition-colors"
                             >
-                              <WalletCards size={12} /> Manage Plan
+                              <WalletCards size={12} /> Renew Access
                             </button>
                           </td>
                         </tr>
@@ -317,7 +312,7 @@ export default function SubscriptionsPage() {
         )}
       </div>
 
-      {/* Manage Plan Modal */}
+      {/* Renew Access Modal */}
       {managingCafe && (
         <ManagePlanModal
           cafe={managingCafe}

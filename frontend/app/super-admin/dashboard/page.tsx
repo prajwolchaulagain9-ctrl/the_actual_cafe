@@ -10,7 +10,7 @@ import { PriceTag, LoadError } from '@/components/shared';
 import { getPlatformSummary, type PlatformSummary } from '@/lib/services/reportService';
 import { listCafes, type CafeListItem } from '@/lib/services/cafeService';
 import { listCafeRequests, type CafeRequest } from '@/lib/services/cafeRequestService';
-import { PLAN_CHIP_COLORS, PLAN_PROGRESS_COLORS, formatShortDate, money, planLabel } from '@/lib/display';
+import { formatShortDate, money } from '@/lib/display';
 
 
 export default function SuperAdminDashboard() {
@@ -227,39 +227,40 @@ export default function SuperAdminDashboard() {
         {/* Cafe fleet overview */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-          {/* Plan tier distribution */}
+          {/* Access overview */}
           <div className="bg-paper rounded-2xl border border-border shadow-card p-5">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-xl bg-saffron/10 flex items-center justify-center">
                 <Zap size={15} className="text-saffron" />
               </div>
               <div>
-                <h2 className="font-fraunces font-bold text-ink text-base">Plan Distribution</h2>
+                <h2 className="font-fraunces font-bold text-ink text-base">Access Overview</h2>
                 <p className="text-[11px] text-ink-soft font-jakarta">{cafes.length} total cafes · {activeCafes} active</p>
               </div>
             </div>
             {cafes.length === 0 ? (
               <p className="text-sm text-ink-soft font-jakarta">No cafes registered yet.</p>
             ) : (
-              <div className="space-y-2.5">
-                {(['trial', 'starter', 'growth', 'business'] as const).map((tier) => {
-                  const count = tierCounts[tier] || 0;
-                  const pct = cafes.length > 0 ? Math.round((count / cafes.length) * 100) : 0;
-                  if (count === 0) return null;
+              <div className="space-y-3">
+                {[
+                  { label: 'Trial', count: cafes.filter((c) => c.plan_tier === 'trial').length, bar: 'bg-turmeric' },
+                  { label: 'Active', count: activeCafes, bar: 'bg-forest' },
+                  { label: 'Expired', count: expiredCafes.length, bar: 'bg-crimson' },
+                  { label: 'Inactive', count: cafes.filter((c) => !c.is_active).length, bar: 'bg-paper-dark' },
+                ].map((item) => {
+                  const pct = cafes.length > 0 ? Math.round((item.count / cafes.length) * 100) : 0;
                   return (
-                    <div key={tier}>
+                    <div key={item.label}>
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${PLAN_CHIP_COLORS[tier]}`}>
-                            {planLabel(tier)}
-                          </span>
-                          <span className="text-xs text-ink-soft">{count} cafe{count > 1 ? 's' : ''}</span>
+                          <span className="text-xs font-semibold text-ink">{item.label}</span>
+                          <span className="text-xs text-ink-soft">{item.count} cafe{item.count === 1 ? '' : 's'}</span>
                         </div>
                         <span className="text-xs font-semibold text-ink">{pct}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-paper-dark overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all ${PLAN_PROGRESS_COLORS[tier]}`}
+                          className={`h-full rounded-full transition-all ${item.bar}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -272,7 +273,7 @@ export default function SuperAdminDashboard() {
               onClick={() => router.push('/super-admin/subscriptions')}
               className="mt-4 text-xs font-semibold text-saffron hover:underline"
             >
-              Manage subscriptions →
+              Manage access →
             </button>
           </div>
 

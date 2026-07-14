@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, WalletCards, X, Zap } from 'lucide-react';
+import { Loader2, WalletCards, X } from 'lucide-react';
 import { rechargeCafe, type CafeListItem } from '@/lib/services/cafeService';
-import { PLAN_DAY_PRESETS, PLAN_SELECTOR_TIERS, apiErrorMessage, planLabel } from '@/lib/display';
+import { PLAN_DAY_PRESETS, apiErrorMessage, planLabel } from '@/lib/display';
 
 
 interface Props {
@@ -13,15 +13,13 @@ interface Props {
 }
 
 export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
-  const [selectedTier, setSelectedTier] = useState(cafe.plan_tier || 'trial');
   const [customDays, setCustomDays] = useState('');
   const [activePreset, setActivePreset] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const days = activePreset ?? (customDays.trim() ? Number(customDays) : 0);
-  const tierChanged = selectedTier !== (cafe.plan_tier || 'trial');
-  const hasAction = tierChanged || days > 0;
+  const hasAction = days > 0;
 
   const handlePreset = (d: number) => {
     setActivePreset(activePreset === d ? null : d);
@@ -39,10 +37,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const updated = await rechargeCafe(cafe.id, {
-        days,
-        tier: selectedTier,
-      });
+      const updated = await rechargeCafe(cafe.id, { days });
       onSaved(updated);
     } catch (err) {
       setError(apiErrorMessage(err, 'Failed to update plan.'));
@@ -62,8 +57,6 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
       })()
     : null;
 
-  const currentTierMeta = PLAN_SELECTOR_TIERS.find((t) => t.key === cafe.plan_tier) ?? PLAN_SELECTOR_TIERS[0];
-
   return (
     <div className="fixed inset-0 z-50 bg-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="w-full sm:max-w-lg bg-paper rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] overflow-y-auto">
@@ -75,7 +68,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
               <WalletCards size={17} className="text-saffron" />
             </div>
             <div>
-              <h2 className="font-fraunces text-lg font-bold text-ink leading-tight">Manage Plan</h2>
+              <h2 className="font-fraunces text-lg font-bold text-ink leading-tight">Renew Access</h2>
               <p className="text-xs text-ink-soft mt-0.5">{cafe.name}</p>
             </div>
           </div>
@@ -91,9 +84,9 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
 
           {/* Current plan status */}
           <div className="rounded-xl bg-paper-dark border border-border px-4 py-3 flex items-center gap-3">
-            <span className={`w-2 h-2 rounded-full shrink-0 ${currentTierMeta.dot}`} />
+            <span className="w-2 h-2 rounded-full shrink-0 bg-saffron" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-ink-soft uppercase tracking-wide">Current Plan</p>
+              <p className="text-xs font-semibold text-ink-soft uppercase tracking-wide">Current Access</p>
               <p className="text-sm font-bold text-ink capitalize mt-0.5">
                 {planLabel(cafe.plan_tier)}
                 {(cafe.days_remaining ?? 0) > 0
@@ -101,31 +94,6 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
                   : <span className="font-normal text-crimson"> · Expired</span>
                 }
               </p>
-            </div>
-          </div>
-
-          {/* Tier selector */}
-          <div>
-            <p className="text-xs font-bold text-ink-soft uppercase tracking-widest mb-3">Plan Tier</p>
-            <div className="grid grid-cols-2 gap-2">
-              {PLAN_SELECTOR_TIERS.map((tier) => {
-                const isSelected = selectedTier === tier.key;
-                return (
-                  <button
-                    key={tier.key}
-                    onClick={() => setSelectedTier(tier.key)}
-                    className={`rounded-xl border-2 px-4 py-3 text-left transition-all duration-150 ${isSelected ? tier.active : tier.idle} hover:opacity-90`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="font-bold text-sm">{tier.label}</p>
-                      {isSelected && <Zap size={13} className="opacity-80" />}
-                    </div>
-                    <p className={`text-[11px] leading-tight ${isSelected ? 'opacity-80' : 'opacity-70'}`}>
-                      {tier.description}
-                    </p>
-                  </button>
-                );
-              })}
             </div>
           </div>
 
@@ -183,11 +151,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
           <div className="text-xs text-ink-soft">
             {!hasAction
               ? 'No changes yet'
-              : tierChanged && days > 0
-              ? `Change to ${selectedTier} · +${days} days`
-              : tierChanged
-              ? `Change tier to ${selectedTier}`
-              : `Add ${days} days (keep ${selectedTier})`
+              : `Extend by ${days} days`
             }
           </div>
           <div className="flex gap-2">
@@ -206,12 +170,7 @@ export default function ManagePlanModal({ cafe, onClose, onSaved }: Props) {
                 ? <Loader2 size={14} className="animate-spin" />
                 : <WalletCards size={14} />
               }
-              {days > 0 && tierChanged
-                ? 'Save & Recharge'
-                : days > 0
-                ? 'Recharge'
-                : 'Save Tier'
-              }
+              {days > 0 ? 'Renew' : 'Save'}
             </button>
           </div>
         </div>

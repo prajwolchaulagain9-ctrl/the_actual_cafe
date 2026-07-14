@@ -86,7 +86,7 @@ export default function SuperAdminCafesPage() {
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<CafeListItem | null>(null);
 
-  // Manage plan modal
+  // Renew Access modal
   const [managePlanTarget, setManagePlanTarget] = useState<CafeListItem | null>(null);
 
   const [reviewTarget, setReviewTarget] = useState<CafeRequest | null>(null);
@@ -435,9 +435,9 @@ export default function SuperAdminCafesPage() {
                             <button
                               onClick={() => setManagePlanTarget(cafe)}
                               className="min-h-8 rounded-lg border border-saffron/30 px-2.5 text-xs font-semibold text-saffron inline-flex items-center gap-1 hover:bg-saffron/5 transition-colors"
-                              title="Manage plan & recharge"
+                              title="Renew Access & recharge"
                             >
-                              <WalletCards size={13} /> Manage Plan
+                              <WalletCards size={13} /> Renew Access
                             </button>
                             <button
                               onClick={() => copyUrl(cafe)}
@@ -764,7 +764,7 @@ export default function SuperAdminCafesPage() {
         </div>
       )}
 
-      {/* Manage Plan Modal */}
+      {/* Renew Access Modal */}
       {managePlanTarget && (
         <ManagePlanModal
           cafe={managePlanTarget}

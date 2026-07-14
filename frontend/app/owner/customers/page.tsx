@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Loader2, Users, TrendingUp, Wallet, X, Eye, PlusCircle, CreditCard,
   Phone, Mail, Save, Clock3, NotebookPen, Search, Download, Crown,
@@ -12,6 +13,7 @@ import {
   addCustomerCharge, getCustomerCrm, getCustomerVisitAnalytics, listCustomers, recordCustomerPayment,
   updateCustomerNote, type Customer, type CustomerCrm, type CustomerVisitAnalytics,
 } from '@/lib/services/customerService';
+import { getLoyaltyRule, updateLoyaltyRule, type LoyaltyRule } from '@/lib/services/loyaltyService';
 import FeatureGate from '@/components/shared/FeatureGate';
 import WhatsAppMessagePanel from '@/components/shared/WhatsAppMessagePanel';
 import { Toast, type ToastType } from '@/components/shared';
@@ -185,16 +187,21 @@ function DetailSheet({ customer, onClose, onOpenKhata, onOpenWhatsApp, onCustome
               {current.email && <div className="flex items-center gap-2 text-sm text-ink"><Mail size={13} className="text-ink-soft" />{current.email}</div>}
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               {[
                 { label: 'Visits', value: current.total_visits, cls: 'text-ink' },
                 { label: 'Spent', value: formatMoney(spent), cls: 'text-saffron' },
                 { label: 'Khata', value: formatMoney(balance), cls: balance > 0 ? 'text-crimson' : balance < 0 ? 'text-forest' : 'text-ink-soft' },
                 { label: 'Avg Order', value: formatMoney(crm?.average_order_value || 0), cls: 'text-ink' },
+                { label: 'Loyalty Points', value: crm?.loyalty_points_balance ?? 0, cls: 'text-forest' },
+                { label: 'Favourite Item', value: crm?.favorite_item_name || '—', cls: 'text-ink' },
               ].map(({ label, value, cls }) => (
                 <div key={label} className="rounded-2xl bg-paper-dark p-4">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 mb-1">{label}</p>
                   <p className={`font-fraunces text-xl font-bold ${cls}`}>{value}</p>
+                  {label === 'Favourite Item' && crm?.favorite_item_count ? (
+                    <p className="text-xs text-ink-soft mt-0.5">{crm.favorite_item_count} orders</p>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -209,6 +216,8 @@ function DetailSheet({ customer, onClose, onOpenKhata, onOpenWhatsApp, onCustome
                 </ResponsiveContainer>
               </div>
             )}
+
+            <LoyaltyRuleCard />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="rounded-2xl border border-border p-4">
@@ -363,6 +372,136 @@ function SegmentCard({ icon, label, count, sublabel, color, active, onClick }: {
       <p className={`font-bold text-sm ${active ? '' : 'text-ink'}`}>{label}</p>
       <p className={`text-xs mt-0.5 ${active ? 'opacity-70' : 'text-ink-soft'}`}>{sublabel}</p>
     </button>
+  );
+}
+
+
+
+function LoyaltyRuleCard() {
+  const [rule, setRule] = useState<LoyaltyRule | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getLoyaltyRule()
+      .then((data) => { if (!cancelled) setRule(data); })
+      .catch(() => { if (!cancelled) setError('Could not load loyalty rule.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const setField = (key: keyof LoyaltyRule, value: string | number | boolean | null) => {
+    if (!rule) return;
+    setRule({ ...rule, [key]: value });
+  };
+
+  const save = async () => {
+    if (!rule || saving) return;
+    setSaving(true);
+    setError(null);
+    setSuccess(false);
+    try {
+      const updated = await updateLoyaltyRule({
+        name: rule.name,
+        earn_rate: rule.earn_rate,
+        redeem_rate: rule.redeem_rate,
+        minimum_points: rule.minimum_points,
+        is_active: rule.is_active,
+      });
+      setRule(updated);
+      setSuccess(true);
+    } catch {
+      setError('Could not save loyalty rule.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-paper shadow-card p-5">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Loyalty rule</p>
+          <h2 className="font-fraunces text-lg font-bold text-ink">Quick setup</h2>
+          <p className="text-xs text-ink-soft mt-0.5">Set loyalty rules here without opening a separate settings page.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link href="/owner/loyalty" className="text-xs font-semibold text-saffron hover:underline">Advanced settings</Link>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <span className="text-xs text-ink-soft">Active</span>
+            <button
+              type="button"
+              onClick={() => rule && setField('is_active', !rule.is_active)}
+              className={`w-10 h-6 rounded-full p-0.5 transition-colors ${rule?.is_active ? 'bg-forest' : 'bg-border-strong'}`}
+            >
+              <span className={`block w-5 h-5 bg-white rounded-full shadow transition-transform ${rule?.is_active ? 'translate-x-4' : 'translate-x-0'}`} />
+            </button>
+          </label>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="py-8 flex items-center justify-center text-ink-soft"><Loader2 size={18} className="animate-spin text-saffron mr-2" /> Loading rule…</div>
+      ) : rule ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label className="space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Earn rate</span>
+            <input
+              type="number"
+              step="0.0001"
+              min="0"
+              value={rule.earn_rate as string | number | ''}
+              onChange={(e) => setField('earn_rate', e.target.value === '' ? 0 : Number(e.target.value))}
+              className="h-10 w-full rounded-xl border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
+            />
+            <p className="text-[11px] text-ink-soft">Points per Rs spent</p>
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Redeem rate</span>
+            <input
+              type="number"
+              step="0.0001"
+              min="0"
+              value={rule.redeem_rate as string | number | ''}
+              onChange={(e) => setField('redeem_rate', e.target.value === '' ? 0 : Number(e.target.value))}
+              className="h-10 w-full rounded-xl border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
+            />
+            <p className="text-[11px] text-ink-soft">Rs off per point</p>
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Minimum points</span>
+            <input
+              type="number"
+              min="0"
+              value={rule.minimum_points}
+              onChange={(e) => setField('minimum_points', e.target.value === '' ? 0 : Number(e.target.value))}
+              className="h-10 w-full rounded-xl border border-border bg-paper px-3 text-sm outline-none focus:border-saffron"
+            />
+            <p className="text-[11px] text-ink-soft">Minimum balance to redeem</p>
+          </label>
+          <div className="md:col-span-3 flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs text-ink-soft">
+              {success ? 'Saved.' : 'Simple rule: set the earn and redeem math, then save.'}
+            </div>
+            <button
+              onClick={save}
+              disabled={saving}
+              className="h-10 px-4 rounded-xl bg-saffron text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
+            </button>
+          </div>
+          {error && <p className="md:col-span-3 text-sm text-crimson">{error}</p>}
+          {!error && success && <p className="md:col-span-3 text-sm text-forest">Loyalty rule saved successfully.</p>}
+        </div>
+      ) : (
+        <p className="text-sm text-crimson">Could not load loyalty rule.</p>
+      )}
+    </div>
   );
 }
 
@@ -557,7 +696,7 @@ function CustomersContent() {
                   </div>
                 </div>
                 <div className="p-5 space-y-4">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
                     <div className="rounded-2xl bg-paper-dark p-4">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">Total Visits</p>
                       <p className="font-fraunces text-2xl font-bold text-ink mt-1">{visitAnalytics ? shortNumber(visitAnalytics.total_visits) : '—'}</p>
