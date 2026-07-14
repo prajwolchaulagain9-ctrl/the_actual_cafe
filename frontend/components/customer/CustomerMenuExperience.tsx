@@ -452,7 +452,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               <Flame size={16} className="text-orange-500 shrink-0" />
               <h2 className="font-fraunces text-base font-bold text-ink">{theme.specials_title}</h2>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
+            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none">
               {data.items.filter(isActiveSpecial).map((item) => {
                 const cartItem = items.find((row) => row.id === item.id);
                 const qty = cartItem?.qty || 0;
@@ -474,16 +474,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                           {hasSpecialDiscount(item) && <span className="text-[10px] text-ink-soft line-through">Rs. {Math.round(Number(item.price) / 10) * 10}</span>}
                         </div>
                         {qty === 0 ? (
-                          <button onClick={() => addItem(mapped)} className="h-8 w-8 rounded-lg bg-saffron text-white flex items-center justify-center" style={primaryButtonStyle} aria-label={`Add ${mapped.name}`}>
+                          <button onClick={() => addItem(mapped)} className="h-9 w-9 rounded-lg bg-saffron text-white flex items-center justify-center transition-transform active:scale-95" style={primaryButtonStyle} aria-label={`Add ${mapped.name}`}>
                             <Plus size={14} />
                           </button>
                         ) : (
                           <div className="flex items-center gap-1 bg-saffron-light rounded-lg p-0.5">
-                            <button onClick={() => qty <= 1 ? removeItem(mapped.id) : updateQty(mapped.id, qty - 1)} className="h-7 w-7 bg-paper rounded-md flex items-center justify-center" aria-label={`Remove ${mapped.name}`}>
+                            <button onClick={() => qty <= 1 ? removeItem(mapped.id) : updateQty(mapped.id, qty - 1)} className="h-8 w-8 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Remove ${mapped.name}`}>
                               <Minus size={12} />
                             </button>
                             <span className="w-5 text-center text-xs font-bold text-saffron-dark">{qty}</span>
-                            <button onClick={() => addItem(mapped)} className="h-7 w-7 bg-paper rounded-md flex items-center justify-center" aria-label={`Add ${mapped.name}`}>
+                            <button onClick={() => addItem(mapped)} className="h-8 w-8 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${mapped.name}`}>
                               <Plus size={12} />
                             </button>
                           </div>
@@ -498,7 +498,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         )}
 
         {showCategoryTabs && (
-          <div className="flex gap-2 overflow-x-auto pb-3 mb-4">
+          <div className="flex gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none">
             {['All', 'Favorites', ...data.categories.map((category) => category.name_en)].map((category) => (
               <button
                 key={category}
@@ -549,16 +549,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       )}
                     </div>
                     {qty === 0 ? (
-                      <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center" style={primaryButtonStyle} aria-label={`Add ${item.name}`}>
+                      <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center transition-transform active:scale-95" style={primaryButtonStyle} aria-label={`Add ${item.name}`}>
                         <Plus size={18} />
                       </button>
                     ) : (
                       <div className="flex items-center gap-2 bg-saffron-light rounded-lg p-1">
-                        <button onClick={() => qty <= 1 ? removeItem(item.id) : updateQty(item.id, qty - 1)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center" aria-label={`Remove ${item.name}`}>
+                        <button onClick={() => qty <= 1 ? removeItem(item.id) : updateQty(item.id, qty - 1)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Remove ${item.name}`}>
                           <Minus size={16} />
                         </button>
                         <span className="w-6 text-center font-bold text-saffron-dark">{qty}</span>
-                        <button onClick={() => addItem(item)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center" aria-label={`Add ${item.name}`}>
+                        <button onClick={() => addItem(item)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${item.name}`}>
                           <Plus size={16} />
                         </button>
                       </div>
@@ -720,7 +720,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                           {couponsLoading && <span className="text-[11px] text-ink-soft">Loading…</span>}
                         </div>
                         {eligibleCoupons.length > 0 ? (
-                          <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
                             {eligibleCoupons.map((coupon) => (
                               <button
                                 key={coupon.id}
@@ -776,7 +776,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   {orderError && <p className="mt-3 text-sm text-crimson">{orderError}</p>}
                   <div className="mt-3 flex gap-3">
                     <button onClick={() => setCheckoutOpen(false)} className="min-h-12 flex-1 rounded-lg border border-border font-semibold">Cancel</button>
-                    <button onClick={placeOrder} disabled={placing} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60" style={primaryButtonStyle}>
+                    <button onClick={placeOrder} disabled={placing} className="min-h-12 flex-1 rounded-lg bg-saffron text-white font-semibold disabled:opacity-60 transition-transform active:scale-[0.98]" style={primaryButtonStyle}>
                       {placing ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Place order'}
                     </button>
                   </div>

@@ -5,6 +5,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Mobile utilities ───────────────────────────────────────────── */
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* Prevent iOS Safari zoom-on-focus by keeping form controls at 16px on phones */
+@layer base {
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
 /* ── Base ──────────────────────────────────────────────────────────── */
 html {
   scroll-behavior: smooth;

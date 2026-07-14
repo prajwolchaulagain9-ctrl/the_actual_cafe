@@ -137,7 +137,7 @@ export default function CustomerLoyaltyPage() {
               <button
                 onClick={handleRedeem}
                 disabled={redeeming}
-                className="w-full h-12 rounded-xl bg-saffron hover:bg-saffron-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full h-12 rounded-xl bg-saffron hover:bg-saffron-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50"
               >
                 {redeeming ? <Loader2 size={18} className="animate-spin" /> : <><Ticket size={16} /> Get Coupon</>}
               </button>
@@ -188,7 +188,7 @@ export default function CustomerLoyaltyPage() {
                       <button
                         onClick={() => copyCode(coupon.code)}
                         aria-label="Copy coupon code"
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                        className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                           copiedCode === coupon.code
                             ? 'bg-forest-light text-forest'
                             : 'bg-paper-dark text-ink-soft hover:bg-saffron-light hover:text-saffron'
