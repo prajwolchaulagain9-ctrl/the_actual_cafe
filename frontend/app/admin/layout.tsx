@@ -8,40 +8,39 @@ import { logoutRouteForRole } from '@/lib/routes';
 import PlanBanner from '@/components/shared/PlanBanner';
 import { BrandLogo } from '@/components/shared';
 import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
-import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
 
 const navSections = [
   {
     label: 'Operations',
     items: [
-      { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard', feature: 'analytics_basic' },
-      { label: 'Menu', icon: FileText, path: '/admin/menu', feature: 'menu' },
-      { label: 'Tables & QR', icon: QrCode, path: '/admin/tables', feature: 'tables' },
-      { label: 'Inventory', icon: Package, path: '/admin/inventory', feature: 'inventory' },
+      { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
+      { label: 'Menu', icon: FileText, path: '/admin/menu' },
+      { label: 'Tables & QR', icon: QrCode, path: '/admin/tables' },
+      { label: 'Inventory', icon: Package, path: '/admin/inventory' },
     ],
   },
   {
     label: 'Guests',
     items: [
-      { label: 'Customers', icon: Users, path: '/admin/customers', feature: 'customers' },
-      { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews', feature: 'reviews' },
-      { label: 'Loyalty', icon: Gift, path: '/admin/loyalty', feature: 'loyalty' },
-      { label: 'Streaks', icon: Flame, path: '/admin/streaks', feature: 'streaks' },
-      { label: 'Coupons', icon: Ticket, path: '/admin/coupons', feature: 'coupons' },
+      { label: 'Customers', icon: Users, path: '/admin/customers' },
+      { label: 'Reviews', icon: MessageSquare, path: '/admin/reviews' },
+      { label: 'Loyalty', icon: Gift, path: '/admin/loyalty' },
+      { label: 'Streaks', icon: Flame, path: '/admin/streaks' },
+      { label: 'Coupons', icon: Ticket, path: '/admin/coupons' },
     ],
   },
   {
     label: 'Settings',
     items: [
-      { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes', feature: 'menu' },
-      { label: 'Staff', icon: UserCog, path: '/admin/staff', feature: 'staff' },
+      { label: 'Cafe Profile', icon: Building2, path: '/admin/cafes' },
+      { label: 'Staff', icon: UserCog, path: '/admin/staff' },
       { label: 'Change Password', icon: Lock, path: '/admin/security' },
     ],
   },
   {
     label: 'Staff Area',
     items: [
-      { label: 'Staff Dashboard', icon: Store, path: '/staff/dashboard', feature: 'menu' },
+      { label: 'Staff Dashboard', icon: Store, path: '/staff/dashboard' },
     ],
   },
 ];
@@ -52,7 +51,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuthStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [plan, setPlan] = useState<Pick<CafeProfile, 'plan_tier' | 'plan_expires_at' | 'days_remaining'> | null>(null);
-  const [upgradeModal, setUpgradeModal] = useState<{ label: string; tier: string } | null>(null);
 
   useEffect(() => {
     getCafeProfile()
@@ -84,8 +82,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     </div>
   );
 
-  const planTier = plan?.plan_tier ?? 'trial';
-
   const NavLinks = () => (
     <>
       <nav className="flex-1 py-4 px-3 flex flex-col gap-4 overflow-auto">
@@ -93,29 +89,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div key={section.label}>
             <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60 px-3 mb-1.5">{section.label}</p>
             <div className="flex flex-col gap-0.5">
-              {section.items.map((item) => {
-                const locked = item.feature ? !canUseFeature(planTier, item.feature) : false;
-                if (locked) {
-                  const needsTier = item.feature ? UPGRADE_TIER[item.feature] : undefined;
-                  return (
-                    <button key={item.label} title={`Upgrade to ${TIER_LABELS[needsTier ?? 'growth']} to unlock`}
-                      onClick={() => { setUpgradeModal({ label: item.label, tier: needsTier ?? 'growth' }); setMobileNavOpen(false); }}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft/50 hover:text-ink-soft hover:bg-paper-dark/70 select-none w-full text-left transition-colors">
-                      <item.icon size={16} className="shrink-0" />
-                      <span className="flex-1 text-sm font-semibold">{item.label}</span>
-                      <span className="text-[9px] font-bold uppercase tracking-wide bg-saffron/15 text-saffron border border-saffron/25 px-1.5 py-0.5 rounded shrink-0">
-                        {TIER_LABELS[needsTier ?? 'growth']}
-                      </span>
-                    </button>
-                  );
-                }
-                return (
-                  <button key={item.label} onClick={() => handleNavClick(item.path)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-semibold w-full text-left ${pathname.includes(item.path) ? 'bg-forest text-white shadow-sm' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'}`}>
-                    <item.icon size={16} className="shrink-0" />{item.label}
-                  </button>
-                );
-              })}
+              {section.items.map((item) => (
+                <button key={item.label} onClick={() => handleNavClick(item.path)}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-sm font-semibold w-full text-left ${pathname.includes(item.path) ? 'bg-forest text-white shadow-sm' : 'text-ink-soft hover:bg-paper-dark hover:text-ink'}`}>
+                  <item.icon size={16} className="shrink-0" />{item.label}
+                </button>
+              ))}
             </div>
           </div>
         ))}
@@ -164,25 +143,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {plan && <PlanBanner daysRemaining={plan.days_remaining} tier={plan.plan_tier} expiresAt={plan.plan_expires_at} />}
         {children}
       </main>
-
-      {upgradeModal && (
-        <div className="fixed inset-0 z-[100] bg-overlay flex items-end md:items-center justify-center p-4" onClick={(event) => { if (event.target === event.currentTarget) setUpgradeModal(null); }}>
-          <div className="w-full max-w-sm bg-paper rounded-2xl border border-border shadow-2xl p-5">
-            <h2 className="font-fraunces text-xl font-bold text-ink">Feature locked</h2>
-            <p className="mt-2 text-sm text-ink-soft">
-              {upgradeModal.label} requires the <span className="font-bold text-saffron">{TIER_LABELS[upgradeModal.tier] ?? upgradeModal.tier}</span> plan. Contact Swad Link support to unlock it for this cafe.
-            </p>
-            <div className="mt-5 flex gap-3">
-              <button onClick={() => setUpgradeModal(null)} className="flex-1 h-11 rounded-xl border border-border text-sm font-semibold text-ink hover:bg-paper-dark transition-colors">
-                Close
-              </button>
-              <button onClick={() => window.open('mailto:hello@swadlink.com?subject=Plan Upgrade Request', '_blank')} className="flex-1 h-11 rounded-xl bg-saffron text-white text-sm font-bold hover:bg-saffron-dark transition-colors">
-                Contact Support
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

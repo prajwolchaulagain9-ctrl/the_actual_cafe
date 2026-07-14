@@ -174,7 +174,8 @@ async def login(
             )
 
     csrf_token = create_csrf_token()
-    access_token, _ = create_access_token(user, csrf_token, settings)
+    access_expire = settings.staff_access_token_expire_minutes if user.role != UserRole.customer else settings.access_token_expire_minutes
+    access_token, _ = create_access_token(user, csrf_token, settings, expire_minutes=access_expire)
     refresh_token, refresh_jti = create_refresh_token(user, settings)
     await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
 
@@ -198,7 +199,7 @@ async def login(
         new_value={"last_login_at": user.last_login_at.isoformat(), "previous_login_at": previous_login.isoformat() if previous_login else None},
     )
     await db.commit()
-    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings, access_expire_minutes=access_expire)
     return AuthMessageResponse(message=f"Welcome back, {user.name}")
 
 
@@ -233,7 +234,7 @@ async def staff_login(
         raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": "Invalid staff ID or password."})
 
     csrf_token = create_csrf_token()
-    access_token, _ = create_access_token(user, csrf_token, settings)
+    access_token, _ = create_access_token(user, csrf_token, settings, expire_minutes=settings.staff_access_token_expire_minutes)
     refresh_token, refresh_jti = create_refresh_token(user, settings)
     await store_refresh_token(redis, user.id, refresh_jti, refresh_token, settings)
 
@@ -250,7 +251,7 @@ async def staff_login(
         new_value={"last_login_at": user.last_login_at.isoformat(), "previous_login_at": previous_login.isoformat() if previous_login else None},
     )
     await db.commit()
-    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings)
+    set_auth_cookies(response, access_token=access_token, refresh_token=refresh_token, csrf_token=csrf_token, settings=settings, access_expire_minutes=settings.staff_access_token_expire_minutes)
     return AuthMessageResponse(message=f"Welcome, {user.name}")
 
 

@@ -527,7 +527,7 @@ async def recharge_cafe(
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Provide at least a tier or days > 0."})
     tier = payload.tier.lower().strip() if payload.tier else None
     if tier and tier not in PLAN_TIERS:
-        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Tier must be trial, starter, growth, or business."})
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Tier must be 'trial' or 'subscribed'."})
 
     cafe = await db.get(Cafe, cafe_id)
     if not cafe:

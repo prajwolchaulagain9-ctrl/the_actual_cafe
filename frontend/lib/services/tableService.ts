@@ -8,6 +8,8 @@ export interface Table {
   status: string;
   qr_token: string;
   qr_code_url: string | null;
+  assigned_staff_id: string | null;
+  assigned_staff_name: string | null;
 }
 
 export interface TablePayload {
@@ -28,5 +30,10 @@ export async function createTable(payload: TablePayload): Promise<Table> {
 
 export async function updateTable(id: string, payload: Partial<TablePayload>): Promise<Table> {
   const res = await api.put(`/tables/${id}`, payload);
+  return res.data;
+}
+
+export async function assignTableStaff(tableId: string, staffId: string | null): Promise<Table> {
+  const res = await api.patch(`/tables/${tableId}/assign-staff`, { staff_id: staffId });
   return res.data;
 }

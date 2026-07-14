@@ -156,23 +156,23 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.5, type: 'spring' }}
-          className="relative w-24 h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-3xl flex items-center justify-center mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
+          className="relative w-16 h-16 sm:w-24 sm:h-24 bg-gradient-to-br from-saffron-light to-saffron rounded-2xl sm:rounded-3xl flex items-center justify-center mb-3 sm:mb-5 shadow-[0_8px_30px_#92400E4D] overflow-hidden border border-white/20 rotate-3 hover:rotate-0 transition-transform duration-300"
         >
           {cafeLogoUrl ? (
-            <Image src={cafeLogoUrl} alt={cafeName || 'Cafe Logo'} fill sizes="96px" className="object-cover" />
+            <Image src={cafeLogoUrl} alt={cafeName || 'Cafe Logo'} fill sizes="(max-width: 640px) 64px, 96px" className="object-cover" />
           ) : (
-            <span className="text-white font-fraunces text-3xl font-bold tracking-tight">
-              {cafeName ? cafeName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'SL'}
+            <span className="text-white font-fraunces text-xl sm:text-3xl font-bold tracking-tight">
+              {cafeName ? cafeName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'CP'}
             </span>
           )}
         </motion.div>
-        <motion.h1 
+        <motion.h1
           initial={{ y: 10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="font-fraunces text-[32px] text-ink font-bold tracking-tight"
+          className="font-fraunces text-2xl sm:text-[32px] text-ink font-bold tracking-tight"
         >
-          {cafeName || 'Swad Link'}
+          {cafeName || 'Welcome'}
         </motion.h1>
       </div>
 

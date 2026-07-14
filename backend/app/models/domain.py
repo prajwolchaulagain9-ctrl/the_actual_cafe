@@ -117,8 +117,9 @@ class AuditStatus(str, enum.Enum):
 
 
 class NotificationRecipientRole(str, enum.Enum):
-    waiter = "waiter"
-    kitchen_staff = "kitchen_staff"
+    staff = "staff"
+    waiter = "waiter"        # kept for DB compatibility with existing rows
+    kitchen_staff = "kitchen_staff"  # kept for DB compatibility with existing rows
     customer = "customer"
 
 
@@ -328,7 +329,10 @@ class Table(Base):
     )
     qr_token: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, index=True)
     qr_code_url: Mapped[str | None] = mapped_column(String(500))
+    assigned_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+
+    assigned_staff: Mapped["User | None"] = relationship(foreign_keys=[assigned_staff_id])
 
     __table_args__ = (
         CheckConstraint("capacity > 0", name="ck_tables_capacity_positive"),

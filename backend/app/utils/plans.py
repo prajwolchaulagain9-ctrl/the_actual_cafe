@@ -7,19 +7,23 @@ from app.core.security import utc_now
 from app.models.domain import Cafe
 
 TRIAL_DAYS = 14
-PLAN_TIERS = {"trial", "starter", "growth", "business"}
+PLAN_TIERS = {"trial", "subscribed"}
 
-# Features available per tier. 'trial' gets Growth-level access for 14 days.
+FULL_FEATURES: set[str] = {
+    "menu", "qr", "analytics_basic", "tables", "orders", "pos", "reviews",
+    "staff", "customers", "inventory", "loyalty", "streaks", "coupons",
+    "reports", "customer_theme", "expenses",
+}
+
 TIER_FEATURES: dict[str, set[str]] = {
-    "starter":  {"menu", "qr", "analytics_basic", "reports", "staff", "pos"},
-    "growth":   {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "reports"},
-    "business": {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "inventory", "loyalty", "streaks", "coupons", "reports", "customer_theme", "expenses"},
-    "trial":    {"menu", "qr", "analytics_basic", "tables", "orders", "kitchen", "pos", "reviews", "staff", "customers", "inventory", "loyalty", "streaks", "coupons", "reports", "customer_theme", "expenses"},
+    "trial": FULL_FEATURES,
+    "subscribed": FULL_FEATURES,
 }
 
 
 def can_use_feature(tier: str, feature: str) -> bool:
-    return feature in TIER_FEATURES.get(tier, TIER_FEATURES["trial"])
+    # All tiers (including legacy starter/growth/business) get full access
+    return True
 
 
 

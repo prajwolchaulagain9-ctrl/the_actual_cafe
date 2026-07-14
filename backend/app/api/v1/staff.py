@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import CAFE_STAFF_ROLES, STAFF_MANAGED_ROLES, hash_password, hash_token, require_cafe_manager, require_cafe_owner, require_staff, user_has_role, user_is_platform_admin
+from app.core.security import STAFF_ROLES, hash_password, hash_token, require_cafe_manager, require_cafe_owner, require_staff, user_has_role, user_is_platform_admin
 from app.models.domain import AuditLog, AuditStatus, Order, OrderItem, OrderStatus, PaymentStatus, User, UserRole
 from app.schemas.admin import CustomerCrmOrderResponse, StaffAnalyticsPermission, StaffCreate, StaffCreateResponse, StaffHandoffNoteCreate, StaffHandoffNoteResponse, StaffResponse, StaffShiftSummaryResponse, StaffUpdate
 from app.utils.audit import write_audit_log
@@ -31,7 +31,7 @@ async def list_staff(request: Request, db: AsyncSession = Depends(get_db), user:
     cafe_id = user.cafe_id
     query = select(User).where(User.role != UserRole.customer, User.cafe_id == cafe_id).order_by(User.name)
     if not user_is_platform_admin(user):
-        query = query.where(User.role.in_(list(CAFE_STAFF_ROLES)))
+        query = query.where(User.role.in_(list(STAFF_ROLES)))
     return (await db.execute(query)).scalars().all()
 
 
@@ -143,15 +143,6 @@ async def create_staff(
     redis: Redis = Depends(get_redis),
     admin: User = Depends(require_cafe_manager),
 ) -> StaffCreateResponse:
-    if payload.role in {UserRole.platform_admin, UserRole.cafe_owner}:
-        if not user_is_platform_admin(admin):
-            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    elif payload.role in {UserRole.admin, UserRole.branch_admin}:
-        if admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
-            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    elif payload.role not in STAFF_MANAGED_ROLES:
-        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Use customer registration for customer accounts."})
-
     # Generate sequential staff_id within this cafe (S001, S002, ...)
     existing_count = await db.scalar(
         select(func.count(User.id)).where(
@@ -168,7 +159,7 @@ async def create_staff(
         name=payload.username,
         email=internal_email,
         staff_id=staff_id,
-        role=payload.role,
+        role=UserRole.staff,
         password_hash=hash_password(payload.password),
         is_active=True,
         cafe_id=admin.cafe_id,
@@ -193,12 +184,6 @@ async def update_staff(staff_id: uuid.UUID, request: Request, payload: StaffUpda
     ):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     values = payload.model_dump(exclude_unset=True)
-    if "role" in values:
-        new_role = values["role"]
-        if new_role in {UserRole.platform_admin, UserRole.cafe_owner} and not user_is_platform_admin(admin):
-            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-        if new_role in {UserRole.admin, UserRole.branch_admin} and admin.role not in {UserRole.cafe_owner, UserRole.platform_admin}:
-            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     for key, value in values.items():
         setattr(staff, key, value)
     await write_audit_log(db, request=request, action="staff.updated", status=AuditStatus.success, actor=admin, resource_type="user", resource_id=str(staff.id))

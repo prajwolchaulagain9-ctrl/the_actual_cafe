@@ -5,32 +5,27 @@ import { ChevronLeft, CheckCircle2, Clock, Loader2, Bell, MessageSquare } from '
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { io } from 'socket.io-client';
-import { EmptyState, PriceTag, StatusBadge, Toast, type ToastType } from '@/components/shared';
+import { EmptyState, PriceTag, Toast, type ToastType } from '@/components/shared';
 import { getExistingGuestSessionId, getQrContext } from '@/lib/customerSession';
 import { createReview } from '@/lib/services/reviewService';
 import { getMe } from '@/lib/services/authService';
-import { getMyOrder, getGuestOrder, callWaiter, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
+import { getMyOrder, getGuestOrder, callWaiter, type OrderResponse } from '@/lib/services/orderService';
 import { useCartStore } from '@/store/cartStore';
 import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider';
 
+// Simplified 3-stage flow: placed → ready → done
 const stages = [
-  { id: 'pending', label: 'Order Placed', icon: CheckCircle2 },
-  { id: 'confirmed', label: 'Confirmed', icon: CheckCircle2 },
-  { id: 'preparing', label: 'Being Prepared', icon: Loader2 },
-  { id: 'ready', label: 'Ready to Serve', icon: Clock },
-  { id: 'served', label: 'Served', icon: CheckCircle2 },
+  { id: 'pending',   label: 'Order Placed',   detail: 'Your order is with the kitchen.' },
+  { id: 'ready',     label: 'Food is Ready',   detail: 'Your order is ready — waiter is on the way.' },
+  { id: 'completed', label: 'Enjoy your meal', detail: 'Thank you for dining with us!' },
 ];
 
-const stageByStatus: Record<OrderStatus, number> = {
-  pending: 0,
-  confirmed: 1,
-  preparing: 2,
-  ready: 3,
-  served: 4,
-  billed: 4,
-  completed: 4,
-  cancelled: 0,
-};
+function stageIndex(status: string): number {
+  if (['pending', 'confirmed', 'preparing'].includes(status)) return 0;
+  if (['ready', 'served', 'billed'].includes(status)) return 1;
+  if (status === 'completed') return 2;
+  return 0;
+}
 
 function extractReviewError(error: unknown): { message: string; code?: string } {
   const detail = (error as { response?: { data?: { detail?: string | { message?: string; code?: string } } } })?.response?.data?.detail;
@@ -71,18 +66,18 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         setOrder(row);
         setContext({ tableId: row.table_id });
         setLastOrderId(row.id);
-        const stage = stageByStatus[row.status] ?? 0;
+        const stage = stageIndex(row.status);
         setActiveStage(stage);
         hasLoadedOrderRef.current = true;
-        if (stage >= 4 && !didConfettiRef.current) {
+        if (stage >= 2 && !didConfettiRef.current) {
           didConfettiRef.current = true;
-          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#92400E', '#B45309', '#15803D'] });
+          confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ['#92400E', '#B45309', '#15803D'] });
         }
       })
       .catch((err: unknown) => {
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (!hasLoadedOrderRef.current) {
-          setError(status === 404 ? 'This order could not be found.' : 'We could not load this order. Please sign in or use the same browser that placed the QR order.');
+          setError(status === 404 ? 'This order could not be found.' : 'We could not load this order.');
         }
       })
       .finally(() => setLoading(false));
@@ -95,9 +90,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
       .finally(() => setAuthChecked(true));
   }, []);
 
-  useEffect(() => {
-    loadOrder();
-  }, [loadOrder]);
+  useEffect(() => { loadOrder(); }, [loadOrder]);
 
   useEffect(() => {
     if (!authChecked) return;
@@ -114,17 +107,13 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         : undefined,
     });
     socket.on('order:status', (event: { order_id?: string | null }) => {
-      if (!event.order_id || event.order_id === params.id) {
-        loadOrder();
-      }
+      if (!event.order_id || event.order_id === params.id) loadOrder();
     });
-    return () => {
-      socket.disconnect();
-    };
+    return () => { socket.disconnect(); };
   }, [authChecked, isLoggedInCustomer, loadOrder, params.id]);
 
   useEffect(() => {
-    const interval = setInterval(loadOrder, 15_000);
+    const interval = setInterval(loadOrder, 30_000);
     return () => clearInterval(interval);
   }, [loadOrder]);
 
@@ -141,7 +130,7 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     try {
       await callWaiter(params.id, isLoggedInCustomer ? undefined : getExistingGuestSessionId() || undefined);
       setCallCooldown(120);
-      setToast({ msg: 'Waiter notified. Someone will be with you shortly.', type: 'success' });
+      setToast({ msg: 'Waiter notified — someone will be with you shortly.', type: 'success' });
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 429) {
@@ -155,24 +144,17 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     }
   };
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
   const submitReview = async () => {
     if (!order || !reviewText.trim() || !isLoggedInCustomer || reviewing || order.review_id) return;
     setReviewing(true);
     try {
       const review = await createReview({ order_id: order.id, rating: reviewRating, comment: reviewText.trim() });
-      setOrder((current) => current ? { ...current, review_id: review.id } : current);
-      setReviewText('');
-      setToast({ msg: 'Review submitted. Thank you.', type: 'success' });
+      setOrder((cur) => cur ? { ...cur, review_id: review.id } : cur);
+      setToast({ msg: 'Review submitted — thank you!', type: 'success' });
     } catch (err: unknown) {
       const { message, code } = extractReviewError(err);
       if (code === 'REVIEW_EXISTS') {
-        setOrder((current) => current ? { ...current, review_id: current.review_id || 'existing' } : current);
+        setOrder((cur) => cur ? { ...cur, review_id: cur.review_id || 'existing' } : cur);
         setToast({ msg: 'Review already submitted for this order.', type: 'info' });
       } else {
         setToast({ msg: message, type: 'error' });
@@ -182,220 +164,153 @@ export default function TrackPage({ params }: { params: { id: string } }) {
     }
   };
 
+  const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+
   if (!loading && error && !order) {
     return (
       <div className="min-h-full bg-paper p-6">
-        <EmptyState icon="SL" title="Order unavailable" subtitle={error} actionLabel="Choose a cafe" onAction={() => router.push('/customer/dashboard#cafes')} />
+        <EmptyState icon="SL" title="Order unavailable" subtitle={error} actionLabel="Go back" onAction={() => router.back()} />
       </div>
     );
   }
 
+  const isCancelled = order?.status === 'cancelled';
+  const isDone = activeStage >= 2;
+
   return (
     <div className="flex flex-col min-h-full pb-24" style={themeStyle}>
-      <div className="h-14 px-4 flex items-center border-b backdrop-blur-md sticky top-0 z-30" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
+      {/* Header */}
+      <div className="h-14 px-4 flex items-center border-b sticky top-0 z-30 backdrop-blur-md" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
         <button onClick={() => router.back()} className="p-2 -ml-2" style={{ color: 'var(--customer-muted)' }}>
           <ChevronLeft size={24} />
         </button>
         <h1 className="font-fraunces text-xl font-semibold ml-2" style={{ color: 'var(--customer-text)' }}>
-          Order #{params.id.slice(0, 8)}
+          Your Order
         </h1>
-        {!loading && (
-          <span className="ml-auto text-xs" style={{ color: 'var(--customer-muted)' }}>Live updates every 15s</span>
+        {order?.table_name && (
+          <span className="ml-auto text-xs px-2.5 py-1 rounded-full bg-paper-dark text-ink-soft font-medium">{order.table_name}</span>
         )}
       </div>
 
-      <div className="p-6">
-        <div className="mb-4 rounded-2xl border p-4" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-wide" style={{ color: 'var(--customer-muted)' }}>Tracking</p>
-              <h2 className="text-lg font-semibold" style={{ color: 'var(--customer-text)' }}>Order #{params.id.slice(0, 8)}</h2>
-              {order?.table_name && (
-                <p className="text-sm mt-0.5" style={{ color: 'var(--customer-muted)' }}>Table: {order.table_name}</p>
-              )}
-            </div>
-            <StatusBadge status={order?.status || 'pending'} />
-          </div>
-          {loading && (
-            <p className="mt-2 text-sm text-ink-soft flex items-center gap-1.5">
-              <Loader2 size={14} className="animate-spin" /> Loading live order details...
-            </p>
-          )}
-        </div>
-
-        <div className="bg-paper rounded-2xl shadow-sm border border-border p-6 mb-6">
-          <div className="relative pl-6">
-            <div className="absolute left-3 top-2 bottom-6 w-0.5 bg-border-strong" />
-
-            {stages.map((stage, idx) => {
-              const isActive = idx === activeStage;
-              const isPast = idx < activeStage;
-
-              let colorClass = 'text-ink-soft bg-paper-dark border-border';
-              if (isPast) colorClass = 'text-forest bg-forest-light border-forest';
-              if (isActive) colorClass = 'text-saffron bg-saffron-light border-saffron';
-
-              return (
-                <div key={stage.id} className="relative mb-8 last:mb-0">
-                  <div className={`absolute -left-[35px] w-6 h-6 rounded-full border-2 flex items-center justify-center bg-paper z-10 ${colorClass}`}>
-                    {isActive && stage.id === 'preparing' ? (
-                      <stage.icon size={12} className="animate-spin text-saffron" />
-                    ) : (
-                      isPast ? <CheckCircle2 size={12} className="text-forest" /> : <div className="w-1.5 h-1.5 rounded-full bg-current" />
+      <div className="max-w-lg mx-auto w-full p-4 flex flex-col gap-4">
+        {/* Stage tracker */}
+        {!isCancelled && (
+          <div className="bg-paper rounded-2xl border border-border p-5">
+            <div className="relative pl-7">
+              <div className="absolute left-3 top-3 bottom-3 w-0.5 bg-border" />
+              {stages.map((stage, idx) => {
+                const isPast = idx < activeStage;
+                const isActive = idx === activeStage;
+                return (
+                  <div key={stage.id} className="relative mb-6 last:mb-0">
+                    <div className={`absolute -left-[28px] w-5 h-5 rounded-full border-2 flex items-center justify-center bg-paper z-10 ${
+                      isPast ? 'border-forest bg-forest-light' : isActive ? 'border-saffron bg-saffron-light' : 'border-border'
+                    }`}>
+                      {isPast ? <CheckCircle2 size={11} className="text-forest" /> : isActive ? <div className="w-1.5 h-1.5 rounded-full bg-saffron" /> : <div className="w-1.5 h-1.5 rounded-full bg-border-strong" />}
+                    </div>
+                    {isActive && (
+                      <motion.div layoutId="pulse" className="absolute -left-[28px] w-5 h-5 rounded-full bg-saffron opacity-20 animate-ping z-0" />
+                    )}
+                    <p className={`font-semibold ${isActive ? 'text-saffron' : isPast ? 'text-forest' : 'text-ink-soft'}`}>
+                      {stage.label}
+                    </p>
+                    {isActive && (
+                      <p className="text-xs text-ink-soft mt-0.5">{stage.detail}</p>
                     )}
                   </div>
-
-                  {isActive && (
-                    <motion.div
-                      layoutId="pulse"
-                      className="absolute -left-[35px] w-6 h-6 rounded-full bg-saffron opacity-20 animate-ping z-0"
-                    />
-                  )}
-
-                  <h3 className={`font-semibold ${isActive ? 'text-saffron text-lg' : isPast ? 'text-forest text-base' : 'text-ink-soft text-base'}`}>
-                    {stage.label}
-                  </h3>
-                  {isActive && stage.id === 'preparing' && (
-                    <p className="text-sm text-ink-soft mt-1">Kitchen is preparing your order…</p>
-                  )}
-                  {isActive && stage.id === 'ready' && (
-                    <p className="text-sm text-forest mt-1">Your order is ready. The waiter is bringing it.</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <h2 className="font-fraunces text-lg font-semibold text-ink mb-3">Your Items</h2>
-        <div className="flex flex-col gap-3 mb-8">
-          {(order?.items.length ? order.items : null)?.map((item) => (
-            <div key={item.id} className="bg-paper rounded-xl shadow-sm border border-border p-3 flex justify-between items-center gap-3">
-              <div className="flex gap-3 items-center min-w-0">
-                <span className="font-bold text-ink">{item.quantity}x</span>
-                <span className="font-medium text-ink truncate">
-                  {item.name_en || `Item #${item.menu_item_id.slice(0, 8)}`}
-                </span>
-              </div>
-              <StatusBadge status={item.status === 'served' ? 'served' : activeStage >= 3 ? 'ready' : 'preparing'} />
-            </div>
-          )) || (
-            loading ? (
-              <div className="bg-paper rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
-                Loading items…
-              </div>
-            ) : (
-              <div className="bg-paper rounded-xl border border-border p-4 text-sm text-ink-soft text-center">
-                No items found for this order.
-              </div>
-            )
-          )}
-        </div>
-
-        {order && customerFeatures.loyalty && (
-          <div className="bg-paper rounded-2xl shadow-sm border border-border p-4 mb-8">
-            <div className="mb-3 rounded-2xl bg-forest-light px-3 py-2.5 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-forest/70">Loyalty earned</p>
-                <p className="text-sm font-bold text-forest">+{order.loyalty_points_earned} points</p>
-              </div>
-              {order.review_id && (
-                <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-forest">Reviewed</span>
-              )}
-            </div>
-            <div className="flex justify-between text-sm text-ink-soft">
-              <span>Subtotal</span>
-              <PriceTag amount={Number(order.subtotal)} />
-            </div>
-            <div className="flex justify-between text-sm text-ink-soft mt-2">
-              <span>VAT (13%)</span>
-              <PriceTag amount={Number(order.vat_amount)} />
-            </div>
-            {Number(order.loyalty_discount_amount) > 0 && (
-              <div className="flex justify-between text-sm text-forest mt-2">
-                <span>Loyalty discount</span>
-                <span>-<PriceTag amount={Number(order.loyalty_discount_amount)} /></span>
-              </div>
-            )}
-            <div className="border-t border-border mt-3 pt-3 flex justify-between items-end">
-              <span className="font-semibold text-ink">Total</span>
-              <PriceTag amount={Number(order.grand_total)} size="lg" />
+                );
+              })}
             </div>
           </div>
         )}
 
-        {order?.status !== 'billed' && order?.status !== 'cancelled' && (
-          <div className="bg-turmeric-light rounded-2xl p-5 border border-turmeric/30 flex flex-col items-center text-center mb-6">
-            <Bell size={28} className="text-turmeric mb-2" />
-            <h3 className="font-semibold text-ink mb-1">Need something?</h3>
-            <p className="text-sm text-ink-soft mb-4">Request napkins, water, or the bill. The waiter will be notified instantly.</p>
+        {isCancelled && (
+          <div className="bg-crimson-light border border-crimson/20 rounded-2xl p-4 text-center">
+            <p className="font-semibold text-crimson">Order Cancelled</p>
+            <p className="text-xs text-ink-soft mt-1">Please speak with staff if you have questions.</p>
+          </div>
+        )}
 
+        {/* Items — compact list, no status per item */}
+        {order && (
+          <div className="bg-paper rounded-2xl border border-border divide-y divide-border overflow-hidden">
+            {loading && !order ? (
+              <div className="p-4 text-sm text-ink-soft text-center flex items-center justify-center gap-2">
+                <Loader2 size={14} className="animate-spin" /> Loading…
+              </div>
+            ) : order.items.map((item) => (
+              <div key={item.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-xs font-bold text-ink-soft bg-paper-dark rounded-md px-1.5 py-0.5 shrink-0">{item.quantity}×</span>
+                  <span className="text-sm font-medium text-ink truncate">{item.name_en || `Item #${item.menu_item_id.slice(0, 6)}`}</span>
+                </div>
+                <PriceTag amount={Number(item.subtotal)} className="text-sm text-ink-soft shrink-0" />
+              </div>
+            ))}
+            <div className="px-4 py-3 flex justify-between items-center bg-paper-dark">
+              <span className="font-bold text-ink text-sm">Total <span className="font-normal text-xs text-ink-soft">(VAT incl.)</span></span>
+              <PriceTag amount={Number(order?.grand_total ?? 0)} size="lg" />
+            </div>
+          </div>
+        )}
+
+        {/* Loyalty points */}
+        {order && customerFeatures.loyalty && Number(order.loyalty_points_earned) > 0 && (
+          <div className="bg-forest-light border border-forest/20 rounded-2xl px-4 py-3 flex items-center justify-between">
+            <p className="text-sm font-semibold text-forest">Loyalty points earned</p>
+            <span className="text-sm font-bold text-forest">+{order.loyalty_points_earned}</span>
+          </div>
+        )}
+
+        {/* Call waiter */}
+        {order && !isDone && !isCancelled && (
+          <div className="bg-paper rounded-2xl border border-border p-4 flex flex-col items-center text-center gap-3">
+            <Bell size={22} className="text-saffron" />
+            <p className="text-sm text-ink-soft">Need something? Tap to alert your waiter.</p>
             <button
-              id="call-waiter-btn"
               onClick={handleCallWaiter}
               disabled={callCooldown > 0 || callingWaiter}
-              className={`w-full h-[52px] rounded-xl font-bold text-base transition-colors border-2 flex items-center justify-center gap-2 ${
-                callCooldown > 0
-                  ? 'bg-forest text-white border-forest'
-                  : 'bg-transparent text-ink border-ink hover:bg-ink hover:text-white'
+              className={`w-full h-12 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
+                callCooldown > 0 ? 'bg-forest text-white' : 'border-2 border-ink text-ink hover:bg-ink hover:text-white'
               } disabled:opacity-80`}
             >
-              {callingWaiter ? (
-                <><Loader2 size={18} className="animate-spin" /> Notifying…</>
-              ) : callCooldown > 0 ? (
-                'Waiter notified ✓'
-              ) : (
-                <><Bell size={18} /> Call Waiter</>
-              )}
+              {callingWaiter
+                ? <><Loader2 size={16} className="animate-spin" /> Notifying…</>
+                : callCooldown > 0
+                  ? <>Waiter notified ✓ <span className="opacity-70 text-xs font-normal">({formatTime(callCooldown)})</span></>
+                  : <><Bell size={16} /> Call Waiter</>
+              }
             </button>
-
-            {callCooldown > 0 && (
-              <p className="text-xs text-ink-soft mt-3">
-                You can call again in {formatTime(callCooldown)}
-              </p>
-            )}
           </div>
         )}
 
-        {activeStage >= 4 && isLoggedInCustomer && order && customerFeatures.reviews && (
-          <div className="mt-2 bg-paper rounded-2xl p-5 border border-border shadow-sm flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <h3 className="font-fraunces text-xl font-semibold text-ink mb-2 flex items-center gap-2">
-              <MessageSquare size={20} className="text-saffron" />
-              How was your order?
+        {/* Review — only after completed */}
+        {isDone && isLoggedInCustomer && order && customerFeatures.reviews && (
+          <div className="bg-paper rounded-2xl border border-border p-5">
+            <h3 className="font-fraunces text-lg font-semibold text-ink mb-1 flex items-center gap-2">
+              <MessageSquare size={18} className="text-saffron" /> How was your visit?
             </h3>
-            <p className="text-sm text-ink-soft mb-4">
-              {order.review_id
-                ? 'Your review is already saved for this order.'
-                : 'We would love to hear your feedback.'}
-            </p>
-
             {order.review_id ? (
-              <div className="w-full rounded-2xl bg-forest-light px-4 py-3 text-sm font-semibold text-forest">
-                Review submitted.
-              </div>
+              <p className="text-sm text-forest font-medium mt-2">Thanks for your review!</p>
             ) : (
               <>
-                <div className="flex gap-2 mb-4">
+                <div className="flex gap-2 my-3">
                   {[1, 2, 3, 4, 5].map((star) => (
-                    <button key={star} onClick={() => setReviewRating(star)} className={`text-3xl transition-colors ${star <= reviewRating ? 'text-turmeric' : 'text-border hover:text-turmeric'}`} aria-label={`${star} stars`}>
-                      ★
-                    </button>
+                    <button key={star} onClick={() => setReviewRating(star)} className={`text-3xl transition-colors ${star <= reviewRating ? 'text-turmeric' : 'text-border hover:text-turmeric'}`} aria-label={`${star} stars`}>★</button>
                   ))}
                 </div>
-
                 <textarea
                   value={reviewText}
-                  onChange={(event) => setReviewText(event.target.value)}
-                  placeholder="Share a few words about your order..."
-                  className="w-full h-[88px] p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-4"
+                  onChange={(e) => setReviewText(e.target.value)}
+                  placeholder="Share a few words about your experience…"
+                  className="w-full min-h-20 p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-3"
                 />
-
                 <button
                   onClick={submitReview}
                   disabled={reviewing || reviewText.trim().length < 3}
-                  className="w-full h-[48px] bg-ink text-white rounded-xl font-semibold text-sm active:bg-ink/80 transition-colors disabled:opacity-60"
+                  className="w-full h-11 bg-ink text-white rounded-xl font-semibold text-sm disabled:opacity-60 transition-colors"
                 >
-                  {reviewing ? 'Submitting...' : 'Submit Review'}
+                  {reviewing ? 'Submitting…' : 'Submit Review'}
                 </button>
               </>
             )}

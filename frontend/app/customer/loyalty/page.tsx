@@ -1,9 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ChevronDown, ChevronUp, Gift, Loader2, Ticket, Copy, CheckCircle2, Star, Tag, TrendingUp,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, Gift, Loader2, Ticket, Copy, CheckCircle2 } from 'lucide-react';
 import {
   getMyLoyalty, redeemCoupon, getMyCoupons,
   type LoyaltySummary, type CustomerCoupon, type LoyaltyLedger,
@@ -15,7 +13,6 @@ export default function CustomerLoyaltyPage() {
   const [summary, setSummary] = useState<LoyaltySummary | null>(null);
   const [ledger, setLedger] = useState<LoyaltyLedger[]>([]);
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
-  const [points, setPoints] = useState(0);
   const [redeeming, setRedeeming] = useState(false);
   const [redeemResult, setRedeemResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +31,7 @@ export default function CustomerLoyaltyPage() {
       ]);
       setSummary(s);
       setCoupons(c);
-      if (s) {
-        setPoints(s.balance);
-        setLedger(s.ledger ?? []);
-      }
+      if (s) setLedger(s.ledger ?? []);
       void refreshSummary();
     } finally {
       setLoading(false);
@@ -47,18 +41,18 @@ export default function CustomerLoyaltyPage() {
   useEffect(() => { void load(); }, [load]);
 
   const handleRedeem = async () => {
-    if (!summary || points < (summary.active_rule?.minimum_points || 1)) return;
+    if (!summary || !canRedeem) return;
     setRedeeming(true);
     setRedeemResult(null);
     setError(null);
     try {
-      const result = await redeemCoupon(points);
+      const result = await redeemCoupon(summary.balance);
       setRedeemResult(result.message);
       await load();
       await refreshSummary();
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
-      setError(detail || 'Could not redeem points.');
+      setError(detail || 'Could not redeem points. Try again.');
     } finally {
       setRedeeming(false);
     }
@@ -78,13 +72,6 @@ export default function CustomerLoyaltyPage() {
     );
   }
 
-  const rule = summary?.active_rule;
-  const minPoints = rule?.minimum_points || 1;
-  const redeemRate = Number(rule?.redeem_rate || 1);
-  const canRedeem = points >= minPoints && !!summary;
-  const estimatedDiscount = canRedeem ? (points * redeemRate).toLocaleString() : null;
-
-
   if (!customerFeatures.loyalty) {
     return (
       <main className="min-h-screen bg-paper flex items-center justify-center p-6">
@@ -95,6 +82,14 @@ export default function CustomerLoyaltyPage() {
       </main>
     );
   }
+
+  const rule = summary?.active_rule;
+  const balance = summary?.balance ?? 0;
+  const minPoints = rule?.minimum_points ?? 1;
+  const redeemRate = Number(rule?.redeem_rate ?? 1);
+  const canRedeem = balance >= minPoints && !!summary;
+  const discountValue = Math.floor(balance * redeemRate);
+
   return (
     <main className="min-h-screen font-jakarta" style={themeStyle}>
       <header className="sticky top-0 z-30 border-b backdrop-blur-md" style={{ backgroundColor: 'var(--customer-surface)', borderBottomColor: 'var(--customer-border)' }}>
@@ -107,162 +102,131 @@ export default function CustomerLoyaltyPage() {
       </header>
 
       <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
-        <section className="rounded-[1.75rem] p-5 text-white shadow-xl" style={{ background: 'linear-gradient(135deg, var(--customer-primary) 0%, color-mix(in srgb, var(--customer-primary) 78%, black 22%) 60%, var(--customer-accent) 100%)', color: 'var(--customer-on-primary)' }}>
-          <p className="text-white/70 text-xs font-semibold uppercase tracking-wide">Points Balance</p>
+
+        {/* Points balance card */}
+        <section className="rounded-[1.75rem] p-5 text-white shadow-xl" style={{ background: 'linear-gradient(135deg, var(--customer-primary) 0%, color-mix(in srgb, var(--customer-primary) 78%, black 22%) 60%, var(--customer-accent) 100%)' }}>
+          <p className="text-white/70 text-xs font-semibold uppercase tracking-wide">Your Points</p>
           <div className="flex items-end gap-2 mt-1">
-            <span className="font-fraunces text-5xl font-bold leading-none">{(summary?.balance ?? 0).toLocaleString()}</span>
+            <span className="font-fraunces text-5xl font-bold leading-none">{balance.toLocaleString()}</span>
             <span className="text-white/70 text-base mb-1">pts</span>
           </div>
-          {rule && <p className="text-white/60 text-xs mt-2">Min {rule.minimum_points} pts to redeem</p>}
-          {rule && (
-            <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/15">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-                  <TrendingUp size={13} className="text-white" />
-                </div>
-                <div>
-                  <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wide">Earn</p>
-                  <p className="text-white text-xs font-bold">{Number(rule.earn_rate).toFixed(4)} pts/Rs</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-                  <Tag size={13} className="text-white" />
-                </div>
-                <div>
-                  <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wide">Redeem</p>
-                  <p className="text-white text-xs font-bold">1 pt = Rs {Number(rule.redeem_rate).toFixed(2)}</p>
-                </div>
-              </div>
-            </div>
+          {rule && canRedeem && (
+            <p className="text-white/80 text-sm mt-2">
+              Worth <span className="font-bold text-white">Rs {discountValue.toLocaleString()}</span> off your next order
+            </p>
+          )}
+          {rule && !canRedeem && balance > 0 && (
+            <p className="text-white/60 text-xs mt-2">
+              {minPoints - balance} more point{minPoints - balance !== 1 ? 's' : ''} needed to redeem
+            </p>
+          )}
+          {rule && balance === 0 && (
+            <p className="text-white/60 text-xs mt-2">Place an order to start earning points</p>
           )}
         </section>
 
-        {rule && (
-          <section className="rounded-[1.5rem] border overflow-hidden shadow-sm" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
-            <div className="p-4 border-b border-border">
+        {/* Redeem — single tap, no number input */}
+        {rule && canRedeem && (
+          <section className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
+            <div className="p-4">
               <h2 className="font-bold text-base text-ink">Redeem Points</h2>
-              <p className="text-ink-soft text-sm mt-0.5">Get a discount code to use at checkout</p>
-            </div>
-            <div className="p-4 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-ink-soft uppercase tracking-wide mb-1.5" htmlFor="points-input">Points to redeem</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="points-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={minPoints}
-                    max={summary?.balance || 0}
-                    value={points}
-                    onChange={(e) => setPoints(Math.min(Number(e.target.value) || 0, summary?.balance || 0))}
-                    className="h-11 flex-1 px-3 rounded-xl border outline-none text-sm font-semibold"
-                    style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)', color: 'var(--customer-text)' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPoints(summary?.balance || 0)}
-                    className="h-11 px-3 rounded-xl border text-xs font-bold hover:opacity-90 transition-colors whitespace-nowrap"
-                    style={{ backgroundColor: 'var(--customer-primary-soft)', borderColor: 'var(--customer-border)', color: 'var(--customer-primary)' }}
-                  >
-                    Max
-                  </button>
-                </div>
-                {points < minPoints && points > 0 && <p className="text-xs text-crimson mt-1.5">Min {minPoints} pts required</p>}
-              </div>
-
-              {estimatedDiscount && (
-                <div className="flex items-center justify-between bg-forest-light rounded-xl px-4 py-3">
-                  <div>
-                    <p className="text-xs text-forest/70 font-semibold uppercase tracking-wide">Coupon value</p>
-                    <p className="font-fraunces text-2xl font-bold text-forest mt-0.5">Rs {estimatedDiscount}</p>
-                  </div>
-                  <Star size={20} className="text-forest" />
-                </div>
-              )}
-
+              <p className="text-ink-soft text-sm mt-0.5 mb-4">
+                Use all <span className="font-semibold text-ink">{balance.toLocaleString()} pts</span> to get a{' '}
+                <span className="font-semibold text-forest">Rs {discountValue.toLocaleString()} coupon</span>
+              </p>
               <button
                 onClick={handleRedeem}
-                disabled={redeeming || !canRedeem}
-                className="w-full h-11 rounded-xl bg-saffron hover:bg-saffron-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={redeeming}
+                className="w-full h-12 rounded-xl bg-saffron hover:bg-saffron-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
-                {redeeming ? <Loader2 size={18} className="animate-spin" /> : <><Ticket size={16} /> Redeem</>}
+                {redeeming ? <Loader2 size={18} className="animate-spin" /> : <><Ticket size={16} /> Get Coupon</>}
               </button>
-
               {redeemResult && (
-                <div className="rounded-xl bg-forest-light border border-forest/30 px-4 py-3 flex items-start gap-2">
+                <div className="mt-3 rounded-xl bg-forest-light border border-forest/30 px-4 py-3 flex items-start gap-2">
                   <CheckCircle2 size={16} className="text-forest mt-0.5 shrink-0" />
                   <p className="text-sm font-semibold text-forest">{redeemResult}</p>
                 </div>
               )}
               {error && (
-                <div className="rounded-xl bg-crimson-light border border-crimson/30 px-4 py-3">
-                  <p className="text-sm font-semibold text-crimson">{error}</p>
-                </div>
+                <p className="mt-3 text-sm text-crimson font-medium">{error}</p>
               )}
             </div>
           </section>
         )}
 
+        {/* My Coupons */}
         <section className="bg-paper border border-border rounded-2xl overflow-hidden">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h2 className="font-bold text-base text-ink">My Coupons</h2>
-            {coupons.length > 0 && <span className="bg-saffron-light text-saffron text-xs font-bold px-2.5 py-0.5 rounded-full">{coupons.length}</span>}
+            {coupons.length > 0 && (
+              <span className="bg-saffron-light text-saffron text-xs font-bold px-2.5 py-0.5 rounded-full">{coupons.length}</span>
+            )}
           </div>
 
           {coupons.length === 0 ? (
-            <div className="py-12 flex flex-col items-center gap-3 text-center px-6">
-              <div className="w-12 h-12 bg-paper-dark rounded-2xl flex items-center justify-center">
-                <Ticket size={22} className="text-ink-soft" />
+            <div className="py-10 flex flex-col items-center gap-2 text-center px-6">
+              <div className="w-10 h-10 bg-paper-dark rounded-2xl flex items-center justify-center mb-1">
+                <Ticket size={18} className="text-ink-soft" />
               </div>
-              <p className="font-semibold text-sm text-ink">No coupons yet</p>
-              <p className="text-xs text-ink-soft max-w-xs">Redeem your points above to get a discount code.</p>
+              <p className="text-sm font-semibold text-ink">No coupons yet</p>
+              <p className="text-xs text-ink-soft">Earn points by ordering, then redeem them here.</p>
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {coupons.map((coupon) => (
-                <div key={coupon.id} className="flex items-center gap-3 px-4 py-3.5">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-mono font-bold text-ink text-base tracking-widest truncate">{coupon.code}</p>
-                    <p className="text-xs text-ink-soft mt-0.5">
-                      <span className="text-forest font-semibold">Rs {Number(coupon.value).toLocaleString()} off</span>{' '}
-                      · Expires {new Date(coupon.valid_to).toLocaleDateString()}
-                    </p>
+              {coupons.map((coupon) => {
+                const expired = new Date(coupon.valid_to) < new Date();
+                return (
+                  <div key={coupon.id} className={`flex items-center gap-3 px-4 py-3.5 ${expired ? 'opacity-50' : ''}`}>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-mono font-bold text-ink text-base tracking-widest truncate">{coupon.code}</p>
+                      <p className="text-xs mt-0.5">
+                        <span className="text-forest font-semibold">Rs {Number(coupon.value).toLocaleString()} off</span>
+                        <span className="text-ink-soft"> · {expired ? 'Expired' : `Expires ${new Date(coupon.valid_to).toLocaleDateString('en', { month: 'short', day: 'numeric' })}`}</span>
+                      </p>
+                    </div>
+                    {!expired && (
+                      <button
+                        onClick={() => copyCode(coupon.code)}
+                        aria-label="Copy coupon code"
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                          copiedCode === coupon.code
+                            ? 'bg-forest-light text-forest'
+                            : 'bg-paper-dark text-ink-soft hover:bg-saffron-light hover:text-saffron'
+                        }`}
+                      >
+                        {copiedCode === coupon.code ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+                      </button>
+                    )}
                   </div>
-                  <button
-                    onClick={() => copyCode(coupon.code)}
-                    aria-label="Copy coupon code"
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                      copiedCode === coupon.code ? 'bg-forest-light text-forest' : 'bg-paper-dark text-ink-soft hover:bg-saffron-light hover:text-saffron'
-                    }`}
-                  >
-                    {copiedCode === coupon.code ? <CheckCircle2 size={16} /> : <Copy size={16} />}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
 
+        {/* Points History — collapsed by default */}
         {ledger.length > 0 && (
-          <section className="rounded-[1.5rem] border overflow-hidden shadow-sm" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
-            <button onClick={() => setShowHistory((v) => !v)} className="w-full p-4 flex items-center justify-between">
-              <h2 className="font-bold text-base text-ink">Points History</h2>
-              {showHistory ? <ChevronUp size={18} className="text-ink-soft" /> : <ChevronDown size={18} className="text-ink-soft" />}
+          <section className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--customer-surface)', borderColor: 'var(--customer-border)' }}>
+            <button
+              onClick={() => setShowHistory((v) => !v)}
+              className="w-full px-4 py-3.5 flex items-center justify-between"
+            >
+              <h2 className="font-bold text-sm text-ink">Points History</h2>
+              {showHistory ? <ChevronUp size={16} className="text-ink-soft" /> : <ChevronDown size={16} className="text-ink-soft" />}
             </button>
             {showHistory && (
               <div className="divide-y divide-border border-t border-border">
                 {ledger.slice(0, 20).map((entry) => {
                   const isEarn = entry.type === 'earn' || (entry.type === 'adjustment' && entry.points > 0);
                   const isDeduct = entry.type === 'redeem' || entry.type === 'expire' || (entry.type === 'adjustment' && entry.points < 0);
+                  const label = entry.description
+                    || (entry.type === 'earn' ? 'Points earned' : entry.type === 'redeem' ? 'Redeemed for coupon' : entry.type === 'expire' ? 'Points expired' : 'Adjustment');
                   return (
                     <div key={entry.id} className="flex items-center justify-between px-4 py-3 gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-ink truncate">
-                          {entry.description || (entry.type === 'earn' ? 'Points earned' : entry.type === 'redeem' ? 'Points redeemed' : entry.type === 'expire' ? 'Points expired' : 'Adjustment')}
-                        </p>
+                        <p className="text-sm font-medium text-ink truncate">{label}</p>
                         <p className="text-xs text-ink-soft mt-0.5">
-                          {new Date(entry.created_at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {new Date(entry.created_at).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
                         </p>
                       </div>
                       <span className={`text-sm font-bold shrink-0 ${isEarn ? 'text-forest' : isDeduct ? 'text-crimson' : 'text-ink-soft'}`}>

@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
-from app.core.security import ACCESS_COOKIE, ADMIN_ROLES, CAFE_STAFF_ROLES, KITCHEN_ROLES as USER_KITCHEN_ROLES, SERVICE_ROLES, decode_token, user_has_role, user_is_customer
+from app.core.security import ACCESS_COOKIE, ADMIN_ROLES, STAFF_ROLES, decode_token, user_has_role, user_is_customer
 from app.models.domain import AuditStatus, Table, User, UserRole
 from app.utils.audit import write_audit_log
 
@@ -33,10 +33,8 @@ class WaiterCallPayload(BaseModel):
     customer_session_id: str = Field(max_length=128, pattern=r"^[A-Za-z0-9:-]+$")
 
 
-GLOBAL_SOCKET_ROOMS = {"admin", "kitchen", "waiters"}
-KITCHEN_ROOM_ROLES = {role.value for role in USER_KITCHEN_ROLES}
-WAITER_ROOM_ROLES = {role.value for role in (SERVICE_ROLES - {UserRole.cashier})}
-SOCKET_USER_ROLES = CAFE_STAFF_ROLES | {UserRole.platform_admin, UserRole.customer}
+GLOBAL_SOCKET_ROOMS = {"admin", "staff"}
+SOCKET_USER_ROLES = STAFF_ROLES | {UserRole.customer}
 
 
 def check_event_rate(sid: str) -> bool:
@@ -99,14 +97,12 @@ async def connect(sid: str, environ: dict, auth: dict | None) -> bool:
                     await sio.enter_room(sid, f"customer:{user.id}")
                     return True
                 await sio.save_session(sid, {"kind": "staff", "user_id": str(user.id), "role": user.role.value})
+                # All staff join the shared staff room
+                await sio.enter_room(sid, "staff")
+                # Personal room for direct assignment/ready notifications
+                await sio.enter_room(sid, f"staff:{user.id}")
                 if user_has_role(user, ADMIN_ROLES):
                     await sio.enter_room(sid, "admin")
-                if user_has_role(user, USER_KITCHEN_ROLES):
-                    await sio.enter_room(sid, "kitchen")
-                if user_has_role(user, SERVICE_ROLES - {UserRole.cashier}):
-                    await sio.enter_room(sid, "waiters")
-                    # Personal room so backend can send direct order assignments
-                    await sio.enter_room(sid, f"waiter:{user.id}")
                 return True
             except Exception:
                 await audit_socket_failure("suspicious_activity.detected", sid)
@@ -148,13 +144,7 @@ async def join_room(sid: str, data: dict) -> None:
         await sio.enter_room(sid, allowed)
         return
     if payload.room in GLOBAL_SOCKET_ROOMS:
-        if payload.room == "admin" and session.get("role") not in {"admin", "platform_admin"}:
-            await audit_socket_failure("suspicious_activity.detected", sid, data)
-            return
-        if payload.room == "kitchen" and session.get("role") not in KITCHEN_ROOM_ROLES:
-            await audit_socket_failure("suspicious_activity.detected", sid, data)
-            return
-        if payload.room == "waiters" and session.get("role") not in WAITER_ROOM_ROLES:
+        if payload.room == "admin" and session.get("role") not in {"platform_admin"}:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
         await sio.enter_room(sid, payload.room)
@@ -179,7 +169,7 @@ async def waiter_call(sid: str, data: dict) -> None:
         if not table:
             await audit_socket_failure("suspicious_activity.detected", sid, data)
             return
-        await sio.emit("waiter:call", payload.model_dump(), room="waiters")
+        await sio.emit("waiter:call", payload.model_dump(), room="staff")
 
 
 socket_app = socketio.ASGIApp(sio)

@@ -15,7 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.redis import get_redis, sanitize_redis_value
-from app.core.security import ACCESS_COOKIE, CAFE_STAFF_ROLES, KITCHEN_ROLES, SERVICE_ROLES, decode_token, require_customer, require_staff, require_waiter, user_has_role, user_is_customer, user_is_kitchen_staff, user_is_platform_admin, user_is_service_staff, user_is_staff, utc_now
+from app.core.security import ACCESS_COOKIE, STAFF_ROLES, decode_token, require_customer, require_staff, require_waiter, user_has_role, user_is_customer, user_is_platform_admin, user_is_staff, utc_now
 from app.api.v1.discounts import compute_discount_amount, resolve_valid_discount
 from app.socket.server import sio
 from app.models.domain import (
@@ -45,14 +45,15 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 VAT_RATE = Decimal("0.13")
 
 VALID_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
-    OrderStatus.pending: {OrderStatus.confirmed, OrderStatus.preparing, OrderStatus.cancelled},
-    OrderStatus.confirmed: {OrderStatus.preparing, OrderStatus.cancelled},
-    OrderStatus.preparing: {OrderStatus.ready, OrderStatus.cancelled},
-    OrderStatus.ready: {OrderStatus.served, OrderStatus.cancelled},
-    OrderStatus.served: {OrderStatus.billed, OrderStatus.cancelled},
-    OrderStatus.billed: {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.pending: {OrderStatus.ready, OrderStatus.cancelled},
+    OrderStatus.ready: {OrderStatus.completed, OrderStatus.cancelled},
     OrderStatus.completed: set(),
     OrderStatus.cancelled: set(),
+    # Legacy statuses — treated as pending if encountered in existing data
+    OrderStatus.confirmed: {OrderStatus.ready, OrderStatus.cancelled},
+    OrderStatus.preparing: {OrderStatus.ready, OrderStatus.cancelled},
+    OrderStatus.served: {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.billed: {OrderStatus.completed, OrderStatus.cancelled},
 }
 
 TERMINAL_STATUSES = {OrderStatus.completed, OrderStatus.cancelled}
@@ -77,7 +78,7 @@ async def optional_user_from_cookie(
 def ensure_order_access(order: Order, user: User) -> None:
     if user_is_platform_admin(user):
         return
-    if user_has_role(user, CAFE_STAFF_ROLES):
+    if user_has_role(user, STAFF_ROLES):
         if order.cafe_id == user.cafe_id:
             return
     if user.role == UserRole.customer and order.customer_user_id == user.id:
@@ -207,34 +208,23 @@ def is_customer_user(user: User | None) -> bool:
 
 
 def is_staff_user(user: User | None) -> bool:
-    return user_has_role(user, CAFE_STAFF_ROLES)
-
-
-def is_waiter_user(user: User | None) -> bool:
-    return user_has_role(user, SERVICE_ROLES - {UserRole.cashier})
-
-
-def is_kitchen_user(user: User | None) -> bool:
-    return user_is_kitchen_staff(user)
+    return user_has_role(user, STAFF_ROLES)
 
 
 async def assign_random_waiter(db: AsyncSession, cafe_id: uuid.UUID) -> uuid.UUID | None:
-    """Pick a random active waiter from the given cafe.
-    Returns the selected waiter's user ID, or None if no waiters exist.
-    """
-    waiter_ids = (
+    staff_ids = (
         await db.execute(
             select(User.id)
             .where(
                 User.cafe_id == cafe_id,
-                User.role.in_([UserRole.waiter, UserRole.staff]),
+                User.role.in_([UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier, UserRole.admin, UserRole.branch_admin]),
                 User.is_active.is_(True),
             )
         )
     ).scalars().all()
-    if not waiter_ids:
+    if not staff_ids:
         return None
-    return random.choice(waiter_ids)
+    return random.choice(staff_ids)
 
 
 async def emit_notifications(notifications: list) -> None:
@@ -311,10 +301,10 @@ async def create_order(
         if not table:
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Table not found."})
 
-    if not is_waiter_user(user) and not is_customer_user(user) and not qr_context:
+    if not is_staff_user(user) and not is_customer_user(user) and not qr_context:
         raise HTTPException(status_code=401, detail={"code": "LOGIN_REQUIRED", "message": "Please log in before ordering."})
-    if user and is_staff_user(user) and not is_waiter_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can create POS orders."})
+    if user and is_staff_user(user) and not is_customer_user(user):
+        pass  # all staff can place POS orders
     if not table_id and payload.order_type.value == "dine_in":
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Table is required for dine-in orders."})
     if payload.guest_session_id and not qr_context:
@@ -341,12 +331,8 @@ async def create_order(
     if len(menu_by_id) != len(set(menu_ids)):
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": await describe_unavailable_items(db, menu_ids, menu_by_id)})
 
-    # ── Waiter assignment ──────────────────────────────────────────────────────
-    # If the order comes from a customer/QR context (not a waiter placing a POS
-    # order), randomly assign one of the cafe's active waiters so there is no
-    # ambiguity about whose responsibility it is.
     assigned_waiter_id: uuid.UUID | None = None
-    if is_waiter_user(user):
+    if is_staff_user(user):
         assigned_waiter_id = user.id
     elif cafe_id is not None:
         assigned_waiter_id = await assign_random_waiter(db, cafe_id)
@@ -412,7 +398,7 @@ async def create_order(
     await db.commit()
     await emit_notifications(notifications)
     # ── Emit direct assignment notification to the assigned waiter ─────────────
-    if assigned_waiter_id and not is_waiter_user(user):
+    if assigned_waiter_id and not is_staff_user(user):
         table_name = order.table.name if order.table else None
         await sio.emit(
             "order:assigned",
@@ -424,7 +410,7 @@ async def create_order(
                 "grand_total": str(order.grand_total),
                 "message": f"New order assigned to you from {table_name or 'Takeaway'}",
             },
-            room=f"waiter:{assigned_waiter_id}",
+            room=f"staff:{assigned_waiter_id}",
         )
     final_order = await load_order_or_404(db, order.id)
     if redemption_info and redemption_info.get("message"):
@@ -515,12 +501,6 @@ async def update_order_status(
     allowed = VALID_STATUS_TRANSITIONS.get(order.status, set())
     if payload.status not in allowed:
         raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot transition from '{order.status.value}' to '{payload.status.value}'."})
-    if payload.status == OrderStatus.preparing and not (is_waiter_user(user) or is_kitchen_user(user)):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service or kitchen staff can send orders to the kitchen."})
-    if payload.status == OrderStatus.ready and not is_kitchen_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only kitchen staff can mark orders ready."})
-    if payload.status in {OrderStatus.served, OrderStatus.billed} and not is_waiter_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can update service status."})
     old_value = {"status": order.status.value}
     order.status = payload.status
     if payload.status == OrderStatus.cancelled:
@@ -536,12 +516,14 @@ async def update_order_status(
         new_status=payload.status.value,
     )
     await write_audit_log(db, request=request, action="order.status_updated", status=AuditStatus.success, actor=user, resource_type="order", resource_id=str(order.id), old_value=old_value, new_value=payload.model_dump(mode="json"))
-    event_by_status = {
-        OrderStatus.preparing: "order.preparing",
-        OrderStatus.ready: "order.ready",
-        OrderStatus.served: "order.served",
-    }
-    notifications = await create_order_event_notifications(db, order, event_by_status[payload.status]) if payload.status in event_by_status else []
+    notifications = await create_order_event_notifications(db, order, "order.ready") if payload.status == OrderStatus.ready else []
+    if payload.status == OrderStatus.ready and order.waiter_id:
+        # Notify assigned waiter directly via personal room
+        await sio.emit(
+            "order:ready",
+            {"order_id": str(order.id), "table_name": order.table.name if order.table else None},
+            room=f"staff:{order.waiter_id}",
+        )
     await db.commit()
     await emit_notifications(notifications)
     return await load_order_or_404(db, order.id)
@@ -598,7 +580,7 @@ async def pay_order(
     for attempt in range(3):
         order = await load_order_or_404(db, order_id)
         ensure_order_access(order, user)
-        if order.status not in {OrderStatus.served, OrderStatus.billed}:
+        if order.status not in {OrderStatus.pending, OrderStatus.ready, OrderStatus.served, OrderStatus.billed}:
             raise HTTPException(status_code=422, detail={"code": "INVALID_TRANSITION", "message": f"Cannot pay order in '{order.status.value}' status."})
         if payload.discount_code and not order.discount_code:
             discount = await resolve_valid_discount(
@@ -755,7 +737,7 @@ async def call_waiter(
             "table_id": str(order.table_id) if order.table_id else None,
             "message": f"Table {table_name or 'Takeaway'} needs assistance.",
         },
-        room="waiters",
+        room="staff",
     )
     return {"ok": True, "message": "Waiter notified."}
 
@@ -842,11 +824,6 @@ async def update_order_item_status(
     if not item:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Order item not found."})
     
-    if payload.status in {OrderItemStatus.preparing, OrderItemStatus.ready} and not (is_waiter_user(user) or is_kitchen_user(user)):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service or kitchen staff can update kitchen status."})
-    if payload.status == OrderItemStatus.served and not is_waiter_user(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Only service staff can mark items as served."})
-
     old_status = item.status
     item.status = payload.status
 
@@ -855,15 +832,52 @@ async def update_order_item_status(
     notifications = []
     # Auto-transition order to ready if all items are ready/served
     all_items_ready = all(i.status in {OrderItemStatus.ready, OrderItemStatus.served} for i in order.items)
-    if all_items_ready and order.status == OrderStatus.preparing:
+    if all_items_ready and order.status in {OrderStatus.pending, OrderStatus.confirmed, OrderStatus.preparing}:
         order.status = OrderStatus.ready
         notifications = await create_order_event_notifications(db, order, "order.ready")
 
     await db.commit()
     await emit_notifications(notifications)
-    
-    # Emit a real-time event so clients update instantly
-    await sio.emit("order:updated", {"order_id": str(order.id)}, room="kitchen")
-    await sio.emit("order:updated", {"order_id": str(order.id)}, room="waiters")
 
-    return await load_order_or_404(db, order.id)
+    await sio.emit("order:updated", {"order_id": str(order.id)}, room="staff")
+
+    return await load_order_or_404(db, order.id)
+
+
+@router.get("/{order_id}/whatsapp-info")
+async def get_order_whatsapp_info(
+    order_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_staff),
+) -> dict:
+    """Return phone number and pre-built WhatsApp message templates for an order."""
+    from app.models.domain import CafeSettings
+    order = await load_order_or_404(db, order_id, cafe_id=user.cafe_id)
+    settings_row = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == order.cafe_id))).scalar_one_or_none()
+    cafe_name = settings_row.cafe_name if settings_row else "our cafe"
+
+    customer_phone: str | None = order.customer_phone
+    if not customer_phone and order.customer_user_id:
+        customer_user = await db.get(User, order.customer_user_id)
+        if customer_user:
+            customer_phone = customer_user.phone
+
+    bill_lines = [f"  - {item.menu_item.name_en} x{item.quantity} = NPR {item.subtotal}" for item in order.items]
+    bill_text = "\n".join(bill_lines)
+    bill_summary = (
+        f"*Bill Summary — {cafe_name}*\n"
+        f"{bill_text}\n"
+        f"Subtotal: NPR {order.subtotal}\n"
+        f"Total: NPR {order.grand_total}"
+    )
+
+    templates = [
+        {"id": "thank_you", "label": "Thank You", "text": f"Thank you for dining at {cafe_name}! We hope to see you again soon."},
+        {"id": "come_again", "label": "Come Again", "text": f"Hi! We loved having you at {cafe_name}. Come visit us again — we have new items on the menu!"},
+        {"id": "review", "label": "Review Request", "text": f"Thank you for visiting {cafe_name}! We would love your feedback. Please leave us a quick review — it means a lot to us."},
+        {"id": "bill", "label": "Bill Summary", "text": bill_summary},
+        {"id": "loyalty", "label": "Loyalty Points", "text": f"You have earned loyalty points at {cafe_name}! Visit us again to redeem them for discounts."},
+        {"id": "custom", "label": "Custom Message", "text": ""},
+    ]
+
+    return {"phone": customer_phone, "templates": templates}

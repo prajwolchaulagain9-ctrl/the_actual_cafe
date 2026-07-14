@@ -30,6 +30,8 @@ class TableResponse(BaseModel):
     status: TableStatus
     qr_token: str
     qr_code_url: str | None
+    assigned_staff_id: uuid.UUID | None = None
+    assigned_staff_name: str | None = None
 
     model_config = {"from_attributes": True}
 

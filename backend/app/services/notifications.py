@@ -9,10 +9,8 @@ from app.models.domain import Notification, NotificationRecipientRole, Notificat
 
 
 def room_for_role(role: NotificationRecipientRole) -> str:
-    if role == NotificationRecipientRole.kitchen_staff:
-        return "kitchen"
-    if role == NotificationRecipientRole.waiter:
-        return "waiters"
+    if role in {NotificationRecipientRole.staff, NotificationRecipientRole.waiter, NotificationRecipientRole.kitchen_staff}:
+        return "staff"
     return "customers"
 
 
@@ -78,10 +76,12 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
     query = select(Notification).order_by(Notification.created_at.desc())
     if user_has_role(user, CAFE_MANAGER_ROLES):
         return query
-    if user_has_role(user, frozenset({UserRole.waiter, UserRole.staff})):
-        return query.where(Notification.recipient_role == NotificationRecipientRole.waiter)
-    if user.role == UserRole.kitchen_staff:
-        return query.where(Notification.recipient_role == NotificationRecipientRole.kitchen_staff)
+    if user_has_role(user, frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})):
+        return query.where(Notification.recipient_role.in_([
+            NotificationRecipientRole.staff,
+            NotificationRecipientRole.waiter,
+            NotificationRecipientRole.kitchen_staff,
+        ]))
     if user_is_customer(user):
         return query.where(Notification.recipient_user_id == user.id)
     return query.where(Notification.id.is_(None))
@@ -90,10 +90,12 @@ def visible_notifications_query(user: User) -> Select[tuple[Notification]]:
 def visible_notification_filter(user: User):
     if user_has_role(user, CAFE_MANAGER_ROLES):
         return True
-    if user_has_role(user, frozenset({UserRole.waiter, UserRole.staff})):
-        return Notification.recipient_role == NotificationRecipientRole.waiter
-    if user.role == UserRole.kitchen_staff:
-        return Notification.recipient_role == NotificationRecipientRole.kitchen_staff
+    if user_has_role(user, frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})):
+        return Notification.recipient_role.in_([
+            NotificationRecipientRole.staff,
+            NotificationRecipientRole.waiter,
+            NotificationRecipientRole.kitchen_staff,
+        ])
     if user_is_customer(user):
         return Notification.recipient_user_id == user.id
     return Notification.id.is_(None)
@@ -110,10 +112,10 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             await create_notification(
                 db,
                 order_id=order.id,
-                recipient_role=NotificationRecipientRole.kitchen_staff,
+                recipient_role=NotificationRecipientRole.staff,
                 event_type=event_type,
                 title="New order",
-                message=f"Order {order_label} from {place} is waiting in the kitchen queue.",
+                message=f"Order {order_label} from {place} is ready for kitchen.",
             )
         )
     elif event_type == "order.ready":
@@ -121,7 +123,7 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             await create_notification(
                 db,
                 order_id=order.id,
-                recipient_role=NotificationRecipientRole.waiter,
+                recipient_role=NotificationRecipientRole.staff,
                 event_type=event_type,
                 title="Order ready",
                 message=f"Order {order_label} from {place} is ready to serve.",
@@ -132,7 +134,7 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             await create_notification(
                 db,
                 order_id=order.id,
-                recipient_role=NotificationRecipientRole.waiter,
+                recipient_role=NotificationRecipientRole.staff,
                 event_type=event_type,
                 title="Waiter requested",
                 message=f"{place} needs assistance.",
@@ -143,50 +145,12 @@ async def create_order_event_notifications(db: AsyncSession, order: Order, event
             await create_notification(
                 db,
                 order_id=order.id,
-                recipient_role=NotificationRecipientRole.waiter,
+                recipient_role=NotificationRecipientRole.staff,
                 event_type=event_type,
                 title="Payment received",
                 message=f"Payment for order {order_label} from {place} was completed.",
             )
         )
-
-    if event_type in {"order.preparing", "order.ready", "order.served", "order.completed"}:
-        title_by_event = {
-            "order.preparing": "Order in preparation",
-            "order.ready": "Order ready",
-            "order.served": "Order served",
-            "order.completed": "Order completed",
-        }
-        message_by_event = {
-            "order.preparing": f"Order {order_label} is now being prepared.",
-            "order.ready": f"Order {order_label} is ready.",
-            "order.served": f"Order {order_label} has been served.",
-            "order.completed": f"Order {order_label} payment received. Thank you!",
-        }
-        if order.customer_user_id:
-            notifications.append(
-                await create_notification(
-                    db,
-                    order_id=order.id,
-                    recipient_role=NotificationRecipientRole.customer,
-                    recipient_user_id=order.customer_user_id,
-                    event_type=event_type,
-                    title=title_by_event[event_type],
-                    message=message_by_event[event_type],
-                )
-            )
-        if order.guest_session_id:
-            notifications.append(
-                await create_notification(
-                    db,
-                    order_id=order.id,
-                    recipient_role=NotificationRecipientRole.customer,
-                    guest_session_id=order.guest_session_id,
-                    event_type=event_type,
-                    title=title_by_event[event_type],
-                    message=message_by_event[event_type],
-                )
-            )
     return notifications
 
 

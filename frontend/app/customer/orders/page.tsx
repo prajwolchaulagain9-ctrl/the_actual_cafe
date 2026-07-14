@@ -14,11 +14,10 @@ import { getScanSession } from '@/lib/qrSession';
 const FILTERS: Array<{ label: string; value: OrderStatus | 'all' | 'active' }> = [
   { label: 'All', value: 'all' },
   { label: 'Active', value: 'active' },
-  { label: 'Ready', value: 'ready' },
-  { label: 'Served', value: 'served' },
+  { label: 'Completed', value: 'completed' },
 ];
 
-const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing'];
+const ACTIVE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready', 'served', 'billed'];
 const REVIEW_ELIGIBLE_STATUSES = ['served', 'billed', 'completed'];
 
 function formatDate(value: string): string {
@@ -82,6 +81,7 @@ export default function CustomerOrdersPage() {
   const visibleOrders = useMemo(() => {
     if (filter === 'all') return orders;
     if (filter === 'active') return orders.filter((order) => ACTIVE_STATUSES.includes(order.status));
+    if (filter === 'completed') return orders.filter((order) => order.status === 'completed');
     return orders.filter((order) => order.status === filter);
   }, [filter, orders]);
 
@@ -225,14 +225,16 @@ export default function CustomerOrdersPage() {
                     )}
                   </div>
 
-                  <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-forest-light px-3 py-2.5">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wide text-forest/70">Loyalty earned</p>
-                      <p className="text-sm font-bold text-forest">+{order.loyalty_points_earned} points</p>
-                    </div>
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-paper-dark px-3 py-2.5">
+                    {customerFeatures.loyalty && Number(order.loyalty_points_earned) > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-forest/70">Loyalty earned</p>
+                        <p className="text-sm font-bold text-forest">+{order.loyalty_points_earned} pts</p>
+                      </div>
+                    )}
                     <PriceTag
                       amount={Number(order.grand_total)}
-                      className="font-fraunces text-base font-bold text-saffron"
+                      className="font-fraunces text-base font-bold text-ink ml-auto"
                     />
                   </div>
 

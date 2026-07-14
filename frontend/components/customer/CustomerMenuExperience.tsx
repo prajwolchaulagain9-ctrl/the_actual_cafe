@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, LogIn, MessageSquare, Minus, Plus, Star } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, LogIn, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
 import { getGuestSessionId, hasReplayedScan, markReplayedScan, setQrContext } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
@@ -83,6 +83,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const [loading, setLoading] = useState(true);
   const [sessionMins, setSessionMins] = useState<number | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [bellLoading, setBellLoading] = useState(false);
+  const [bellState, setBellState] = useState<'idle' | 'called' | 'error'>('idle');
 
   useEffect(() => {
     let cancelled = false;
@@ -270,6 +272,21 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     }
   };
 
+  const callWaiter = async () => {
+    if (bellLoading || !qrToken) return;
+    setBellLoading(true);
+    try {
+      await api.post('/tables/call-waiter', { qr_token: qrToken });
+      setBellState('called');
+      setTimeout(() => setBellState('idle'), 4000);
+    } catch {
+      setBellState('error');
+      setTimeout(() => setBellState('idle'), 3000);
+    } finally {
+      setBellLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="min-h-screen bg-paper p-4">
@@ -348,8 +365,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         </div>
       </header>
 
-      {/* QR session expiry warning banner */}
-      {tableId && sessionMins !== null && sessionMins > 0 && sessionMins <= 15 && (
+      {/* QR session expiry warning banner — only when under 5 minutes */}
+      {tableId && sessionMins !== null && sessionMins > 0 && sessionMins <= 5 && (
         <div className="bg-turmeric-light border-b border-turmeric/40 px-4 py-2 flex items-center gap-2 text-sm font-semibold text-saffron-dark">
           <AlertTriangle size={15} className="shrink-0" />
           Table session expires in {sessionMins} min{sessionMins !== 1 ? 's' : ''} — complete your order soon.
@@ -378,6 +395,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       )}
 
       <section className="max-w-5xl mx-auto px-4 py-5">
+        {/* Hero card — only shown on standalone menu (no table QR scan) */}
+        {!tableId && (
         <div className="mb-4 rounded-3xl border border-border overflow-hidden shadow-card" style={{ backgroundColor: 'var(--customer-surface)' }}>
           <div className="grid gap-4 p-4 md:grid-cols-[1.3fr_.9fr] md:p-5">
             <div className="flex flex-col justify-between gap-4">
@@ -425,6 +444,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             </div>
           </div>
         </div>
+        )} {/* end !tableId hero */}
 
         {/* Today's Special strip */}
         {showSpecials && data.items.some(isActiveSpecial) && (
@@ -520,7 +540,6 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </button>
                 </div>
                 <div className={itemContentClass}>
-                  <p className="text-[11px] font-semibold text-forest">{item.category}</p>
                   <h3 className="font-fraunces text-lg font-semibold truncate" style={{ color: 'var(--customer-text)' }}>{item.name}</h3>
                   <p className="text-xs line-clamp-2 mt-1" style={{ color: 'var(--customer-muted)' }}>{showItemDescriptions ? item.description : 'Tap any item to see details at checkout.'}</p>
                   <div className="mt-auto flex items-center justify-between">
@@ -633,36 +652,27 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </div>
                   <div>
                     <h2 className="font-fraunces text-2xl font-bold text-ink">Order Placed!</h2>
-                    <p className="text-ink-soft text-sm mt-1">Your order is being prepared.</p>
+                    <p className="text-ink-soft text-sm mt-1">Your order is on its way to the kitchen.</p>
                   </div>
-                  <div className="w-full bg-paper-dark rounded-xl p-4 text-left space-y-2">
-                    <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">Order ID</p>
-                    <p className="font-mono font-bold text-ink">#{lastOrder.id.slice(0, 8).toUpperCase()}</p>
-                    {lastOrder.table_name && (
-                      <p className="text-sm text-ink-soft">Table: <span className="font-semibold text-ink">{lastOrder.table_name}</span></p>
-                    )}
-                    <div className="border-t border-border pt-2 mt-2 space-y-1">
-                      {lastOrder.items.map((item, i) => (
-                        <div key={i} className="flex justify-between text-sm">
-                          <span className="text-ink-soft">{item.quantity}× {item.name_en}</span>
-                          <PriceTag amount={Number(item.subtotal)} className="text-ink-soft" />
-                        </div>
-                      ))}
+                  <div className="w-full bg-paper-dark rounded-xl p-4 text-left space-y-1.5">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-ink-soft">Order</span>
+                      <span className="font-mono font-bold text-ink">#{lastOrder.id.slice(0, 8).toUpperCase()}</span>
                     </div>
-                    <div className="flex justify-between font-bold pt-1">
+                    {lastOrder.table_name && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-ink-soft">Table</span>
+                        <span className="font-semibold text-ink">{lastOrder.table_name}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-sm font-bold pt-1 border-t border-border mt-1">
                       <span>Total</span>
                       <PriceTag amount={Number(lastOrder.grand_total)} />
                     </div>
                   </div>
-                  <a
-                    href={`/customer/track/${lastOrder.id}`}
-                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm" style={primaryButtonStyle}
-                  >
-                    Track Order
-                  </a>
                   <button
                     onClick={() => { setCheckoutOpen(false); setLastOrder(null); }}
-                    className="text-sm text-ink-soft hover:text-ink transition-colors"
+                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold flex items-center justify-center gap-2 text-sm" style={primaryButtonStyle}
                   >
                     Back to Menu
                   </button>
@@ -753,10 +763,6 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       <span>Subtotal</span>
                       <PriceTag amount={subtotal} />
                     </div>
-                    <div className="flex justify-between text-ink-soft text-xs italic opacity-80">
-                      <span>Includes 13% VAT</span>
-                      <PriceTag amount={vatAmount} />
-                    </div>
                     {promoDiscount > 0 && (
                       <div className="flex justify-between text-forest">
                         <span>Coupon {promo?.code}</span>
@@ -764,7 +770,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       </div>
                     )}
                     <div className="border-t border-border pt-2 mt-1 flex justify-between font-bold text-base">
-                      <span>Total</span>
+                      <span>Total <span className="text-xs font-normal text-ink-soft">(VAT incl.)</span></span>
                       <PriceTag amount={finalTotal} size="lg" />
                     </div>
                   </div>
@@ -781,6 +787,39 @@ export default function CustomerMenuExperience({ tableId }: Props) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Floating bell button — only shown when there's a QR/table session */}
+      {tableId && qrToken && (
+        <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2">
+          {bellState === 'called' && (
+            <div className="bg-forest text-white text-xs font-semibold rounded-xl px-3 py-1.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
+              ✓ Waiter called!
+            </div>
+          )}
+          {bellState === 'error' && (
+            <div className="bg-crimson text-white text-xs font-semibold rounded-xl px-3 py-1.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
+              Try again in a moment
+            </div>
+          )}
+          <button
+            onClick={callWaiter}
+            disabled={bellLoading || bellState === 'called'}
+            aria-label="Call waiter"
+            className={`w-14 h-14 rounded-2xl shadow-xl flex items-center justify-center transition-all duration-200 active:scale-95 disabled:opacity-70 ${
+              bellState === 'called'
+                ? 'bg-forest text-white'
+                : 'bg-paper border-2 border-border text-ink hover:border-saffron hover:text-saffron'
+            }`}
+          >
+            {bellLoading
+              ? <Loader2 size={22} className="animate-spin" />
+              : bellState === 'called'
+                ? <CheckCircle2 size={22} />
+                : <Bell size={22} />
+            }
+          </button>
+        </div>
+      )}
     </main>
   );
 }

@@ -55,14 +55,15 @@ ACCESS_COOKIE = "access_token"
 REFRESH_COOKIE = "refresh_token"
 CSRF_COOKIE = "csrf_token"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
-ADMIN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin})
-STAFF_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier})
-SERVICE_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.waiter, UserRole.staff, UserRole.cashier})
-KITCHEN_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin, UserRole.kitchen_staff, UserRole.staff})
-CAFE_MANAGER_ROLES = frozenset({UserRole.admin, UserRole.platform_admin, UserRole.cafe_owner, UserRole.branch_admin})
-ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin})
-CAFE_STAFF_ROLES = frozenset({UserRole.cafe_owner, UserRole.branch_admin, UserRole.admin, UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
-STAFF_MANAGED_ROLES = frozenset({UserRole.staff, UserRole.waiter, UserRole.kitchen_staff})
+ADMIN_ROLES = frozenset({UserRole.platform_admin})
+# All non-customer roles — includes legacy values still present in DB
+STAFF_ROLES = frozenset({
+    UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff,
+    UserRole.admin, UserRole.branch_admin, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier,
+})
+CAFE_MANAGER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
+ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
+CAFE_OWNER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
 CUSTOMER_ROLE = UserRole.customer
 
 
@@ -76,14 +77,6 @@ def user_is_customer(user: User | None) -> bool:
 
 def user_is_staff(user: User | None) -> bool:
     return user_has_role(user, STAFF_ROLES)
-
-
-def user_is_service_staff(user: User | None) -> bool:
-    return user_has_role(user, SERVICE_ROLES)
-
-
-def user_is_kitchen_staff(user: User | None) -> bool:
-    return user_has_role(user, KITCHEN_ROLES)
 
 
 def user_is_cafe_manager(user: User | None) -> bool:
@@ -130,13 +123,18 @@ def _jwt_payload(*, user: User, token_type: str, expires_delta: timedelta, jti: 
     return payload
 
 
-def create_access_token(user: User, csrf: str, settings: Settings) -> tuple[str, str]:
+def create_access_token(user: User, csrf: str, settings: Settings, expire_minutes: int | None = None) -> tuple[str, str]:
+    if expire_minutes is None:
+        if user.role == UserRole.customer:
+            expire_minutes = settings.access_token_expire_minutes
+        else:
+            expire_minutes = settings.staff_access_token_expire_minutes
     jti = str(uuid.uuid4())
     token = jwt.encode(
         _jwt_payload(
             user=user,
             token_type="access",
-            expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+            expires_delta=timedelta(minutes=expire_minutes),
             jti=jti,
             csrf=csrf,
         ),
@@ -178,14 +176,18 @@ def set_auth_cookies(
     refresh_token: str,
     csrf_token: str,
     settings: Settings,
+    access_expire_minutes: int | None = None,
 ) -> None:
     is_prod = settings.environment.strip().lower() == "production"
     samesite_policy = "none" if is_prod else "lax"
-    
+    if access_expire_minutes is None:
+        access_expire_minutes = settings.access_token_expire_minutes
+    access_max_age = access_expire_minutes * 60
+
     response.set_cookie(
         ACCESS_COOKIE,
         access_token,
-        max_age=settings.access_token_expire_minutes * 60,
+        max_age=access_max_age,
         httponly=True,
         secure=is_prod,
         samesite=samesite_policy,
@@ -203,7 +205,7 @@ def set_auth_cookies(
     response.set_cookie(
         CSRF_COOKIE,
         csrf_token,
-        max_age=settings.access_token_expire_minutes * 60,
+        max_age=access_max_age,
         httponly=False,
         secure=is_prod,
         samesite=samesite_policy,
@@ -358,41 +360,26 @@ async def require_staff(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-async def require_waiter(user: User = Depends(get_current_user)) -> User:
-    if not user_is_service_staff(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    return user
-
-
-async def require_kitchen_staff(user: User = Depends(get_current_user)) -> User:
-    if not user_is_kitchen_staff(user):
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    return user
-
-
-
 async def require_cafe_manager(user: User = Depends(get_current_user)) -> User:
     if not user_is_cafe_manager(user):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
-CAFE_OWNER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
-
-
 async def require_cafe_owner(user: User = Depends(get_current_user)) -> User:
-    # NOTE: this must be narrower than require_cafe_manager — branch_admin and
-    # admin are cafe managers but NOT cafe owners, so do not reuse that check.
     if not user_has_role(user, CAFE_OWNER_ROLES):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
     return user
 
 
+# Alias — callers that used require_waiter/require_kitchen_staff now use require_staff
+require_waiter = require_staff
+require_kitchen_staff = require_staff
+
+
 async def require_can_view_analytics(user: User = Depends(get_current_user)) -> User:
     if not user_has_role(user, ANALYTICS_ROLES):
         raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "You don't have permission to do this."})
-    if user.role == UserRole.admin and not user.can_view_analytics:
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Analytics access not granted. Ask the cafe owner to enable it."})
     return user
 
 

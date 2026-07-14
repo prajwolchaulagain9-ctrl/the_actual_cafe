@@ -10,14 +10,12 @@ from app.utils.validation import NEPAL_PHONE_RE, SafeName, sanitize_plain_text
 
 class StaffCreate(BaseModel):
     username: str = Field(min_length=2, max_length=100)
-    role: UserRole = UserRole.waiter
     password: str = Field(min_length=6, max_length=128)
 
 
 class StaffUpdate(BaseModel):
     name: SafeName | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, pattern=NEPAL_PHONE_RE.pattern)
-    role: UserRole | None = None
     is_active: bool | None = None
 
 

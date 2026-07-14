@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import CAFE_STAFF_ROLES, get_current_user, get_optional_current_user, require_cafe_manager, require_staff, user_has_role, user_is_customer, utc_now, user_is_platform_admin
+from app.core.security import STAFF_ROLES, get_current_user, get_optional_current_user, require_cafe_manager, require_staff, user_has_role, user_is_customer, utc_now, user_is_platform_admin
 from app.models.domain import AuditStatus, Order, Review, ReviewStatus, User
 from app.schemas.reviews import ReviewCreate, ReviewModerationUpdate, ReviewReplyCreate, ReviewResponse
 from app.utils.audit import write_audit_log
@@ -27,7 +27,7 @@ async def list_reviews(
     user: User | None = Depends(get_optional_current_user),
 ) -> list[ReviewResponse]:
     query = select(Review).options(selectinload(Review.customer_user)).order_by(Review.created_at.desc())
-    is_manager = user_has_role(user, CAFE_STAFF_ROLES)
+    is_manager = user_has_role(user, STAFF_ROLES)
     if user and user.cafe_id:
         query = query.where(Review.cafe_id == user.cafe_id)
     elif user_is_customer(user):
