@@ -55,7 +55,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
   const qrToken = searchParams.get('qr');
   const checkoutRequested = searchParams.get('checkout') === '1';
-  const { items, addItem, updateQty, removeItem, clearCart, setContext, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
+  const { items, addItem, updateQty, removeItem, clearCart, setContext, setCafeId, setLastOrderId, getTotalItems, getTotalPrice } = useCartStore();
 
   const [data, setData] = useState<CafePublicMenu | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -107,11 +107,12 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       .then(([menu, reviewRows]) => {
         if (cancelled) return;
         setData(menu);
+        setCafeId(menu.cafe?.id ?? null);
         setReviews(reviewRows);
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [tableId, qrToken, setContext, customerFeatures.reviews]);
+  }, [tableId, qrToken, setContext, setCafeId, customerFeatures.reviews]);
 
   useEffect(() => {
     if (!checkoutRequested || loading || getTotalItems() === 0) return;
@@ -217,6 +218,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   };
 
   const placeOrder = async () => {
+    if (placing) return;
     if (!isLoggedIn && !qrToken) {
       router.push('/auth/login');
       return;
@@ -361,6 +363,19 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               Sign in
             </Link>
           )}
+          {getTotalItems() > 0 && (
+            <button
+              onClick={() => setCheckoutOpen(true)}
+              className="relative min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-border shrink-0 hover:bg-paper-dark transition-colors"
+              style={{ color: 'var(--customer-primary)' }}
+              aria-label={`Cart: ${getTotalItems()} items`}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 rounded-full text-[10px] font-bold flex items-center justify-center px-1 text-white" style={{ backgroundColor: 'var(--customer-accent)' }}>
+                {getTotalItems() > 99 ? '99+' : getTotalItems()}
+              </span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -479,11 +494,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                           </button>
                         ) : (
                           <div className="flex items-center gap-1 bg-saffron-light rounded-lg p-0.5">
-                            <button onClick={() => qty <= 1 ? removeItem(mapped.id) : updateQty(mapped.id, qty - 1)} className="h-8 w-8 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Remove ${mapped.name}`}>
+                            <button onClick={() => qty <= 1 ? removeItem(mapped.id) : updateQty(mapped.id, qty - 1)} className="h-9 w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Remove ${mapped.name}`}>
                               <Minus size={12} />
                             </button>
                             <span className="w-5 text-center text-xs font-bold text-saffron-dark">{qty}</span>
-                            <button onClick={() => addItem(mapped)} className="h-8 w-8 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${mapped.name}`}>
+                            <button onClick={() => addItem(mapped)} className="h-9 w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${mapped.name}`}>
                               <Plus size={12} />
                             </button>
                           </div>
@@ -534,7 +549,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       <Flame size={8} /> {rawItem.special_event_name || 'Special'}
                     </div>
                   )}
-                  <button onClick={() => toggleFavorite(item.id)} className="absolute top-1.5 right-1.5 h-8 w-8 rounded-full bg-white/85 text-saffron flex items-center justify-center" aria-label="Toggle favorite">
+                  <button onClick={() => toggleFavorite(item.id)} className="absolute top-1.5 right-1.5 h-9 w-9 rounded-full bg-white/85 text-saffron flex items-center justify-center" aria-label="Toggle favorite">
                     <Heart size={14} className={favorites.includes(item.id) ? 'fill-current' : ''} />
                   </button>
                 </div>
@@ -549,7 +564,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                       )}
                     </div>
                     {qty === 0 ? (
-                      <button onClick={() => addItem(item)} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center transition-transform active:scale-95" style={primaryButtonStyle} aria-label={`Add ${item.name}`}>
+                      <button onClick={() => { addItem(item); if (navigator.vibrate) navigator.vibrate(50); }} className="min-h-11 min-w-11 rounded-lg bg-saffron text-white flex items-center justify-center transition-transform active:scale-95" style={primaryButtonStyle} aria-label={`Add ${item.name}`}>
                         <Plus size={18} />
                       </button>
                     ) : (
@@ -558,7 +573,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                           <Minus size={16} />
                         </button>
                         <span className="w-6 text-center font-bold text-saffron-dark">{qty}</span>
-                        <button onClick={() => addItem(item)} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${item.name}`}>
+                        <button onClick={() => { addItem(item); if (navigator.vibrate) navigator.vibrate(30); }} className="min-h-9 min-w-9 bg-paper rounded-md flex items-center justify-center transition-transform active:scale-95" aria-label={`Add ${item.name}`}>
                           <Plus size={16} />
                         </button>
                       </div>
@@ -610,7 +625,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                     </button>
                   ))}
                 </div>
-                <textarea value={reviewText} onChange={(event) => setReviewText(event.target.value)} className="w-full min-h-24 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Tell others what stood out." />
+                <textarea value={reviewText} onChange={(event) => setReviewText(event.target.value)} maxLength={500} className="w-full min-h-24 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Tell others what stood out." />
                 {reviewError && <p className="mt-2 text-xs text-crimson">{reviewError}</p>}
                 <button onClick={submitReview} disabled={reviewSubmitting} className="mt-3 min-h-11 px-4 rounded-lg bg-forest text-white font-semibold disabled:opacity-60">
                   {reviewSubmitting ? 'Submitting…' : 'Submit review'}
@@ -710,7 +725,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                 /* ── Phase 2: Order form ── */
                 <>
                   <h2 className="font-jakarta text-xl font-bold text-ink">Checkout</h2>
-                  <textarea value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
+                  <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} className="mt-4 w-full min-h-20 rounded-lg border border-border p-3 outline-none focus:border-saffron" placeholder="Kitchen notes" />
                   <div className="mt-4 rounded-lg bg-paper-dark p-4">
                     <p className="text-sm font-semibold text-ink">Promo code</p>
                     {showCoupons && isLoggedIn && (
@@ -750,6 +765,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                         value={promoCode}
                         onChange={(event) => { setPromoCode(event.target.value.toUpperCase()); setPromo(null); setPromoError(null); setSelectedCouponCode(null); }}
                         placeholder="e.g. WELCOME10"
+                        maxLength={50}
                         className="h-11 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-saffron"
                       />
                       <button type="button" onClick={() => void applyPromo()} className="min-h-11 px-4 rounded-lg bg-forest text-white text-sm font-semibold" style={primaryButtonStyle}>Apply</button>

@@ -33,6 +33,7 @@ function DeltaBadge({ today, yesterday }: { today: number; yesterday: number }) 
 
 const QUICK_LINKS = [
   { label: 'Analytics', icon: BarChart3, path: '/owner/analytics', color: 'text-saffron', bg: 'bg-saffron/10' },
+  { label: 'Orders', icon: ShoppingBag, path: '/owner/orders', color: 'text-turmeric', bg: 'bg-turmeric/10' },
   { label: 'Menu', icon: Utensils, path: '/owner/menu', color: 'text-forest', bg: 'bg-forest/10' },
   { label: 'Tables & QR', icon: QrCode, path: '/owner/tables', color: 'text-turmeric', bg: 'bg-turmeric-light' },
   { label: 'Reviews', icon: Star, path: '/owner/reviews', color: 'text-crimson', bg: 'bg-crimson-light' },
@@ -250,7 +251,7 @@ export default function OwnerDashboardPage() {
                 <item.icon size={17} className={item.color} />
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/60 mb-0.5">{item.label}</p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-ink-soft/70 mb-0.5">{item.label}</p>
                 {item.value}
               </div>
             </div>

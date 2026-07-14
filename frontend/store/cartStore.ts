@@ -9,9 +9,11 @@ interface CartItem extends Item {
 
 interface CartState {
   items: CartItem[];
+  cafeId: string | null;
   tableId: string | null;
   qrToken: string | null;
   lastOrderId: string | null;
+  setCafeId: (cafeId: string | null) => void;
   setContext: (context: { tableId?: string | null; qrToken?: string | null }) => void;
   setLastOrderId: (orderId: string | null) => void;
   addItem: (item: Item, qty?: number) => void;
@@ -27,9 +29,16 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
+      cafeId: null,
       tableId: null,
       qrToken: null,
       lastOrderId: null,
+      setCafeId: (cafeId) => set((state) => {
+        if (state.cafeId && cafeId && state.cafeId !== cafeId) {
+          return { cafeId, items: [] };
+        }
+        return { cafeId };
+      }),
       setContext: (context) => set((state) => {
         const nextTableId = context.tableId !== undefined ? context.tableId : state.tableId;
         const nextQrToken = context.qrToken !== undefined ? context.qrToken : state.qrToken;
@@ -61,6 +70,10 @@ export const useCartStore = create<CartState>()(
         set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
       },
       updateQty: (itemId, qty) => {
+        if (qty <= 0) {
+          set((state) => ({ items: state.items.filter((i) => i.id !== itemId) }));
+          return;
+        }
         set((state) => ({
           items: state.items.map((i) => (i.id === itemId ? { ...i, qty } : i)),
         }));

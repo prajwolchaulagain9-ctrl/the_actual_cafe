@@ -335,7 +335,8 @@ export default function CustomerOrdersPage() {
                 value={reviewText}
                 onChange={(event) => setReviewText(event.target.value)}
                 placeholder="Tell the cafe what stood out."
-                className="min-h-28 w-full rounded-xl border border-border bg-white p-3 text-sm outline-none focus:border-saffron"
+                maxLength={500}
+                className="min-h-28 w-full rounded-xl border border-border bg-white p-3 text-base outline-none focus:border-saffron"
               />
               {reviewError && <p className="mt-2 text-xs font-semibold text-crimson">{reviewError}</p>}
             </div>

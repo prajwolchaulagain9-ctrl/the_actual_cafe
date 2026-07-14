@@ -106,6 +106,15 @@ export default function CompleteCustomerProfilePage() {
           />
         </div>
         {error && <p className="mt-3 text-sm text-crimson">{error}</p>}
+        {!error && phone.length > 0 && phone.length < 10 && (
+          <p className="mt-2 text-xs text-ink-soft">{10 - phone.length} more digits needed</p>
+        )}
+        {!error && phone.length === 10 && /^(97|98)\d{8}$/.test(phone) && (
+          <p className="mt-2 text-xs text-forest">Valid Nepal mobile number</p>
+        )}
+        {!error && phone.length === 10 && !/^(97|98)\d{8}$/.test(phone) && (
+          <p className="mt-2 text-xs text-crimson">Must start with 97 or 98</p>
+        )}
 
         <button
           type="submit"

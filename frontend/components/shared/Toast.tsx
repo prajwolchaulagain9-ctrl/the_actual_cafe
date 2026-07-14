@@ -44,6 +44,8 @@ export default function Toast({ message, type, onClose, autoDismiss = true }: To
           onClose();
         }
       }}
+      role="status"
+      aria-live="polite"
       className={`fixed bottom-[calc(64px+env(safe-area-inset-bottom)+24px)] left-4 right-4 flex items-center justify-between p-4 rounded-xl shadow-elevated z-50 ${bg} ${text}`}
     >
       <div className="flex items-center gap-3">

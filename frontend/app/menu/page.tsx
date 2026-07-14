@@ -125,7 +125,7 @@ export default function LandingPage() {
                   style={{ borderColor: 'var(--customer-border)' }}
                 />
               </div>
-              <p className="text-center font-dm-sans text-xs font-medium leading-tight line-clamp-2 mb-1.5" style={{ color: 'var(--customer-text)' }}>
+              <p className="text-center font-jakarta text-xs font-medium leading-tight line-clamp-2 mb-1.5" style={{ color: 'var(--customer-text)' }}>
                 {item.name_en}
               </p>
               <span className="text-[11px] font-bold" style={{ color: 'var(--customer-primary)' }}>

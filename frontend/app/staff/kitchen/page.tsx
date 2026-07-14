@@ -32,10 +32,14 @@ export default function KitchenPage() {
   const loadOrders = useCallback(() => {
     listRecentOrders({ limit: 100 })
       .then((rows) => {
-        const pending = rows
-          .filter((o) => o.status === 'pending')
-          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-        setOrders(pending);
+        const active = rows
+          .filter((o) => o.status === 'pending' || o.status === 'preparing')
+          .sort((a, b) => {
+            if (a.status === 'preparing' && b.status !== 'preparing') return -1;
+            if (b.status === 'preparing' && a.status !== 'preparing') return 1;
+            return Date.parse(a.created_at) - Date.parse(b.created_at);
+          });
+        setOrders(active);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -83,6 +87,19 @@ export default function KitchenPage() {
       window.removeEventListener('staff-notification', onAnyOrderEvent);
     };
   }, [loadOrders, soundOn]);
+
+  const startPreparing = async (id: string) => {
+    setMovingId(id);
+    try {
+      await updateOrderStatus(id, 'preparing' as OrderStatus);
+      setOrders((cur) => cur.map((o) => o.id === id ? { ...o, status: 'preparing' as OrderStatus } : o));
+      notify('Order moved to preparing.');
+    } catch {
+      notify('Failed to update order.', 'error');
+    } finally {
+      setMovingId(null);
+    }
+  };
 
   const markReady = async (id: string) => {
     setMovingId(id);
@@ -161,7 +178,7 @@ export default function KitchenPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0, scale: isNew ? [1, 1.02, 1] : 1 }}
                   exit={{ opacity: 0, scale: 0.9 }}
-                  className={`bg-paper rounded-2xl border border-border shadow-card overflow-hidden border-l-4 border-l-amber-400 ${isNew ? 'ring-2 ring-amber-400/60' : ''}`}
+                  className={`bg-paper rounded-2xl border border-border shadow-card overflow-hidden border-l-4 ${order.status === 'preparing' ? 'border-l-saffron' : 'border-l-amber-400'} ${isNew ? 'ring-2 ring-amber-400/60' : ''}`}
                 >
                   <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-2">
                     <div>
@@ -173,6 +190,9 @@ export default function KitchenPage() {
                         <span className={`text-xs font-semibold ${timerColor(order.created_at)}`}>
                           {timeAgo(order.created_at)}
                         </span>
+                        {order.status === 'preparing' && (
+                          <span className="bg-saffron/15 text-saffron text-[10px] font-bold px-2 py-0.5 rounded-full ml-1">Preparing</span>
+                        )}
                       </div>
                     </div>
                     <div className="text-right">
@@ -212,18 +232,41 @@ export default function KitchenPage() {
                     )}
                   </div>
 
-                  <div className="px-4 pb-4">
-                    <button
-                      onClick={() => markReady(order.id)}
-                      disabled={movingId === order.id}
-                      className="w-full min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-forest hover:bg-forest-dark text-white"
-                    >
-                      {movingId === order.id ? (
-                        <Loader2 size={15} className="animate-spin" />
-                      ) : (
-                        <><CheckCircle2 size={15} /> Mark Ready</>
-                      )}
-                    </button>
+                  <div className="px-4 pb-4 flex gap-2">
+                    {order.status === 'pending' ? (
+                      <>
+                        <button
+                          onClick={() => startPreparing(order.id)}
+                          disabled={movingId === order.id}
+                          className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-saffron hover:bg-saffron-dark text-white"
+                        >
+                          {movingId === order.id ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <><ChefHat size={15} /> Start Cooking</>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => markReady(order.id)}
+                          disabled={movingId === order.id}
+                          className="min-h-[44px] px-4 font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 border border-forest text-forest hover:bg-forest/10"
+                        >
+                          <CheckCircle2 size={15} /> Ready
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => markReady(order.id)}
+                        disabled={movingId === order.id}
+                        className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-forest hover:bg-forest-dark text-white"
+                      >
+                        {movingId === order.id ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <><CheckCircle2 size={15} /> Mark Ready</>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               );

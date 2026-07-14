@@ -7,11 +7,10 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 const NAV = [
-  { label: 'Features', href: '/features' },
-  { label: 'How it works', href: '/how-it-works' },
-  { label: 'Request quote', href: '/pricing' },
-  { label: 'System map', href: '/#system-map' },
-  { label: 'Contact', href: '/contact' },
+  { label: 'विशेषताहरू', labelEn: 'Features', href: '/features' },
+  { label: 'कसरी काम गर्छ', labelEn: 'How it works', href: '/how-it-works' },
+  { label: 'मूल्य', labelEn: 'Pricing', href: '/pricing' },
+  { label: 'सम्पर्क', labelEn: 'Contact', href: '/contact' },
 ];
 
 export default function Navbar() {
@@ -20,7 +19,7 @@ export default function Navbar() {
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 24);
-    fn(); // Check immediately on mount
+    fn();
     window.addEventListener('scroll', fn, { passive: true });
     return () => window.removeEventListener('scroll', fn);
   }, []);
@@ -40,12 +39,12 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
           <BrandLogo href="/" size="sm" className="shrink-0" />
 
-          <nav className="hidden md:flex items-center gap-0.5 absolute left-1/2 -translate-x-1/2">
+          <nav className="hidden md:flex items-center gap-0.5 absolute left-1/2 -translate-x-1/2" aria-label="Main navigation">
             {NAV.map((item) => (
               <Link
-                key={item.label}
+                key={item.labelEn}
                 href={item.href}
-                className="px-4 py-2 text-sm font-medium text-[#6B4220] hover:text-[#44260F] rounded-xl hover:bg-[#44260F]/6 transition-all duration-200 font-jakarta"
+                className="px-4 py-2 text-sm font-medium text-[#6B4220] hover:text-[#44260F] rounded-xl hover:bg-[#44260F]/6 transition-all duration-200"
               >
                 {item.label}
               </Link>
@@ -55,23 +54,23 @@ export default function Navbar() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/qr-gate"
-              className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#92400E]/20 bg-[#FBEAD7]/60 text-[#92400E] text-sm font-semibold hover:bg-[#FBEAD7] hover:border-[#92400E]/40 transition-all duration-200 font-jakarta"
+              className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#92400E]/20 bg-[#FBEAD7]/60 text-[#92400E] text-sm font-semibold hover:bg-[#FBEAD7] hover:border-[#92400E]/40 transition-all duration-200 min-h-[44px]"
             >
               <Scan size={14} />
-              I&apos;m at a cafe
+              स्क्यान गर्नुहोस्
             </Link>
             <motion.a
               href="/pricing"
-              whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
-              className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#44260F] text-white text-sm font-semibold hover:bg-[#2A1A0E] transition-colors font-jakarta shadow-md shadow-[#44260F]/20"
+              className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#44260F] text-white text-sm font-semibold hover:bg-[#2A1A0E] transition-colors shadow-md shadow-[#44260F]/20 min-h-[44px] items-center active:bg-[#2A1A0E]"
             >
-              Request quote
+              निःशुल्क सुरु
             </motion.a>
             <button
               onClick={() => setOpen(!open)}
-              className="md:hidden p-2 rounded-xl hover:bg-[#FBEAD7]/60 text-[#44260F] transition-colors"
-              aria-label="Toggle menu"
+              className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-[#FBEAD7]/60 text-[#44260F] transition-colors"
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              aria-expanded={open}
             >
               <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
                 {open
@@ -95,22 +94,23 @@ export default function Navbar() {
           >
             {NAV.map((item) => (
               <Link
-                key={item.label}
+                key={item.labelEn}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="px-4 py-3 text-sm font-medium text-[#6B4220] hover:text-[#44260F] hover:bg-[#FBEAD7]/60 rounded-xl transition-all font-jakarta"
+                className="px-4 py-3 text-base font-medium text-[#6B4220] hover:text-[#44260F] hover:bg-[#FBEAD7]/60 rounded-xl transition-all min-h-[48px] flex items-center"
               >
-                {item.label}
+                <span>{item.label}</span>
+                <span className="ml-2 text-xs text-[#6B4220]/40">{item.labelEn}</span>
               </Link>
             ))}
             <div className="pt-3 border-t border-[#F0E3CC] flex flex-col gap-2 mt-1">
               <Link href="/qr-gate" onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-4 py-3 rounded-full border border-[#92400E]/25 bg-[#FBEAD7]/50 text-[#92400E] text-sm font-semibold font-jakarta">
-                <Scan size={14} />I&apos;m at a cafe
+                className="flex items-center gap-2 px-4 py-3 rounded-full border border-[#92400E]/25 bg-[#FBEAD7]/50 text-[#92400E] text-sm font-semibold min-h-[48px]">
+                <Scan size={14} />म क्याफेमा छु
               </Link>
               <Link href="/pricing" onClick={() => setOpen(false)}
-                className="flex items-center justify-center px-4 py-3 rounded-full bg-[#44260F] text-white text-sm font-semibold font-jakarta shadow-md">
-                Request quote
+                className="flex items-center justify-center px-4 py-3 rounded-full bg-[#44260F] text-white text-sm font-semibold shadow-md min-h-[48px]">
+                निःशुल्क सुरु गर्नुहोस्
               </Link>
             </div>
           </motion.div>

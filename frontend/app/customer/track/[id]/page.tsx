@@ -15,13 +15,14 @@ import { useCustomerPortal } from '@/components/customer/CustomerPortalProvider'
 
 // Simplified 3-stage flow: placed → ready → done
 const stages = [
-  { id: 'pending',   label: 'Order Placed',   detail: 'Your order is with the kitchen.' },
+  { id: 'pending',   label: 'Order Placed',   detail: 'Your order is being prepared by the kitchen.' },
   { id: 'ready',     label: 'Food is Ready',   detail: 'Your order is ready — waiter is on the way.' },
   { id: 'completed', label: 'Enjoy your meal', detail: 'Thank you for dining with us!' },
 ];
 
 function stageIndex(status: string): number {
-  if (['pending', 'confirmed', 'preparing'].includes(status)) return 0;
+  if (status === 'pending' || status === 'confirmed') return 0;
+  if (status === 'preparing') return 0;
   if (['ready', 'served', 'billed'].includes(status)) return 1;
   if (status === 'completed') return 2;
   return 0;
@@ -71,7 +72,11 @@ export default function TrackPage({ params }: { params: { id: string } }) {
         hasLoadedOrderRef.current = true;
         if (stage >= 2 && !didConfettiRef.current) {
           didConfettiRef.current = true;
-          confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ['#92400E', '#B45309', '#15803D'] });
+          const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (!prefersReduced) {
+            confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 }, colors: ['#92400E', '#B45309', '#15803D'], disableForReducedMotion: true });
+          }
+          if (navigator.vibrate) navigator.vibrate(200);
         }
       })
       .catch((err: unknown) => {
@@ -303,7 +308,8 @@ export default function TrackPage({ params }: { params: { id: string } }) {
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
                   placeholder="Share a few words about your experience…"
-                  className="w-full min-h-20 p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-sm bg-paper mb-3"
+                  maxLength={500}
+                  className="w-full min-h-20 p-3 rounded-xl border border-border focus:border-saffron outline-none resize-none text-base bg-paper mb-3"
                 />
                 <button
                   onClick={submitReview}

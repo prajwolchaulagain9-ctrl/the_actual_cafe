@@ -87,7 +87,7 @@ export default function MenuLayout({ children }: { children: ReactNode }) {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-medium font-dm-sans">{item.label}</span>
+                <span className="text-[10px] font-medium font-jakarta">{item.label}</span>
               </button>
             ))}
           </div>

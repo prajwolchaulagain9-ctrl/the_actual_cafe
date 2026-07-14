@@ -10,6 +10,7 @@ import { createTable, listTables, updateTable, assignTableStaff, type Table } fr
 import { listStaff, type StaffMember } from '@/lib/services/staffService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 import LoadError from '@/components/shared/LoadError';
+import { ConfirmSheet } from '@/components/shared';
 
 export default function AdminTablesPage() {
   const [tables, setTables] = useState<Table[]>([]);
@@ -24,6 +25,7 @@ export default function AdminTablesPage() {
   const [editForm, setEditForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [editSaving, setEditSaving] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [confirmRegenTable, setConfirmRegenTable] = useState<Table | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const loadTables = () => {
@@ -270,7 +272,7 @@ export default function AdminTablesPage() {
                       className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-turmeric text-turmeric text-sm font-semibold hover:bg-turmeric/10 transition-colors">
                       <Download size={15} />Download
                     </button>
-                    <button onClick={() => regenerate(table)} disabled={isRegenerating}
+                    <button onClick={() => setConfirmRegenTable(table)} disabled={isRegenerating}
                       className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-forest text-forest text-sm font-semibold hover:bg-forest/10 transition-colors disabled:opacity-60">
                       <RefreshCw size={15} className={isRegenerating ? 'animate-spin' : ''} />
                       {isRegenerating ? 'Regenerating…' : 'Regenerate'}
@@ -323,6 +325,17 @@ export default function AdminTablesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmSheet
+        isOpen={!!confirmRegenTable}
+        onClose={() => setConfirmRegenTable(null)}
+        title="Regenerate QR Code?"
+        description={`This will invalidate the current QR code for "${confirmRegenTable?.name ?? ''}". Existing printed codes will stop working.`}
+        dangerActionLabel="Regenerate"
+        onConfirm={() => {
+          if (confirmRegenTable) regenerate(confirmRegenTable);
+        }}
+      />
     </div>
   );
 }

@@ -46,7 +46,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h4 className="font-sora text-sm font-bold text-ink truncate">{item.name}</h4>
+          <h4 className="font-jakarta text-sm font-bold text-ink truncate">{item.name}</h4>
           <PriceTag amount={item.price} size="sm" className="text-saffron" />
         </div>
       </motion.div>
@@ -75,7 +75,7 @@ export default function ItemCard({ variant, item, cartQty = 0, onAdd, onIncremen
               </span>
             )}
           </div>
-          <p className="font-dm-sans text-xs text-ink-soft line-clamp-2 mt-1 mb-2">{item.description}</p>
+          <p className="font-jakarta text-xs text-ink-soft line-clamp-2 mt-1 mb-2">{item.description}</p>
           
           <div className="mt-auto flex items-center justify-between">
             <PriceTag amount={item.price} size="md" />

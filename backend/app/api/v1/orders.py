@@ -454,7 +454,9 @@ async def get_my_order(
 
 
 @router.get("/guest/{order_id}", response_model=OrderResponse)
+@limiter.limit("10/minute")
 async def get_guest_order(
+    request: Request,
     order_id: uuid.UUID,
     guest_session_id: str = Query(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9:-]+$"),
     db: AsyncSession = Depends(get_db),

@@ -17,7 +17,7 @@ export default function ConfirmSheet({
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose}>
       <div className="flex flex-col pt-4">
-        <h3 className="font-sora text-xl font-bold text-ink text-center mb-2">{title}</h3>
+        <h3 className="font-fraunces text-xl font-bold text-ink text-center mb-2">{title}</h3>
         <p className="text-ink-soft text-center text-sm mb-8">{description}</p>
         
         <div className="flex flex-col gap-3">

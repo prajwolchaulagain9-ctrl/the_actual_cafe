@@ -20,7 +20,18 @@ const FALLBACK = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?a
 // ─── Bill Split Modal ────────────────────────────────────────────────────────
 function BillSplitModal({ total, onClose }: { total: number; onClose: () => void }) {
   const [splits, setSplits] = useState(2);
+  const [copied, setCopied] = useState(false);
   const perPerson = splits > 0 ? Math.ceil((total / splits) * 100) / 100 : 0;
+
+  const copySplit = async () => {
+    const text = `Bill Split\nTotal: Rs ${total.toLocaleString()}\nSplit: ${splits} people\nPer person: Rs ${perPerson.toLocaleString()}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard not available */ }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end md:items-center justify-center p-4">
       <div className="bg-paper rounded-3xl border border-border shadow-elevated w-full max-w-sm animate-in slide-in-from-bottom-4 duration-200">
@@ -57,8 +68,13 @@ function BillSplitModal({ total, onClose }: { total: number; onClose: () => void
             </div>
           )}
         </div>
-        <div className="px-5 pb-5">
-          <button onClick={onClose} className="w-full h-11 rounded-2xl bg-ink text-white font-bold text-sm">Done</button>
+        <div className="px-5 pb-5 flex gap-2">
+          {splits > 1 && (
+            <button onClick={copySplit} className="h-11 px-4 rounded-2xl border border-border text-ink font-bold text-sm hover:bg-paper-dark transition-colors">
+              {copied ? 'Copied!' : 'Copy'}
+            </button>
+          )}
+          <button onClick={onClose} className="flex-1 h-11 rounded-2xl bg-ink text-white font-bold text-sm">Done</button>
         </div>
       </div>
     </div>
@@ -414,6 +430,29 @@ export default function POSPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const searchRef = useRef<HTMLInputElement>(null);
+  const checkoutRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === '/' || (e.key === 'f' && (e.metaKey || e.ctrlKey))) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        checkoutRef.current();
+      }
+      if (e.key === 'Escape') {
+        setSearch('');
+        searchRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const categoryById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name_en])), [categories]);
   const enrichedItems = useMemo(() => menuItems.map(i => ({ ...i, categoryName: categoryById[i.category_id] || 'Other' })), [menuItems, categoryById]);
   const categoryLabels = useMemo(() => ['All', ...categories.map(c => c.name_en)], [categories]);
@@ -458,6 +497,8 @@ export default function POSPage() {
     }
   };
 
+  checkoutRef.current = handleCheckout;
+
   const orderPanelProps = {
     items, updateQty, removeItem, clearCart, total, tables, customers,
     orderType, setOrderType, tableId, setTableId,
@@ -478,8 +519,9 @@ export default function POSPage() {
             <div className="relative">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft pointer-events-none" />
               <input
+                ref={searchRef}
                 type="text"
-                placeholder="Search menu…"
+                placeholder="Search menu… (press /)"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="w-full h-10 pl-10 pr-4 rounded-xl border border-border focus:border-saffron bg-paper text-sm outline-none transition-colors"

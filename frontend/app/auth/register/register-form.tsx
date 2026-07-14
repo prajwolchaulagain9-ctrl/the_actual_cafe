@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getMe, registerCustomer, type UserResponse } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
@@ -25,6 +25,7 @@ function normalizeRole(role: UserResponse['role']): AppRole {
   return role.toUpperCase() as AppRole;
 }
 
+const PHONE_PATTERN = /^(97|98)\d{8}$/;
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -33,8 +34,19 @@ export default function RegisterForm() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  const fieldErrors = {
+    name: touched.name && name.length > 0 && name.length < 2 ? 'Name must be at least 2 characters' : null,
+    email: touched.email && email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Enter a valid email address' : null,
+    phone: touched.phone && phone.length > 0 && !PHONE_PATTERN.test(phone) ? 'Enter 10-digit number starting with 97 or 98' : null,
+    password: touched.password && password.length > 0 && password.length < 8 ? 'Password must be at least 8 characters' : null,
+  };
+
+  const handleBlur = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
 
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,6 +71,11 @@ export default function RegisterForm() {
     }
   };
 
+  const inputClass = (field: keyof typeof fieldErrors) =>
+    `w-full h-[52px] px-4 rounded-xl border outline-none transition-colors text-base ${
+      fieldErrors[field] ? 'border-crimson focus:border-crimson focus:ring-1 focus:ring-crimson' : 'border-border focus:border-saffron focus:ring-1 focus:ring-saffron'
+    }`;
+
   return (
     <>
       <div className="w-full flex flex-col items-center mb-8">
@@ -70,39 +87,84 @@ export default function RegisterForm() {
 
       <div className="w-full bg-paper rounded-2xl shadow-card p-6 border border-border">
         <form onSubmit={handleRegister} className="space-y-4">
-          <input
-            type="text"
-            required
-            minLength={2}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Full name"
-            className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
-          />
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email address"
-            className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
-          />
-          <input
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="Nepal mobile number"
-            className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
-          />
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
-            className="w-full h-[52px] px-4 rounded-xl border border-border focus:border-saffron focus:ring-1 focus:ring-saffron outline-none transition-colors text-base"
-          />
+          <div>
+            <label htmlFor="reg-name" className="block text-sm font-semibold text-ink mb-1.5">Full name</label>
+            <input
+              id="reg-name"
+              type="text"
+              required
+              minLength={2}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              onBlur={() => handleBlur('name')}
+              placeholder="e.g. Aarav Sharma"
+              className={inputClass('name')}
+            />
+            {fieldErrors.name && <p className="mt-1 text-xs text-crimson">{fieldErrors.name}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="reg-email" className="block text-sm font-semibold text-ink mb-1.5">Email address</label>
+            <input
+              id="reg-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              onBlur={() => handleBlur('email')}
+              placeholder="you@example.com"
+              className={inputClass('email')}
+            />
+            {fieldErrors.email && <p className="mt-1 text-xs text-crimson">{fieldErrors.email}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="reg-phone" className="block text-sm font-semibold text-ink mb-1.5">
+              Phone number <span className="font-normal text-ink-soft">(optional)</span>
+            </label>
+            <input
+              id="reg-phone"
+              type="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+              onBlur={() => handleBlur('phone')}
+              placeholder="98XXXXXXXX"
+              pattern="(97|98)\d{8}"
+              className={inputClass('phone')}
+            />
+            <p className="mt-1 text-xs text-ink-soft">
+              {fieldErrors.phone || '10-digit Nepal mobile (starts with 97 or 98)'}
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="reg-password" className="block text-sm font-semibold text-ink mb-1.5">Password</label>
+            <div className="relative">
+              <input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                onBlur={() => handleBlur('password')}
+                placeholder="At least 8 characters"
+                className={`${inputClass('password')} pr-12`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-ink-soft hover:text-ink transition-colors"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {fieldErrors.password && <p className="mt-1 text-xs text-crimson">{fieldErrors.password}</p>}
+            {!fieldErrors.password && password.length >= 8 && (
+              <p className="mt-1 text-xs text-forest">Password strength: good</p>
+            )}
+          </div>
 
           <button
             type="submit"
