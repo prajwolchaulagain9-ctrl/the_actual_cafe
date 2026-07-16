@@ -15,6 +15,7 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
     cafe_id: uuid.UUID | None = None
+    intent: str | None = Field(default=None, pattern=r"^(customer|staff)$")
 
     @field_validator("email")
     @classmethod

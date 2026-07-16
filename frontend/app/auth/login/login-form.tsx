@@ -70,7 +70,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
         }
         await staffLogin({ staff_id: identifier, password, cafe_id: cafeId });
       } else {
-        await login({ email: identifier, password, cafe_id: cafeId || undefined });
+        await login({ email: identifier, password, cafe_id: cafeId || undefined, intent: mode === 'customer' ? 'customer' : 'staff' });
       }
       const user = await getMe();
       const uppercaseRole = normalizeRole(user.role);

@@ -16,6 +16,7 @@ export interface LoginRequest {
   email: string;
   password: string;
   cafe_id?: string;
+  intent?: 'customer' | 'staff';
 }
 
 export interface StaffLoginRequest {

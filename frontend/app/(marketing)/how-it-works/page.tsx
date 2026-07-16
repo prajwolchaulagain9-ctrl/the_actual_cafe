@@ -1,12 +1,10 @@
 import Navbar from '@/components/landing/Navbar';
 import HowItWorks from '@/components/landing/HowItWorks';
-import Dashboard from '@/components/landing/Dashboard';
-import CTA from '@/components/landing/CTA';
 import Footer from '@/components/landing/Footer';
 
 export const metadata = {
   title: 'How It Works | Swad Link',
-  description: 'See how Swad Link moves from cafe request to owner setup, QR ordering, staff fulfillment, and reporting.',
+  description: 'Get your cafe on Swad Link in 3 simple steps: request access, add your menu, and go live with QR ordering.',
 };
 
 export default function HowItWorksPage() {
@@ -14,8 +12,6 @@ export default function HowItWorksPage() {
     <main className="landing-page font-satoshi bg-[#FFFBF3] pt-16">
       <Navbar />
       <HowItWorks />
-      <Dashboard />
-      <CTA />
       <Footer />
     </main>
   );

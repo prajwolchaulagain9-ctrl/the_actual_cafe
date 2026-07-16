@@ -124,7 +124,15 @@ async def login(
     redis: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
 ) -> AuthMessageResponse:
-    results = (await db.execute(select(User).where(User.email == payload.email))).scalars().all()
+    all_rows = list((await db.execute(select(User).where(User.email == payload.email))).scalars().all())
+    customer_intent = payload.intent == "customer"
+
+    # Sort candidates by intent: when intent=customer prefer customer accounts first;
+    # otherwise prefer non-customer accounts so an owner isn't accidentally downgraded.
+    results = sorted(
+        all_rows,
+        key=lambda u: (u.role != UserRole.customer) if customer_intent else (u.role == UserRole.customer),
+    )
 
     # Find an active user with matching password. With the unique constraint removed,
     # the same email can own multiple cafes — try each account until one matches.
@@ -157,6 +165,35 @@ async def login(
                 raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked. {recovery}"})
             raise HTTPException(status_code=423, detail={"code": "ACCOUNT_LOCKED", "message": f"Account locked until {locked_known.locked_until.astimezone(UTC).isoformat()}. {recovery}"})
         raise HTTPException(status_code=401, detail={"code": "INVALID_CREDENTIALS", "message": GENERIC_LOGIN_ERROR})
+
+    # Intent-based account resolution: when intent=customer and the matched account
+    # is a non-customer (e.g. cafe_owner), find or create a customer account so the
+    # same person can dine at other cafes as a regular customer.
+    if customer_intent and user.role != UserRole.customer:
+        existing_customer = next(
+            (u for u in all_rows if u.role == UserRole.customer and u.is_active),
+            None,
+        )
+        if existing_customer:
+            user = existing_customer
+        else:
+            new_customer = User(
+                name=user.name,
+                email=user.email,
+                role=UserRole.customer,
+                password_hash=user.password_hash,
+                is_active=True,
+            )
+            db.add(new_customer)
+            await db.flush()
+            await remember_password(db, new_customer, new_customer.password_hash)
+            await write_audit_log(
+                db, request=request,
+                action="auth.customer_auto_created",
+                status=AuditStatus.success,
+                actor=new_customer,
+            )
+            user = new_customer
 
     # Cafe-scoped login: if cafe_id was provided, verify the user belongs to that cafe.
     # The password is already correct here, so a routing/role mismatch must NOT count
