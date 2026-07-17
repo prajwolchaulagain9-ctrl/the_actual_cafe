@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Loader2, Search, SplitSquareVertical, User, X, BookOpen,
   ShoppingCart, Utensils, Package, ChevronDown, Plus, Minus, Trash2,
-  FileText, CheckCircle2,
+  FileText, CheckCircle2, Banknote, Smartphone, Building2,
 } from 'lucide-react';
 import { Toast, type ToastType } from '@/components/shared';
 import { usePosStore } from '@/store/posStore';
@@ -11,11 +11,19 @@ import type { Item } from '@/components/shared/ItemCard';
 
 type PosItem = Item & { qty: number };
 import { listCategories, listMenuItems, type CategoryResponse, type MenuItemResponse } from '@/lib/services/menuService';
-import { createOrder, type OrderType } from '@/lib/services/orderService';
+import { createOrder, payOrder, type OrderType, type PaymentMethod } from '@/lib/services/orderService';
 import { listTables, type Table } from '@/lib/services/tableService';
 import { listCustomers, type Customer } from '@/lib/services/customerService';
+import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
+import { printBill } from '@/lib/billPrint';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200';
+
+const PAY_METHODS: { value: PaymentMethod; label: string; icon: React.ElementType }[] = [
+  { value: 'cash',  label: 'Cash',  icon: Banknote },
+  { value: 'esewa', label: 'eSewa', icon: Smartphone },
+  { value: 'bank',  label: 'Bank',  icon: Building2 },
+];
 
 // ─── Bill Split Modal ────────────────────────────────────────────────────────
 function BillSplitModal({ total, onClose }: { total: number; onClose: () => void }) {
@@ -207,7 +215,7 @@ function OrderPanel({
   items, updateQty, removeItem, clearCart, total,
   tables, customers, orderType, setOrderType,
   tableId, setTableId, selectedCustomer, setSelectedCustomer,
-  notes, setNotes, submitting, onCheckout, onSplitOpen,
+  notes, setNotes, submitting, onCheckout, onBillAndPay, onSplitOpen,
   onClose,
 }: {
   items: PosItem[];
@@ -227,6 +235,7 @@ function OrderPanel({
   setNotes: (n: string) => void;
   submitting: boolean;
   onCheckout: () => void;
+  onBillAndPay: (method: PaymentMethod) => void;
   onSplitOpen: () => void;
   onClose?: () => void;
 }) {
@@ -381,7 +390,7 @@ function OrderPanel({
           </div>
         </div>
 
-        <div className="px-4 pb-3">
+        <div className="px-4 pb-3 space-y-2.5">
           <button
             onClick={onCheckout}
             disabled={items.length === 0 || submitting || (orderType === 'dine_in' && !tableId)}
@@ -391,9 +400,31 @@ function OrderPanel({
               ? <Loader2 size={20} className="animate-spin" />
               : orderType === 'dine_in' && !tableId
                 ? 'Select a table'
-                : <><CheckCircle2 size={18} /> Place Order</>
+                : <><CheckCircle2 size={18} /> Send to Kitchen</>
             }
           </button>
+
+          {/* Manual billing: create + pay + print in one step */}
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-ink-soft/60">or bill now</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {PAY_METHODS.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  onClick={() => onBillAndPay(value)}
+                  disabled={items.length === 0 || submitting || (orderType === 'dine_in' && !tableId)}
+                  className="h-11 rounded-xl border border-saffron/40 bg-saffron/5 text-saffron font-bold text-xs flex flex-col items-center justify-center gap-0.5 hover:bg-saffron hover:text-white disabled:opacity-40 disabled:hover:bg-saffron/5 disabled:hover:text-saffron transition-colors"
+                >
+                  {submitting ? <Loader2 size={14} className="animate-spin" /> : <Icon size={14} />}
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -418,6 +449,7 @@ export default function POSPage() {
   const [loading, setLoading] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'menu' | 'order'>('menu');
+  const [cafe, setCafe] = useState<CafeProfile>({ id: 'fallback-cafe', name: 'Our Cafe', address: null, phone: null, description: null, image_url: null, logo_url: null });
 
   useEffect(() => {
     Promise.all([listCategories(), listMenuItems(), listTables().catch(() => []), listCustomers().catch(() => [])])
@@ -428,6 +460,7 @@ export default function POSPage() {
         setCustomers(cust);
       })
       .finally(() => setLoading(false));
+    getCafeProfile().then(setCafe).catch(() => undefined);
   }, []);
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -499,12 +532,48 @@ export default function POSPage() {
 
   checkoutRef.current = handleCheckout;
 
+  // Manual billing: create the order, collect payment, and print the bill in one step.
+  const handleBillAndPay = async (method: PaymentMethod) => {
+    if (items.length === 0 || submitting) return;
+    if (orderType === 'dine_in' && !tableId) {
+      setToast({ msg: 'Select a table for dine-in orders.', type: 'error' });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const created = await createOrder({
+        order_type: orderType,
+        table_id: orderType === 'dine_in' ? tableId : undefined,
+        notes: notes.trim() || undefined,
+        customer_phone: selectedCustomer?.phone || undefined,
+        items: items.map(i => ({ menu_item_id: i.id, quantity: i.qty })),
+      });
+      const paid = await payOrder(created.id, method);
+      clearCart();
+      setNotes('');
+      setTableId('');
+      setSelectedCustomer(null);
+      setMobileTab('menu');
+      if (!printBill(paid, cafe)) {
+        setToast({ msg: `Paid — ${method}. Allow pop-ups to print the bill.`, type: 'warning' });
+      } else {
+        setToast({ msg: `Bill ${paid.bill_number || paid.id.slice(0, 8).toUpperCase()} paid — ${method}.`, type: 'success' });
+      }
+    } catch (err: unknown) {
+      const d = (err as { response?: { data?: { detail?: { message?: string }; error?: { message?: string } } } })?.response?.data;
+      setToast({ msg: d?.detail?.message || d?.error?.message || 'Could not complete the bill.', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const orderPanelProps = {
     items, updateQty, removeItem, clearCart, total, tables, customers,
     orderType, setOrderType, tableId, setTableId,
     selectedCustomer, setSelectedCustomer,
     notes, setNotes, submitting,
     onCheckout: handleCheckout,
+    onBillAndPay: handleBillAndPay,
     onSplitOpen: () => setSplitOpen(true),
   };
 
