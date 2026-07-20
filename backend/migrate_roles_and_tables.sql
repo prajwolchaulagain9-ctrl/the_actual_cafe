@@ -18,5 +18,4 @@ ALTER TABLE tables
 CREATE INDEX IF NOT EXISTS ix_tables_assigned_staff ON tables(assigned_staff_id);
 
 -- 5. Ensure notification_recipient_role enum has 'staff' value
--- (Only needed if your DB does not already have it — uncomment if so)
--- ALTER TYPE notification_recipient_role ADD VALUE IF NOT EXISTS 'staff';
+ALTER TYPE notification_recipient_role ADD VALUE IF NOT EXISTS 'staff';

@@ -18,6 +18,7 @@ from app.schemas.loyalty import (
     RedeemPreviewResponse,
 )
 from app.services.loyalty import ensure_loyalty_rule, get_active_loyalty_rule, loyalty_balance, redeem_points_for_coupon, redemption_preview
+from app.api.v1.discounts import _brand_cafe_ids
 from app.utils.audit import write_audit_log
 
 router = APIRouter(prefix="/loyalty", tags=["loyalty"])
