@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -54,6 +54,7 @@ from app.schemas.cafes import (
     CafeRegisterRequest,
     CafeRegisterResponse,
     CafeRequestCreate,
+    LocaleSettingsUpdate,
     PublicMenuResponse,
     normalize_customer_theme,
 )
@@ -63,6 +64,7 @@ from app.services.email import (
     send_cafe_request_acknowledgment,
     send_cafe_request_admin_notification,
 )
+from app.services.translation import get_translations_for_locale, translate_category, translate_menu_item
 from app.utils.audit import write_audit_log
 from app.utils.urls import get_public_frontend_origin
 from app.utils.background import fire_and_forget
@@ -415,6 +417,7 @@ async def get_brand_overview(
 @router.get("/public-menu", response_model=PublicMenuResponse)
 async def get_public_menu(
     table_id: uuid.UUID | None = None,
+    locale: str | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> PublicMenuResponse:
     table = None
@@ -454,6 +457,45 @@ async def get_public_menu(
     categories = (await db.execute(categories_query)).scalars().all()
     items = (await db.execute(items_query)).scalars().all()
 
+    # Fetch translations for the requested locale
+    category_translations: dict = {}
+    item_translations: dict = {}
+    if locale and locale not in ("en",):
+        category_ids = [c.id for c in categories]
+        item_ids = [i.id for i in items]
+        if locale == "ne":
+            # Nepali is stored in the model columns directly — no translation table lookup
+            category_translations = {c.id: {"name": c.name_ne} for c in categories if c.name_ne}
+            item_translations = {}
+            for item in items:
+                trans: dict[str, str] = {}
+                if item.name_ne:
+                    trans["name"] = item.name_ne
+                if item.description_ne:
+                    trans["description"] = item.description_ne
+                if trans:
+                    item_translations[item.id] = trans
+        else:
+            category_translations = await get_translations_for_locale(db, "category", category_ids, locale)
+            item_translations = await get_translations_for_locale(db, "menu_item", item_ids, locale)
+
+    category_responses = []
+    for category in categories:
+        resp = CategoryResponse.model_validate(category)
+        ct = category_translations.get(category.id)
+        if ct:
+            resp.translated_name = ct.get("name")
+        category_responses.append(resp)
+
+    item_responses = []
+    for item in items:
+        resp = MenuItemResponse.model_validate(item)
+        it = item_translations.get(item.id)
+        if it:
+            resp.translated_name = it.get("name")
+            resp.translated_description = it.get("description")
+        item_responses.append(resp)
+
     review_filters = [Review.status == ReviewStatus.published]
     if cafe_id is not None:
         review_filters.append(Review.cafe_id == cafe_id)
@@ -481,10 +523,11 @@ async def get_public_menu(
             plan_tier=cafe.plan_tier if cafe else "trial",
         ) if settings else None,
         table=PublicTableResponse.model_validate(table) if table else None,
-        categories=[CategoryResponse.model_validate(category) for category in categories],
-        items=[MenuItemResponse.model_validate(item) for item in items],
+        categories=category_responses,
+        items=item_responses,
         average_rating=average_rating,
         review_count=int(rating_row[1] or 0),
+        enabled_locales=settings.enabled_locales if settings else ["en", "ne"],
     )
 
 
@@ -701,3 +744,66 @@ async def register_cafe(
         owner_user_id=owner.id,
         message=f"Cafe registered successfully. Staff login URL is /cafe/{admin_login_token}",
     )
+
+
+@router.get("/settings/locales")
+async def get_locale_settings(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_cafe_manager),
+) -> dict:
+    branch_id = user.cafe_id
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == branch_id))).scalar_one_or_none()
+    return {"enabled_locales": settings.enabled_locales if settings else ["en", "ne"]}
+
+
+@router.patch("/settings/locales")
+async def update_locale_settings(
+    request: Request,
+    payload: LocaleSettingsUpdate,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_cafe_manager),
+) -> dict:
+    branch_id = user.cafe_id
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == branch_id))).scalar_one_or_none()
+    if not settings:
+        settings = CafeSettings(cafe_id=branch_id, enabled_locales=payload.enabled_locales)
+        db.add(settings)
+    else:
+        old_locales = set(settings.enabled_locales)
+        settings.enabled_locales = payload.enabled_locales
+        new_locales = set(payload.enabled_locales) - old_locales - {"en", "ne"}
+        if new_locales:
+            categories = (await db.execute(select(Category).where(Category.cafe_id == branch_id))).scalars().all()
+            items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == branch_id))).scalars().all()
+            for cat in categories:
+                background_tasks.add_task(translate_category, db, cat.id, cat.name_en, payload.enabled_locales)
+            for item in items:
+                background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, payload.enabled_locales)
+    await write_audit_log(db, request=request, action="settings.locales_updated", status=AuditStatus.success, actor=user, resource_type="cafe_settings", resource_id=str(branch_id))
+    await db.commit()
+    return {"enabled_locales": settings.enabled_locales}
+
+
+@router.post("/translations/trigger")
+async def trigger_bulk_translation(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_cafe_manager),
+) -> dict:
+    branch_id = user.cafe_id
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == branch_id))).scalar_one_or_none()
+    locales = settings.enabled_locales if settings else ["en", "ne"]
+    categories = (await db.execute(select(Category).where(Category.cafe_id == branch_id))).scalars().all()
+    items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == branch_id))).scalars().all()
+    count = 0
+    for cat in categories:
+        background_tasks.add_task(translate_category, db, cat.id, cat.name_en, locales)
+        count += 1
+    for item in items:
+        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, locales)
+        count += 1
+    await write_audit_log(db, request=request, action="translations.bulk_triggered", status=AuditStatus.success, actor=user, resource_type="cafe_settings", resource_id=str(branch_id))
+    await db.commit()
+    return {"message": f"Translation triggered for {count} entities", "count": count}

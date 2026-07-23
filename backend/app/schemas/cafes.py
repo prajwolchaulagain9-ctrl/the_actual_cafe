@@ -337,3 +337,22 @@ class PublicMenuResponse(BaseModel):
     items: list[MenuItemResponse]
     average_rating: Decimal | None = None
     review_count: int = 0
+    enabled_locales: list[str] = ["en", "ne"]
+
+
+SUPPORTED_LOCALES = {"en", "ne", "ja", "zh", "ko", "hi", "th", "fr", "de", "es", "ar", "ru"}
+
+
+class LocaleSettingsUpdate(BaseModel):
+    enabled_locales: list[str] = Field(..., min_length=1, max_length=12)
+
+    @field_validator("enabled_locales")
+    @classmethod
+    def validate_locales(cls, v: list[str]) -> list[str]:
+        if "en" not in v:
+            raise ValueError("English (en) must always be enabled")
+        for loc in v:
+            if loc not in SUPPORTED_LOCALES:
+                raise ValueError(f"Unsupported locale: {loc}")
+        return list(dict.fromkeys(v))
+

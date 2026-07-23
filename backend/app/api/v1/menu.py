@@ -6,7 +6,7 @@ import cloudinary
 import cloudinary.api
 import cloudinary.uploader
 from cloudinary.utils import api_sign_request
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import require_cafe_owner, require_staff, utc_now
-from app.models.domain import AuditStatus, Category, MenuItem, User
+from app.models.domain import AuditStatus, CafeSettings, Category, MenuItem, MenuTranslation, User
 from app.schemas.menu import (
     CategoryCreate,
     CategoryResponse,
@@ -25,6 +25,7 @@ from app.schemas.menu import (
     MenuItemToggle,
     MenuItemUpdate,
 )
+from app.services.translation import translate_category, translate_menu_item
 from app.utils.audit import write_audit_log
 
 SPECIAL_FIELDS = (
@@ -77,6 +78,7 @@ async def list_categories(
 async def create_category(
     request: Request,
     payload: CategoryCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> Category:
@@ -85,6 +87,9 @@ async def create_category(
     await write_audit_log(db, request=request, action="category.created", status=AuditStatus.success, actor=admin, resource_type="category", resource_id=str(category.id), new_value=payload.model_dump())
     await db.commit()
     await db.refresh(category)
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
+    if settings:
+        background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales)
     return category
 
 
@@ -93,6 +98,7 @@ async def update_category(
     category_id: uuid.UUID,
     request: Request,
     payload: CategoryUpdate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> Category:
@@ -102,11 +108,16 @@ async def update_category(
     if category.cafe_id != admin.cafe_id:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
     old_value = CategoryResponse.model_validate(category).model_dump(mode="json")
+    name_changed = payload.name_en is not None and payload.name_en != category.name_en
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(category, key, value)
     await write_audit_log(db, request=request, action="category.updated", status=AuditStatus.success, actor=admin, resource_type="category", resource_id=str(category.id), old_value=old_value, new_value=payload.model_dump(exclude_unset=True))
     await db.commit()
     await db.refresh(category)
+    if name_changed:
+        settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
+        if settings:
+            background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales)
     return category
 
 
@@ -147,6 +158,7 @@ async def list_menu_items(
 async def create_menu_item(
     request: Request,
     payload: MenuItemCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
@@ -161,6 +173,9 @@ async def create_menu_item(
     await write_audit_log(db, request=request, action="menu_item.created", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), new_value=payload.model_dump(mode="json"))
     await db.commit()
     await db.refresh(item)
+    settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
+    if settings:
+        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales)
     return item
 
 
@@ -169,6 +184,7 @@ async def update_menu_item(
     item_id: uuid.UUID,
     request: Request,
     payload: MenuItemUpdate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_cafe_owner),
 ) -> MenuItem:
@@ -180,6 +196,8 @@ async def update_menu_item(
         if not category or category.cafe_id != admin.cafe_id:
             raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Category not found."})
     old_value = MenuItemResponse.model_validate(item).model_dump(mode="json")
+    name_changed = payload.name_en is not None and payload.name_en != item.name_en
+    desc_changed = payload.description_en is not None and payload.description_en != item.description_en
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(item, key, value)
     if item.is_todays_special is False:
@@ -188,6 +206,10 @@ async def update_menu_item(
     await write_audit_log(db, request=request, action="menu_item.updated", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item.id), old_value=old_value, new_value=payload.model_dump(exclude_unset=True, mode="json"))
     await db.commit()
     await db.refresh(item)
+    if name_changed or desc_changed:
+        settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
+        if settings:
+            background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales)
     return item
 
 
@@ -272,3 +294,74 @@ async def upload_signature(
         "folder": "swadlink/menu",
         "signature": signature,
     }
+
+
+@router.get("/translations/{item_id}")
+async def get_item_translations(
+    item_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_cafe_owner),
+) -> dict:
+    item = await db.get(MenuItem, item_id)
+    if not item or item.cafe_id != admin.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    result = await db.execute(
+        select(MenuTranslation).where(
+            MenuTranslation.entity_type == "menu_item",
+            MenuTranslation.entity_id == item_id,
+        )
+    )
+    translations: dict[str, dict[str, dict]] = {}
+    for row in result.scalars().all():
+        translations.setdefault(row.locale, {})[row.field] = {
+            "value": row.value,
+            "source": row.source,
+        }
+    return {"item_id": str(item_id), "translations": translations}
+
+
+@router.put("/translations/{item_id}/{locale}")
+async def update_item_translation(
+    item_id: uuid.UUID,
+    locale: str,
+    request: Request,
+    payload: dict,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_cafe_owner),
+) -> dict:
+    item = await db.get(MenuItem, item_id)
+    if not item or item.cafe_id != admin.cafe_id:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Item not found."})
+    if locale in ("en", "ne"):
+        raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "Cannot override English or Nepali via translations API."})
+
+    from datetime import datetime, timezone
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    now = datetime.now(timezone.utc)
+    updated_fields = []
+    for field_name in ("name", "description"):
+        value = payload.get(field_name)
+        if value is None:
+            continue
+        stmt = pg_insert(MenuTranslation).values(
+            id=uuid.uuid4(),
+            entity_type="menu_item",
+            entity_id=item_id,
+            locale=locale,
+            field=field_name,
+            value=value,
+            source="manual",
+            source_hash=None,
+            created_at=now,
+            updated_at=now,
+        ).on_conflict_do_update(
+            constraint="uq_menu_translations_entity_locale_field",
+            set_={"value": value, "source": "manual", "source_hash": None, "updated_at": now},
+        )
+        await db.execute(stmt)
+        updated_fields.append(field_name)
+
+    await write_audit_log(db, request=request, action="translation.manual_override", status=AuditStatus.success, actor=admin, resource_type="menu_item", resource_id=str(item_id))
+    await db.commit()
+    return {"item_id": str(item_id), "locale": locale, "updated_fields": updated_fields}

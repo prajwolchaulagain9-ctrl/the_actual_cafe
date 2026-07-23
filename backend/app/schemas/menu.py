@@ -30,6 +30,7 @@ class CategoryResponse(BaseModel):
     name_ne: str
     sort_order: int
     is_active: bool
+    translated_name: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -198,6 +199,8 @@ class MenuItemResponse(BaseModel):
     special_discount_amount: Decimal = Decimal("0.00")
     effective_price: Decimal | None = None
     preparation_time_mins: int
+    translated_name: str | None = None
+    translated_description: str | None = None
 
     @model_validator(mode="after")
     def add_special_pricing(self) -> "MenuItemResponse":

@@ -45,6 +45,11 @@ class CustomerRegisterRequest(BaseModel):
 class PhoneUpdateRequest(BaseModel):
     phone: str = Field(pattern=r"^(97|98)\d{8}$")
 
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    phone: str | None = Field(default=None, pattern=r"^(97|98)\d{8}$")
+
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=128)

@@ -573,6 +573,26 @@ class CafeSettings(Base):
     khalti_public_key: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (CheckConstraint("vat_percentage >= 0 AND vat_percentage <= 100", name="ck_cafe_settings_vat_range"),)
+    enabled_locales: Mapped[list] = mapped_column(JSONB, nullable=False, server_default='["en","ne"]')
+
+
+class MenuTranslation(Base):
+    __tablename__ = "menu_translations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    entity_type: Mapped[str] = mapped_column(String(20), nullable=False)  # 'menu_item' | 'category'
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    locale: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # 'ja', 'zh', 'ko', etc.
+    field: Mapped[str] = mapped_column(String(20), nullable=False)  # 'name' | 'description'
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, server_default="google_translate")
+    source_hash: Mapped[str | None] = mapped_column(String(64))  # SHA-256 of English source text
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc)
+
+    __table_args__ = (
+        UniqueConstraint("entity_type", "entity_id", "locale", "field", name="uq_menu_translations_entity_locale_field"),
+    )
 
 
 class Discount(Base):
