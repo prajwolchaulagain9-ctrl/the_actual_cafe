@@ -75,7 +75,7 @@ export default function Pricing() {
             </ul>
 
             <Link
-              href="/request-cafe"
+              href="/request-cafe?plan=trial"
               className="mt-8 flex items-center justify-center gap-2 h-12 rounded-xl border-2 border-ink text-ink font-semibold text-sm hover:bg-ink hover:text-white transition-colors"
             >
               Start free trial
@@ -115,7 +115,7 @@ export default function Pricing() {
             </ul>
 
             <Link
-              href="/request-cafe"
+              href="/request-cafe?plan=subscribed"
               className="mt-8 flex items-center justify-center gap-2 h-12 rounded-xl bg-saffron text-white font-semibold text-sm hover:bg-saffron-dark transition-colors"
             >
               Get started
