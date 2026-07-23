@@ -289,7 +289,16 @@ export default function OrdersPage() {
                         <span className="text-xs text-ink-soft ml-2">{formatTime(order.created_at)}</span>
                       </div>
                       <div className="flex gap-2">
-                        {(order.status === 'ready' || order.status === 'served') && (
+                        {order.status === 'ready' && (
+                          <button
+                            onClick={() => changeStatus(order.id, 'served', `Order #${order.id.slice(0, 8)} served`)}
+                            disabled={movingId === order.id}
+                            className="h-9 px-3 bg-saffron text-white rounded-xl text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 hover:bg-saffron/90 transition-colors"
+                          >
+                            {movingId === order.id ? <Loader2 size={12} className="animate-spin" /> : 'Mark Served'}
+                          </button>
+                        )}
+                        {order.status === 'served' && (
                           <button
                             onClick={() => changeStatus(order.id, 'completed', `Order #${order.id.slice(0, 8)} completed`)}
                             disabled={movingId === order.id}
