@@ -64,11 +64,11 @@ function OAuthCallbackContent() {
           if (role === 'CUSTOMER') {
             const qrSession = getScanSession();
             if (qrSession) {
-              // Record the scan but DO NOT clear the QR session here.
-              // The session must remain so the customer layout can grant access to
-              // /customer/tables/[tableId]/menu. It will expire naturally after 2 hours.
               await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => {});
               postLoginRoute = `/customer/tables/${qrSession.tableId}/menu`;
+            }
+            if (!user.phone) {
+              postLoginRoute = `/customer/complete-profile?next=${encodeURIComponent(postLoginRoute)}`;
             }
           }
           router.replace(postLoginRoute);

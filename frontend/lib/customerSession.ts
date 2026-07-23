@@ -39,3 +39,14 @@ export function markReplayedScan(tableId: string, qrToken: string): void {
   sessionStorage.setItem(getScanReplayKey(tableId, qrToken), '1');
 }
 
+const LOCALE_KEY = 'swadlink-locale';
+
+export function getSelectedLocale(): string | null {
+  if (typeof window === 'undefined') return null;
+  return sessionStorage.getItem(LOCALE_KEY);
+}
+
+export function setSelectedLocale(locale: string): void {
+  sessionStorage.setItem(LOCALE_KEY, locale);
+}
+

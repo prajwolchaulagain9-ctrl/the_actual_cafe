@@ -64,6 +64,11 @@ export async function updateMyPhone(phone: string): Promise<UserResponse> {
   return res.data.user;
 }
 
+export async function updateMyProfile(payload: { name?: string; phone?: string }): Promise<UserResponse> {
+  const res = await api.patch('/auth/me/profile', payload);
+  return res.data.user;
+}
+
 export async function changePassword(payload: PasswordChangeRequest): Promise<{ message: string }> {
   const res = await api.post('/auth/change-password', payload);
   return res.data;

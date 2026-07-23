@@ -52,9 +52,11 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<{ type: 'invalid' | 'locked' | 'generic'; message: string } | null>(null);
   const [showRole, setShowRole] = useState<AppRole | null>(null);
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
 
   const reason = searchParams?.get('reason');
   const next = searchParams?.get('next');
+  const hasQrSession = !!getScanSession();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,7 +224,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
         </>
       )}
 
-      <motion.div 
+      <motion.div
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, delay: 0.3 }}
@@ -230,7 +232,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
       >
         <div className="absolute top-0 right-0 w-32 h-32 bg-saffron/5 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 left-0 w-40 h-40 bg-turmeric/5 rounded-full blur-3xl -z-10" />
-        
+
         <motion.h2
           key={mode}
           initial={{ opacity: 0, y: -6 }}
@@ -244,7 +246,7 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
             ? 'Access the global management portal.'
             : isStaffMode
               ? cafeName ? `Use your ${cafeName} work credentials.` : 'Use your work credentials provided by the admin.'
-              : 'Sign in to your customer account.'}
+              : 'Sign in to place orders, earn rewards, and track your food.'}
         </p>
 
         {reason === 'expired' && (
@@ -254,75 +256,35 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-email">
-              {mode === 'staff' ? 'Email or Staff ID' : 'Email Address'}
-            </label>
-            <input
-              id="login-email"
-              type={mode === 'staff' && !identifier.includes('@') ? 'text' : 'email'}
-              required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value.trim())}
-              placeholder={mode !== 'customer' ? 'name@cafe.com or S001' : 'you@example.com'}
-              className="w-full h-14 px-5 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50"
-            />
-          </div>
-
-          <div className="space-y-1.5 relative">
-            <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-password">Password</label>
-            <div className="relative">
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full h-14 px-5 pr-14 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50 tracking-wider"
-              />
+        {mode === 'customer' && !showEmailLogin ? (
+          <>
+            {hasQrSession && (
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink transition-colors"
+                onClick={() => {
+                  router.push(next && next.startsWith('/') ? next : `/customer/tables/${getScanSession()!.tableId}/menu`);
+                }}
+                className="w-full h-14 rounded-2xl font-bold text-base bg-gradient-to-r from-saffron to-saffron-dark text-white shadow-[0_8px_24px_#92400E40] hover:shadow-[0_12px_30px_#92400E59] hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-center gap-2 active:scale-[0.98]"
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                Continue as Guest
               </button>
-            </div>
-          </div>
+            )}
 
-          <div className="flex justify-end pt-1">
-            <Link href="/auth/forgot-password" className="text-sm font-semibold text-ink-soft hover:text-saffron transition-colors">
-              Forgot password?
-            </Link>
-          </div>
+            {hasQrSession && (
+              <p className="mt-3 text-center text-xs text-ink-soft">
+                No login needed — browse the menu and order right away.
+              </p>
+            )}
 
-          <button
-            id="login-submit"
-            type="submit"
-            disabled={isLoading}
-            className={`w-full h-14 mt-2 rounded-2xl font-bold text-base transition-all duration-300 flex items-center justify-center disabled:opacity-80 disabled:scale-100 active:scale-[0.98] ${
-              mode !== 'customer'
-                ? 'bg-ink text-white hover:bg-ink/90 shadow-[0_8px_20px_rgba(28,18,8,0.15)] hover:shadow-[0_12px_24px_rgba(28,18,8,0.2)]'
-                : 'bg-gradient-to-r from-saffron to-saffron-dark text-white shadow-[0_8px_24px_#92400E40] hover:shadow-[0_12px_30px_#92400E59] hover:-translate-y-0.5'
-            }`}
-          >
-            {isLoading ? <Loader2 size={24} className="animate-spin" /> : 'Log In'}
-          </button>
-        </form>
-
-        {mode === 'customer' && (
-          <>
-            <div className="my-8 flex items-center gap-4">
-              <div className="h-px flex-1 bg-border/60" />
-              <span className="text-xs font-bold uppercase text-ink-soft tracking-widest">or</span>
-              <div className="h-px flex-1 bg-border/60" />
+            <div className={`${hasQrSession ? 'mt-5' : ''} flex items-center gap-4`}>
+              {hasQrSession && <div className="h-px flex-1 bg-border/60" />}
+              {hasQrSession && <span className="text-xs font-bold uppercase text-ink-soft tracking-widest">or sign in for rewards</span>}
+              {hasQrSession && <div className="h-px flex-1 bg-border/60" />}
             </div>
 
             <a
               href={`${apiOrigin()}/api/v1/auth/google/start?intent=customer${next && next.startsWith('/') ? `&next=${encodeURIComponent(next)}` : ''}`}
-              className="w-full h-14 bg-white border border-border/80 rounded-2xl font-bold text-ink flex items-center justify-center hover:border-border-strong hover:bg-paper-dark transition-all duration-300 shadow-sm hover:shadow-md group"
+              className={`${hasQrSession ? 'mt-5' : ''} w-full h-14 bg-white border border-border/80 rounded-2xl font-bold text-ink flex items-center justify-center hover:border-border-strong hover:bg-paper-dark transition-all duration-300 shadow-sm hover:shadow-md group`}
             >
               <svg className="w-5 h-5 mr-3 transition-transform group-hover:scale-110" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -330,26 +292,98 @@ export default function LoginForm({ forcedMode, cafeId, cafeName, cafeLogoUrl, c
                 <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
               </svg>
-              Continue with Google for customer access
+              Continue with Google
             </a>
 
-            <p className="mt-5 text-center text-xs text-ink-soft">
-              If this Google email is also used by a cafe owner account, customer sign-in still works for table access.
+            <p className="mt-4 text-center text-xs text-ink-soft">
+              Sign in to earn loyalty points and track past orders.
             </p>
-            <p className="mt-8 text-center text-sm font-medium text-ink-soft">
-              New customer?{' '}
-              <Link href="/auth/register" className="font-bold text-saffron hover:text-saffron-dark transition-colors border-b border-transparent hover:border-saffron-dark">
-                Create an account
-              </Link>
-            </p>
-          </>
-        )}
 
-        {isStaffMode && (
-          <p className="mt-8 text-center text-sm font-medium text-ink-soft">
-            Staff accounts are created by your cafe admin.
-            <br />Contact your manager if you need access.
-          </p>
+            <button
+              type="button"
+              onClick={() => setShowEmailLogin(true)}
+              className="mt-6 w-full text-center text-sm font-medium text-ink-soft hover:text-saffron transition-colors"
+            >
+              Sign in with email instead
+            </button>
+          </>
+        ) : (
+          <>
+            {mode === 'customer' && showEmailLogin && (
+              <button
+                type="button"
+                onClick={() => setShowEmailLogin(false)}
+                className="mb-5 text-sm font-medium text-ink-soft hover:text-saffron transition-colors"
+              >
+                &larr; Back to quick sign-in
+              </button>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-email">
+                  {mode === 'staff' ? 'Email or Staff ID' : 'Email Address'}
+                </label>
+                <input
+                  id="login-email"
+                  type={mode === 'staff' && !identifier.includes('@') ? 'text' : 'email'}
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value.trim())}
+                  placeholder={mode !== 'customer' ? 'name@cafe.com or S001' : 'you@example.com'}
+                  className="w-full h-14 px-5 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50"
+                />
+              </div>
+
+              <div className="space-y-1.5 relative">
+                <label className="text-xs font-bold text-ink-soft uppercase tracking-wider ml-1" htmlFor="login-password">Password</label>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full h-14 px-5 pr-14 rounded-2xl bg-paper-dark/40 border border-transparent focus:bg-paper focus:border-saffron focus:ring-4 focus:ring-saffron/10 hover:bg-paper-dark/60 outline-none transition-all duration-300 text-base font-medium shadow-sm placeholder:text-ink-soft/50 tracking-wider"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink transition-colors"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <Link href="/auth/forgot-password" className="text-sm font-semibold text-ink-soft hover:text-saffron transition-colors">
+                  Forgot password?
+                </Link>
+              </div>
+
+              <button
+                id="login-submit"
+                type="submit"
+                disabled={isLoading}
+                className={`w-full h-14 mt-2 rounded-2xl font-bold text-base transition-all duration-300 flex items-center justify-center disabled:opacity-80 disabled:scale-100 active:scale-[0.98] ${
+                  mode !== 'customer'
+                    ? 'bg-ink text-white hover:bg-ink/90 shadow-[0_8px_20px_rgba(28,18,8,0.15)] hover:shadow-[0_12px_24px_rgba(28,18,8,0.2)]'
+                    : 'bg-gradient-to-r from-saffron to-saffron-dark text-white shadow-[0_8px_24px_#92400E40] hover:shadow-[0_12px_30px_#92400E59] hover:-translate-y-0.5'
+                }`}
+              >
+                {isLoading ? <Loader2 size={24} className="animate-spin" /> : 'Log In'}
+              </button>
+            </form>
+
+            {isStaffMode && (
+              <p className="mt-8 text-center text-sm font-medium text-ink-soft">
+                Staff accounts are created by your cafe admin.
+                <br />Contact your manager if you need access.
+              </p>
+            )}
+          </>
         )}
 
         <AnimatePresence mode="wait">

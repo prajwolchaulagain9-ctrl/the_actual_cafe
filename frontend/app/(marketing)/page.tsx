@@ -1,9 +1,12 @@
-import Navbar      from '@/components/landing/Navbar';
-import Hero        from '@/components/landing/Hero';
-import Features    from '@/components/landing/Features';
-import HowItWorks  from '@/components/landing/HowItWorks';
-import Pricing     from '@/components/landing/Pricing';
-import Footer      from '@/components/landing/Footer';
+import Navbar        from '@/components/landing/Navbar';
+import Hero          from '@/components/landing/Hero';
+import TrustBar      from '@/components/landing/TrustBar';
+import Features      from '@/components/landing/Features';
+import HowItWorks    from '@/components/landing/HowItWorks';
+import BuiltForNepal from '@/components/landing/BuiltForNepal';
+import Pricing       from '@/components/landing/Pricing';
+import Footer        from '@/components/landing/Footer';
+
 
 export const metadata = {
   title: 'Swad Link — The complete café management system for Nepal',
@@ -33,8 +36,10 @@ export default function SwadLinkLanding() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Navbar />
       <Hero />
+      <TrustBar />
       <Features />
       <HowItWorks />
+      <BuiltForNepal />
       <Pricing />
       <Footer />
     </main>

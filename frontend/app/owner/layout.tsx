@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  BarChart3, Building2, Gift, LayoutDashboard, MessageSquare, Package,
+  BarChart3, Building2, Gift, Globe, LayoutDashboard, MessageSquare, Package,
   QrCode, FileText, LogOut, Ticket, Flame, Users, UserCog, Menu, X,
   Lock, ArrowRight, CheckCircle2, SlidersHorizontal, ReceiptText,
   ChevronDown, MapPin, Phone, Plus, GitBranch, Search, Check, Store,
@@ -130,6 +130,7 @@ const navSections = [
     label: 'Settings',
     items: [
       { label: 'Customer View', icon: SlidersHorizontal, path: '/owner/customer-view', feature: 'customer_theme' },
+      { label: 'Languages',     icon: Globe,             path: '/owner/languages',     feature: 'menu' },
       { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes',  feature: 'menu' },
       { label: 'Staff',        icon: UserCog,   path: '/owner/staff',  feature: 'staff' },
       { label: 'Change Password', icon: Lock, path: '/owner/security' },

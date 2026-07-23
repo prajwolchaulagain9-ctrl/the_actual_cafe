@@ -4,10 +4,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { apiOrigin } from '@/lib/url';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Bell, CheckCircle2, ChevronLeft, Flame, Heart, Loader2, LogIn, MessageSquare, Minus, Plus, Star } from 'lucide-react';
 import { CartButton, EmptyState, LoadingSkeleton, PriceTag } from '@/components/shared';
-import { getGuestSessionId, hasReplayedScan, markReplayedScan, setQrContext } from '@/lib/customerSession';
+import { getGuestSessionId, getSelectedLocale, hasReplayedScan, markReplayedScan, setQrContext, setSelectedLocale } from '@/lib/customerSession';
 import { getPublicMenu, type CafePublicMenu } from '@/lib/services/cafeService';
 import api from '@/lib/api';
 import { sessionMinutesLeft } from '@/lib/qrSession';
@@ -38,14 +39,29 @@ function toItem(item: CafePublicMenu['items'][number], category: string): Item {
   const displayPrice = Number(item.effective_price ?? item.price);
   return {
     id: item.id,
-    name: item.name_en,
+    name: item.translated_name || item.name_en,
     price: Math.round(displayPrice / 10) * 10,
     image: item.image_url || 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=400',
-    description: item.description_en || '',
+    description: item.translated_description || item.description_en || '',
     category,
     isFeatured: item.is_featured,
   };
 }
+
+const LOCALE_NAMES: Record<string, string> = {
+  en: 'English',
+  ne: 'नेपाली',
+  ja: '日本語',
+  zh: '中文',
+  ko: '한국어',
+  hi: 'हिन्दी',
+  th: 'ไทย',
+  fr: 'Français',
+  de: 'Deutsch',
+  es: 'Español',
+  ar: 'العربية',
+  ru: 'Русский',
+};
 
 export default function CustomerMenuExperience({ tableId }: Props) {
   const router = useRouter();
@@ -85,13 +101,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [bellLoading, setBellLoading] = useState(false);
   const [bellState, setBellState] = useState<'idle' | 'called' | 'error'>('idle');
+  const [locale, setLocale] = useState<string | null>(getSelectedLocale());
+  const [enabledLocales, setEnabledLocales] = useState<string[]>(['en', 'ne']);
+  const [langPickerOpen, setLangPickerOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setContext({ tableId: tableId || null, qrToken });
     if (tableId && qrToken) setQrContext(tableId, qrToken);
     Promise.all([
-      getPublicMenu(tableId),
+      getPublicMenu(tableId, locale || undefined),
       customerFeatures.reviews ? listReviews({ status: 'published' }) : Promise.resolve([] as Review[]),
       getMe().then((user) => {
         const isCustomer = user.role === 'customer';
@@ -109,10 +128,11 @@ export default function CustomerMenuExperience({ tableId }: Props) {
         setData(menu);
         setCafeId(menu.cafe?.id ?? null);
         setReviews(reviewRows);
+        if (menu.enabled_locales) setEnabledLocales(menu.enabled_locales);
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [tableId, qrToken, setContext, setCafeId, customerFeatures.reviews]);
+  }, [tableId, qrToken, locale, setContext, setCafeId, customerFeatures.reviews]);
 
   useEffect(() => {
     if (!checkoutRequested || loading || getTotalItems() === 0) return;
@@ -169,7 +189,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
   const categoryById = useMemo(() => {
     const map: Record<string, string> = {};
     data?.categories.forEach((category) => {
-      map[category.id] = category.name_en;
+      map[category.id] = category.translated_name || category.name_en;
     });
     return map;
   }, [data]);
@@ -327,16 +347,16 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     : layout === 'compact-list'
       ? `border overflow-hidden flex min-h-[112px] shadow-card ${radiusClass}`
       : `border overflow-hidden flex min-h-[132px] shadow-card ${radiusClass}`;
-  const itemImageClass = layout === 'visual-cards' ? 'relative h-44 w-full shrink-0' : 'relative w-32 shrink-0';
+  const itemImageClass = layout === 'visual-cards' ? 'relative h-44 w-full shrink-0' : 'relative w-24 sm:w-32 shrink-0';
   const itemContentClass = layout === 'visual-cards' ? 'p-3 flex-1 min-w-0 flex flex-col' : 'p-3 flex-1 min-w-0 flex flex-col';
   const primaryButtonStyle = { backgroundColor: 'var(--customer-accent)', color: 'var(--customer-on-accent)' };
   const primaryTextStyle = { color: 'var(--customer-primary)' };
   const activePillStyle = { backgroundColor: 'var(--customer-primary)', color: 'var(--customer-on-primary)' };
 
   return (
-    <main className={`customer-theme min-h-screen pb-28 ${customerThemeFontClass(theme.font)}`} style={{ ...customerThemeStyle(theme), backgroundColor: 'var(--customer-background)', color: 'var(--customer-text)' }}>
-      <header className="sticky top-0 z-30 border-b border-border" style={{ backgroundColor: 'var(--customer-background)' }}>
-        <div className="max-w-lg mx-auto h-14 px-4 flex items-center gap-3">
+    <main className={`customer-theme min-h-screen pb-40 ${customerThemeFontClass(theme.font)}`} style={{ ...customerThemeStyle(theme), backgroundColor: 'var(--customer-background)', color: 'var(--customer-text)' }}>
+      <header className="sticky top-0 z-30 border-b border-border relative" style={{ backgroundColor: 'var(--customer-background)' }}>
+        <div className="max-w-5xl mx-auto h-14 px-4 flex items-center gap-3">
           {tableId && (
             <button
               onClick={() => router.back()}
@@ -354,6 +374,15 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               {data.table ? `Table ${data.table.name}` : 'Browse & order'}
             </p>
           </div>
+          {enabledLocales.length > 2 && (
+            <button
+              onClick={() => setLangPickerOpen(!langPickerOpen)}
+              className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-border shrink-0 hover:bg-paper-dark transition-colors text-ink-soft"
+              aria-label="Change language"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </button>
+          )}
           {!isLoggedIn && (
             <Link
               href={tableId ? `/auth/login?next=${encodeURIComponent(`/customer/tables/${tableId}/menu${qrToken ? `?qr=${qrToken}` : ''}`)}` : '/auth/login'}
@@ -377,6 +406,45 @@ export default function CustomerMenuExperience({ tableId }: Props) {
             </button>
           )}
         </div>
+        {/* Language picker dropdown */}
+        <AnimatePresence>
+          {langPickerOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-40"
+                onClick={() => setLangPickerOpen(false)}
+              />
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-4 top-14 z-50 w-48 rounded-xl border border-border bg-paper shadow-xl overflow-hidden"
+              >
+                {enabledLocales.map((loc) => {
+                  const active = (locale || 'en') === loc;
+                  return (
+                    <button
+                      key={loc}
+                      onClick={() => {
+                        setSelectedLocale(loc);
+                        setLocale(loc === 'en' ? null : loc);
+                        setLangPickerOpen(false);
+                      }}
+                      className={`w-full px-4 py-3 text-left text-sm flex items-center justify-between transition-colors ${active ? 'bg-saffron/10 font-semibold text-saffron-dark' : 'text-ink hover:bg-paper-dark'}`}
+                    >
+                      <span>{LOCALE_NAMES[loc] || loc}</span>
+                      {active && <CheckCircle2 size={16} className="text-saffron shrink-0" />}
+                    </button>
+                  );
+                })}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* QR session expiry warning banner — only when under 5 minutes */}
@@ -443,7 +511,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                 </div>
               )}
             </div>
-            <div className="relative min-h-52 overflow-hidden rounded-2xl border border-border">
+            <div className="relative min-h-36 sm:min-h-52 overflow-hidden rounded-2xl border border-border">
               <Image src={data.cafe?.image_url || 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&q=80&w=1200'} alt={data.cafe?.name || 'Cafe'} fill sizes="(max-width: 768px) 100vw, 40vw" className="object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
               {showLogoBadge && data.cafe?.logo_url && (
@@ -467,7 +535,8 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               <Flame size={16} className="text-orange-500 shrink-0" />
               <h2 className="font-fraunces text-base font-bold text-ink">{theme.specials_title}</h2>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none">
+            <div className="relative">
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none">
               {data.items.filter(isActiveSpecial).map((item) => {
                 const cartItem = items.find((row) => row.id === item.id);
                 const qty = cartItem?.qty || 0;
@@ -508,22 +577,27 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                   </div>
                 );
               })}
+              </div>
+              <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-8 bg-gradient-to-l from-[var(--customer-background)] to-transparent" />
             </div>
           </div>
         )}
 
         {showCategoryTabs && (
-          <div className="flex gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none">
-            {['All', 'Favorites', ...data.categories.map((category) => category.name_en)].map((category) => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap ${activeCategory === category ? '' : 'bg-paper text-ink-soft border border-border'}`}
-                style={activeCategory === category ? activePillStyle : undefined}
-              >
-                {category}
-              </button>
-            ))}
+          <div className="relative mb-4">
+            <div className="flex gap-2 overflow-x-auto pb-3 scrollbar-none snap-x snap-mandatory -mx-4 px-4">
+              {['All', 'Favorites', ...data.categories.map((category) => category.translated_name || category.name_en)].map((category) => (
+                <button
+                  key={category}
+                  onClick={() => setActiveCategory(category)}
+                  className={`min-h-11 px-4 rounded-pill text-sm font-semibold whitespace-nowrap snap-start ${activeCategory === category ? '' : 'bg-paper text-ink-soft border border-border'}`}
+                  style={activeCategory === category ? activePillStyle : undefined}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute right-0 top-0 bottom-3 w-8 bg-gradient-to-l from-[var(--customer-background)] to-transparent" />
           </div>
         )}
 
@@ -657,7 +731,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
       <AnimatePresence>
         {checkoutOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
-            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-2xl md:rounded-2xl p-5 max-h-[92vh] overflow-auto" style={{ paddingBottom: 'calc(64px + env(safe-area-inset-bottom) + 1.25rem)' }}>
+            <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-2xl md:rounded-2xl p-5 max-h-[92vh] overflow-auto" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1.25rem)' }}>
               {lastOrder ? (
                 /* ── Order confirmed ── */
                 <div className="py-4 flex flex-col items-center text-center gap-4">
@@ -695,25 +769,37 @@ export default function CustomerMenuExperience({ tableId }: Props) {
                 /* ── Phase 1: Auth gate ── */
                 <div className="py-4 flex flex-col gap-4">
                   <div>
-                    <h2 className="font-fraunces text-xl font-bold text-ink">Sign in to order</h2>
+                    <h2 className="font-fraunces text-xl font-bold text-ink">Ready to order</h2>
                     <p className="text-ink-soft text-sm mt-1">
-                      Log in to earn loyalty points and track your order.
+                      Sign in to earn loyalty points, or continue as a guest.
                     </p>
                   </div>
-                  <button
-                    onClick={() => router.push('/auth/login')}
-                    className="w-full h-12 rounded-xl bg-saffron text-white font-bold text-sm hover:opacity-90 transition-colors" style={primaryButtonStyle}
-                  >
-                    Log In
-                  </button>
                   {qrToken && (
                     <button
                       onClick={() => setSkipLogin(true)}
-                      className="w-full h-12 rounded-xl border border-border text-ink font-semibold text-sm hover:bg-paper-dark transition-colors"
+                      className="w-full h-12 rounded-xl bg-saffron text-white font-bold text-sm hover:opacity-90 transition-colors" style={primaryButtonStyle}
                     >
                       Continue as Guest
                     </button>
                   )}
+                  <a
+                    href={`${apiOrigin()}/api/v1/auth/google/start?intent=customer`}
+                    className="w-full h-12 rounded-xl border border-border text-ink font-semibold text-sm hover:bg-paper-dark transition-colors flex items-center justify-center gap-2"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                    </svg>
+                    Sign in with Google
+                  </a>
+                  <button
+                    onClick={() => router.push('/auth/login')}
+                    className="text-sm text-ink-soft hover:text-ink transition-colors text-center py-1"
+                  >
+                    Sign in with email
+                  </button>
                   <button
                     onClick={() => setCheckoutOpen(false)}
                     className="text-sm text-ink-soft hover:text-ink transition-colors text-center py-1"
@@ -805,7 +891,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
       {/* Floating bell button — only shown when there's a QR/table session */}
       {tableId && qrToken && (
-        <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2">
+        <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 max-w-5xl" style={{ right: 'max(1rem, calc((100vw - 64rem) / 2 + 1rem))' }}>
           {bellState === 'called' && (
             <div className="bg-forest text-white text-xs font-semibold rounded-xl px-3 py-1.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
               ✓ Waiter called!

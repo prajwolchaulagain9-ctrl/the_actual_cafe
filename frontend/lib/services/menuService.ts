@@ -6,6 +6,7 @@ export interface Category {
   name_ne: string;
   sort_order: number;
   is_active: boolean;
+  translated_name?: string | null;
 }
 
 export interface MenuItem {
@@ -30,6 +31,8 @@ export interface MenuItem {
   special_discount_amount?: number | string;
   effective_price?: number | string | null;
   preparation_time_mins: number;
+  translated_name?: string | null;
+  translated_description?: string | null;
 }
 
 export type CategoryResponse = Category;

@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, Phone, UserRound } from 'lucide-react';
-import { getMe, updateMyPhone } from '@/lib/services/authService';
+import { getMe, updateMyProfile } from '@/lib/services/authService';
 import { useAuthStore } from '@/store/authStore';
 
 export default function CompleteCustomerProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
+  const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -30,6 +31,7 @@ export default function CompleteCustomerProfilePage() {
           router.replace(next);
           return;
         }
+        if (user.name) setName(user.name);
         setUser({
           id: user.id,
           name: user.name,
@@ -50,13 +52,20 @@ export default function CompleteCustomerProfilePage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!/^(97|98)\d{8}$/.test(phone)) {
+    if (phone && !/^(97|98)\d{8}$/.test(phone)) {
       setError('Enter a valid Nepali mobile number.');
+      return;
+    }
+    if (!name.trim() && !phone) {
+      setError('Please enter at least your name or phone number.');
       return;
     }
     setSaving(true);
     try {
-      const user = await updateMyPhone(phone);
+      const user = await updateMyProfile({
+        name: name.trim() || undefined,
+        phone: phone || undefined,
+      });
       setUser({
         id: user.id,
         name: user.name,
@@ -66,7 +75,7 @@ export default function CompleteCustomerProfilePage() {
       });
       router.replace(next);
     } catch {
-      setError('Could not save your phone number. Please try again.');
+      setError('Could not save your profile. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -87,7 +96,22 @@ export default function CompleteCustomerProfilePage() {
           <UserRound size={22} />
         </div>
         <h1 className="font-fraunces text-2xl font-bold text-ink">Complete Profile</h1>
-        <p className="mt-1 text-sm text-ink-soft">Add your phone number so this cafe can recognize your visits and rewards.</p>
+        <p className="mt-1 text-sm text-ink-soft">Add your details so this cafe can recognize your visits and rewards.</p>
+
+        <label className="mt-5 block text-xs font-bold uppercase tracking-widest text-ink-soft" htmlFor="customer-name">
+          Full Name
+        </label>
+        <div className="mt-2 relative">
+          <UserRound size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+          <input
+            id="customer-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoComplete="name"
+            placeholder="Your name"
+            className="w-full h-12 rounded-xl border border-border bg-paper pl-10 pr-3 text-ink outline-none focus:border-saffron"
+          />
+        </div>
 
         <label className="mt-5 block text-xs font-bold uppercase tracking-widest text-ink-soft" htmlFor="customer-phone">
           Phone Number
@@ -102,7 +126,6 @@ export default function CompleteCustomerProfilePage() {
             autoComplete="tel"
             placeholder="98XXXXXXXX"
             className="w-full h-12 rounded-xl border border-border bg-paper pl-10 pr-3 text-ink outline-none focus:border-saffron"
-            required
           />
         </div>
         {error && <p className="mt-3 text-sm text-crimson">{error}</p>}
@@ -123,6 +146,14 @@ export default function CompleteCustomerProfilePage() {
         >
           {saving && <Loader2 size={17} className="animate-spin" />}
           Save and Continue
+        </button>
+
+        <button
+          type="button"
+          onClick={() => router.replace(next)}
+          className="mt-3 w-full text-center text-sm font-medium text-ink-soft hover:text-saffron transition-colors"
+        >
+          Skip for now
         </button>
       </form>
     </main>

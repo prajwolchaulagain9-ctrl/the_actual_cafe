@@ -88,6 +88,7 @@ export interface CafePublicMenu {
   items: MenuItemResponse[];
   average_rating: string | number | null;
   review_count: number;
+  enabled_locales: string[];
 }
 
 export interface CafeProfilePayload {
@@ -123,8 +124,11 @@ export async function createBranch(payload: { name: string; address?: string | n
   return res.data;
 }
 
-export async function getPublicMenu(tableId?: string): Promise<CafePublicMenu> {
-  const res = await api.get('/cafe/public-menu', { params: tableId ? { table_id: tableId } : {} });
+export async function getPublicMenu(tableId?: string, locale?: string): Promise<CafePublicMenu> {
+  const params: Record<string, string> = {};
+  if (tableId) params.table_id = tableId;
+  if (locale) params.locale = locale;
+  const res = await api.get('/cafe/public-menu', { params });
   return res.data;
 }
 
