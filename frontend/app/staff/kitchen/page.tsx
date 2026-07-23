@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { ChefHat, Clock, Loader2, CheckCircle2, Volume2, VolumeX } from 'lucide-react';
+import { ChefHat, Clock, Loader2, CheckCircle2, Volume2, VolumeX, Bell } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { listRecentOrders, updateOrderStatus, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
+import { listRecentOrders, updateOrderStatus, callWaiter, type OrderResponse, type OrderStatus } from '@/lib/services/orderService';
 import { Toast, type ToastType } from '@/components/shared';
 
 function timerColor(createdAt: string): string {
@@ -88,14 +88,13 @@ export default function KitchenPage() {
     };
   }, [loadOrders, soundOn]);
 
-  const startPreparing = async (id: string) => {
+  const handleCallWaiter = async (id: string) => {
     setMovingId(id);
     try {
-      await updateOrderStatus(id, 'preparing' as OrderStatus);
-      setOrders((cur) => cur.map((o) => o.id === id ? { ...o, status: 'preparing' as OrderStatus } : o));
-      notify('Order moved to preparing.');
+      await callWaiter(id);
+      notify('Waiter notified.');
     } catch {
-      notify('Failed to update order.', 'error');
+      notify('Failed to call waiter.', 'error');
     } finally {
       setMovingId(null);
     }
@@ -233,40 +232,28 @@ export default function KitchenPage() {
                   </div>
 
                   <div className="px-4 pb-4 flex gap-2">
-                    {order.status === 'pending' ? (
-                      <>
-                        <button
-                          onClick={() => startPreparing(order.id)}
-                          disabled={movingId === order.id}
-                          className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-saffron hover:bg-saffron-dark text-white"
-                        >
-                          {movingId === order.id ? (
-                            <Loader2 size={15} className="animate-spin" />
-                          ) : (
-                            <><ChefHat size={15} /> Start Cooking</>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => markReady(order.id)}
-                          disabled={movingId === order.id}
-                          className="min-h-[44px] px-4 font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 border border-forest text-forest hover:bg-forest/10"
-                        >
-                          <CheckCircle2 size={15} /> Ready
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        onClick={() => markReady(order.id)}
-                        disabled={movingId === order.id}
-                        className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-forest hover:bg-forest-dark text-white"
-                      >
-                        {movingId === order.id ? (
-                          <Loader2 size={15} className="animate-spin" />
-                        ) : (
-                          <><CheckCircle2 size={15} /> Mark Ready</>
-                        )}
-                      </button>
-                    )}
+                    <button
+                      onClick={() => handleCallWaiter(order.id)}
+                      disabled={movingId === order.id}
+                      className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 border border-saffron text-saffron hover:bg-saffron/10"
+                    >
+                      {movingId === order.id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <><Bell size={15} /> Call Waiter</>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => markReady(order.id)}
+                      disabled={movingId === order.id}
+                      className="flex-1 min-h-[44px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm disabled:opacity-60 bg-forest hover:bg-forest-dark text-white"
+                    >
+                      {movingId === order.id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <><CheckCircle2 size={15} /> Ready</>
+                      )}
+                    </button>
                   </div>
                 </motion.div>
               );

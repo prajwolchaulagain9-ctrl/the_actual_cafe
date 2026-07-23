@@ -289,7 +289,7 @@ export default function OrdersPage() {
                         <span className="text-xs text-ink-soft ml-2">{formatTime(order.created_at)}</span>
                       </div>
                       <div className="flex gap-2">
-                        {(order.status === 'ready' || order.status === 'pending') && (
+                        {(order.status === 'ready' || order.status === 'served') && (
                           <button
                             onClick={() => changeStatus(order.id, 'completed', `Order #${order.id.slice(0, 8)} completed`)}
                             disabled={movingId === order.id}
