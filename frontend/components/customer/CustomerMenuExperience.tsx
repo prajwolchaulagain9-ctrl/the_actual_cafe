@@ -374,7 +374,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
               {data.table ? `Table ${data.table.name}` : 'Browse & order'}
             </p>
           </div>
-          {enabledLocales.length > 2 && (
+          {enabledLocales.length > 1 && (
             <button
               onClick={() => setLangPickerOpen(!langPickerOpen)}
               className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-border shrink-0 hover:bg-paper-dark transition-colors text-ink-soft"
@@ -457,7 +457,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
       {/* QR session expired modal */}
       {sessionExpired && (
-        <div className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-6">
+        <div className="fixed inset-0 z-[100] bg-overlay flex items-center justify-center p-6">
           <div className="bg-paper rounded-2xl border border-border p-6 max-w-sm w-full text-center shadow-2xl">
             <div className="w-14 h-14 rounded-full bg-turmeric-light flex items-center justify-center mx-auto mb-4">
               <AlertTriangle size={26} className="text-turmeric" />
@@ -730,7 +730,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
       <AnimatePresence>
         {checkoutOpen && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-overlay flex items-end md:items-center justify-center p-0 md:p-6">
             <motion.div initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }} className="bg-paper w-full md:max-w-lg rounded-t-2xl md:rounded-2xl p-5 max-h-[92vh] overflow-auto" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1.25rem)' }}>
               {lastOrder ? (
                 /* ── Order confirmed ── */
@@ -891,7 +891,15 @@ export default function CustomerMenuExperience({ tableId }: Props) {
 
       {/* Floating bell button — only shown when there's a QR/table session */}
       {tableId && qrToken && (
-        <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 max-w-5xl" style={{ right: 'max(1rem, calc((100vw - 64rem) / 2 + 1rem))' }}>
+        <div
+          className="fixed right-4 z-40 flex flex-col items-end gap-2 max-w-5xl transition-all duration-300"
+          style={{
+            right: 'max(1rem, calc((100vw - 64rem) / 2 + 1rem))',
+            bottom: getTotalItems() > 0
+              ? 'calc(152px + env(safe-area-inset-bottom))'
+              : 'calc(80px + env(safe-area-inset-bottom))'
+          }}
+        >
           {bellState === 'called' && (
             <div className="bg-forest text-white text-xs font-semibold rounded-xl px-3 py-1.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
               ✓ Waiter called!

@@ -1,6 +1,6 @@
 import Navbar        from '@/components/landing/Navbar';
 import Hero          from '@/components/landing/Hero';
-import TrustBar      from '@/components/landing/TrustBar';
+
 import Features      from '@/components/landing/Features';
 import HowItWorks    from '@/components/landing/HowItWorks';
 import BuiltForNepal from '@/components/landing/BuiltForNepal';
@@ -36,7 +36,6 @@ export default function SwadLinkLanding() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Navbar />
       <Hero />
-      <TrustBar />
       <Features />
       <HowItWorks />
       <BuiltForNepal />

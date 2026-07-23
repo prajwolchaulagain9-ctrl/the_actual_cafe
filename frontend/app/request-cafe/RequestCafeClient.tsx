@@ -5,7 +5,8 @@
 import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Coffee, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search, Zap } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search } from 'lucide-react';
+import { BrandLogo } from '@/components/shared';
 import { submitCafeRequest } from '@/lib/services/cafeRequestService';
 
 type ErrorShape = { response?: { status?: number; data?: { error?: { message?: string }; detail?: { message?: string } } } };
@@ -235,9 +236,7 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
   return (
     <main className="min-h-screen bg-paper px-4 py-10 flex items-center justify-center">
       <div className="w-full max-w-xl">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-ink-soft hover:text-ink mb-6">
-          <Coffee size={18} /> Swad Link
-        </Link>
+        <BrandLogo href="/" size="sm" className="mb-6" />
 
         {submitted ? (
           <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
@@ -248,24 +247,12 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
             <p className="mt-3 text-ink-soft leading-relaxed">
               Thank you, <strong className="text-ink">{form.owner_name}</strong>. We received your request for <strong className="text-ink">{form.cafe_name}</strong>. Our team will review your details and reach you at <strong className="text-ink">{form.owner_email}</strong> within 24 hours.
             </p>
-            <div className="mt-4 rounded-xl border border-saffron/30 bg-saffron/5 px-4 py-3 flex items-start gap-3">
-              <Zap size={16} className="shrink-0 mt-0.5 text-saffron" />
-              <p className="text-sm text-ink-soft">
-                Once approved, your cafe will be activated on the <strong className="text-ink">{planMeta.label}</strong> plan you requested.
-              </p>
-            </div>
             <Link href="/" className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-saffron px-4 text-white font-semibold">
               Back to home
             </Link>
           </section>
         ) : (
           <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
-            <div className="mb-4 rounded-xl border border-saffron/30 bg-saffron/5 px-4 py-3 flex items-start gap-3">
-              <Zap size={16} className="shrink-0 mt-0.5 text-saffron" />
-              <p className="text-sm text-ink-soft">
-                <strong className="text-ink">{planMeta.label}</strong> selected. We&apos;ll receive the request exactly as {selectedPlan}.
-              </p>
-            </div>
             <div className="inline-flex rounded-full border border-border bg-paper-dark px-3 py-1 text-xs font-semibold text-ink-soft">{planMeta.label}</div>
             <h1 className="mt-3 text-2xl font-bold text-ink">{planMeta.title}</h1>
             <p className="mt-1 text-sm text-ink-soft">{planMeta.description}</p>
