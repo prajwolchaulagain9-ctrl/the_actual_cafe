@@ -4,7 +4,7 @@
 
 import { FormEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+
 import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Crosshair, Loader2, MapPin, Minus, Navigation, Plus, Search } from 'lucide-react';
 import { BrandLogo } from '@/components/shared';
 import { submitCafeRequest } from '@/lib/services/cafeRequestService';
@@ -92,7 +92,7 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const router = useRouter();
+
   const normalizedPlan = requestedPlan.toLowerCase() as PlanTier;
   const selectedPlan = VALID_PLANS.includes(normalizedPlan) ? normalizedPlan : 'trial';
   const planMeta = PLAN_META[selectedPlan];
