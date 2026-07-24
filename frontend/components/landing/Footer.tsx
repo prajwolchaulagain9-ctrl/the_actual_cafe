@@ -2,36 +2,44 @@
 
 import Link from 'next/link';
 import { BrandLogo } from '@/components/shared';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, Phone, ArrowRight } from 'lucide-react';
 
 const PRODUCT_LINKS = [
   { label: 'Features', href: '/features' },
   { label: 'How it works', href: '/how-it-works' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Request Access', href: '/request-cafe' },
 ];
 
 const COMPANY_LINKS = [
   { label: 'Contact', href: '/contact' },
-  { label: 'Privacy', href: '/privacy' },
-  { label: 'Terms', href: '/terms' },
+  { label: 'Privacy Policy', href: '/privacy' },
+  { label: 'Terms of Service', href: '/terms' },
 ];
 
 export default function Footer() {
   return (
-    <footer className="bg-ink text-white/70">
-      <div className="max-w-6xl mx-auto px-5 md:px-10 pt-16 pb-8">
+    <footer className="bg-[#1C0F05] text-white/70">
+      <div className="max-w-7xl mx-auto px-5 md:px-10 pt-16 pb-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+
           {/* Brand */}
           <div className="md:col-span-1">
             <BrandLogo href="/" size="sm" className="mb-4" />
-            <p className="text-sm leading-relaxed text-white/50">
-              The complete cafe management platform built for Nepal.
+            <p className="text-sm leading-relaxed text-white/50 max-w-xs">
+              The complete café management platform — built for Nepal&apos;s cafés from the ground up.
             </p>
+            <Link
+              href="/request-cafe"
+              className="mt-5 inline-flex items-center gap-1.5 text-sm text-[#D4A574] hover:text-white font-medium transition-colors"
+            >
+              Request café access
+              <ArrowRight size={13} />
+            </Link>
           </div>
 
           {/* Product */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-4">Product</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/35 mb-4">Product</h4>
             <ul className="space-y-2.5">
               {PRODUCT_LINKS.map((link) => (
                 <li key={link.href}>
@@ -45,7 +53,7 @@ export default function Footer() {
 
           {/* Company */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-4">Company</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/35 mb-4">Company</h4>
             <ul className="space-y-2.5">
               {COMPANY_LINKS.map((link) => (
                 <li key={link.href}>
@@ -59,31 +67,40 @@ export default function Footer() {
 
           {/* Contact */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-4">Get in touch</h4>
-            <ul className="space-y-2.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-white/35 mb-4">Get in touch</h4>
+            <ul className="space-y-3">
               <li>
-                <a href="mailto:hello@swadlink.com" className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors">
-                  <Mail size={14} />
+                <a
+                  href="mailto:hello@swadlink.com"
+                  className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
+                >
+                  <Mail size={14} className="shrink-0" />
                   hello@swadlink.com
                 </a>
               </li>
               <li>
-                <a href="tel:+9779800000000" className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors">
-                  <Phone size={14} />
+                <a
+                  href="tel:+9779800000000"
+                  className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
+                >
+                  <Phone size={14} className="shrink-0" />
                   +977 980-0000000
                 </a>
               </li>
             </ul>
+            <p className="mt-5 text-xs text-white/30 leading-relaxed">
+              Support available in<br />Nepali &amp; English
+            </p>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-white/40">
+        {/* Divider */}
+        <div className="border-t border-white/8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-white/30">
             &copy; {new Date().getFullYear()} Swad Link. All rights reserved.
           </p>
-          <p className="text-xs text-white/40">
-            Made with care in Nepal
+          <p className="text-xs text-white/30">
+            Made with care in Nepal 🇳🇵
           </p>
         </div>
       </div>

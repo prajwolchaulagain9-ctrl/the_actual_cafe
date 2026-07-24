@@ -1,17 +1,15 @@
 import Navbar        from '@/components/landing/Navbar';
 import Hero          from '@/components/landing/Hero';
-
 import Features      from '@/components/landing/Features';
 import HowItWorks    from '@/components/landing/HowItWorks';
 import BuiltForNepal from '@/components/landing/BuiltForNepal';
-import Pricing       from '@/components/landing/Pricing';
+import CTA           from '@/components/landing/CTA';
 import Footer        from '@/components/landing/Footer';
-
 
 export const metadata = {
   title: 'Swad Link — The complete café management system for Nepal',
   description:
-    'Swad Link connects QR ordering, customer accounts, cafe operations, staff workflows, subscriptions, customer themes, and reporting in one web system.',
+    'Swad Link connects QR ordering, customer accounts, café operations, staff workflows, and real-time reporting in one web-based platform built for Nepal.',
 };
 
 const jsonLd = {
@@ -20,13 +18,8 @@ const jsonLd = {
   name: 'Swad Link',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
-  description: 'Multi-page cafe operations system for Nepal: QR ordering, owner operations, staff workflows, customer accounts, subscriptions, themes, and reporting.',
-  offers: {
-    '@type': 'Offer',
-    priceCurrency: 'NPR',
-    price: '999',
-    description: 'Starting from Rs. 999/month',
-  },
+  description:
+    'Café management system for Nepal: QR ordering, kitchen display, staff management, customer accounts, and analytics.',
   url: 'https://swadlink.com',
 };
 
@@ -39,7 +32,7 @@ export default function SwadLinkLanding() {
       <Features />
       <HowItWorks />
       <BuiltForNepal />
-      <Pricing />
+      <CTA />
       <Footer />
     </main>
   );

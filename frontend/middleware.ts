@@ -16,8 +16,26 @@ type JwtHeader = {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Marketing pages are always public — no auth check
-  const PUBLIC_PATHS = ['/auth', '/cafe', '/qr-gate', '/_next', '/favicon.ico', '/features', '/pricing', '/request-cafe'];
+  // Marketing pages and public utility routes — no auth check required.
+  // NOTE: /suhfaksfndjsafkja is the hidden super-admin login page; it must be public
+  // so an unauthenticated PLATFORM_ADMIN can reach it.
+  const PUBLIC_PATHS = [
+    '/auth',
+    '/cafe',
+    '/qr-gate',
+    '/_next',
+    '/favicon.ico',
+    // Marketing pages
+    '/features',
+    '/how-it-works',
+    '/contact',
+    '/terms',
+    '/privacy',
+    '/pricing',        // page still exists even though nav no longer links to it
+    '/request-cafe',
+    // Hidden super-admin login — must be reachable without a token
+    '/suhfaksfndjsafkja',
+  ];
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (pathname === '/') return NextResponse.next();
 

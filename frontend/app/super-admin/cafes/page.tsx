@@ -69,7 +69,7 @@ export default function SuperAdminCafesPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'inactive'>('all');
   const [planFilter, setPlanFilter] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'expiry' | 'plan'>('newest');
-  const [limitDrafts, setLimitDrafts] = useState<Record<string, { max_tables: string; max_branches: string }>>({});
+  const [limitDrafts, setLimitDrafts] = useState<Record<string, { max_tables: string; max_branches: string; allow_translation: boolean }>>({});
 
   // Approve modal
   const [approveTarget, setApproveTarget] = useState<CafeRequest | null>(null);
@@ -118,6 +118,7 @@ export default function SuperAdminCafesPage() {
           next[cafe.id] = {
             max_tables: cafe.max_tables?.toString() ?? '',
             max_branches: cafe.max_branches?.toString() ?? '',
+            allow_translation: cafe.allow_translation ?? false,
           };
         }
       }
@@ -229,13 +230,14 @@ export default function SuperAdminCafesPage() {
   };
 
   const saveLimits = async (cafe: CafeListItem) => {
-    const draft = limitDrafts[cafe.id] ?? { max_tables: '', max_branches: '' };
+    const draft = limitDrafts[cafe.id] ?? { max_tables: '', max_branches: '', allow_translation: cafe.allow_translation };
     setActionLoading(`limits-${cafe.id}`);
     setError(null);
     try {
       const updated = await setCafeLimits(cafe.id, {
         max_tables: draft.max_tables.trim() ? Number(draft.max_tables) : null,
         max_branches: draft.max_branches.trim() ? Number(draft.max_branches) : null,
+        allow_translation: draft.allow_translation,
       });
       setCafes((prev) => prev.map((c) => c.id === updated.id ? updated : c));
       setLimitDrafts((prev) => ({
@@ -243,6 +245,7 @@ export default function SuperAdminCafesPage() {
         [cafe.id]: {
           max_tables: updated.max_tables?.toString() ?? '',
           max_branches: updated.max_branches?.toString() ?? '',
+          allow_translation: updated.allow_translation,
         },
       }));
     } catch (err) {
@@ -414,7 +417,21 @@ export default function SuperAdminCafesPage() {
                               />
                             </label>
                           </div>
-                          <div className="mt-2 flex items-center gap-2">
+                          <div className="mt-3 flex items-center gap-3">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <input 
+                                type="checkbox"
+                                checked={limitDrafts[cafe.id]?.allow_translation ?? false}
+                                onChange={(e) => setLimitDrafts((prev) => ({
+                                  ...prev,
+                                  [cafe.id]: { ...(prev[cafe.id] ?? { max_tables: '', max_branches: '', allow_translation: false }), allow_translation: e.target.checked },
+                                }))}
+                                className="w-4 h-4 accent-saffron"
+                              />
+                              <span className="text-xs font-semibold text-ink-soft">Allow Google Translate</span>
+                            </label>
+                          </div>
+                          <div className="mt-3 flex items-center gap-2">
                             <button
                               onClick={() => saveLimits(cafe)}
                               disabled={actionLoading === `limits-${cafe.id}`}

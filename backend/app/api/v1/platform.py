@@ -469,6 +469,7 @@ class CafeListItem(BaseModel):
     days_remaining: int | None = None
     max_tables: int | None = None
     max_branches: int | None = None
+    allow_translation: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -514,6 +515,7 @@ async def list_cafes(
             days_remaining=days_remaining(cafe.plan_expires_at),
             max_tables=cafe.max_tables,
             max_branches=max_branches,
+            allow_translation=cafe.allow_translation,
             created_at=cafe.created_at,
         )
         for cafe, owner_email, owner_name, user_count, table_count, branch_count, max_branches in rows
@@ -528,6 +530,7 @@ class CafeRechargeRequest(BaseModel):
 class CafeLimitsUpdate(BaseModel):
     max_tables: int | None = None
     max_branches: int | None = None
+    allow_translation: bool | None = None
 
 
 @router.post("/cafes/{cafe_id}/recharge", response_model=CafeListItem)
@@ -595,6 +598,7 @@ async def recharge_cafe(
         days_remaining=days_remaining(cafe.plan_expires_at),
         max_tables=cafe.max_tables,
         max_branches=max_branches,
+        allow_translation=cafe.allow_translation,
         created_at=cafe.created_at,
     )
 
@@ -619,10 +623,13 @@ async def set_cafe_limits(
     old_value = {
         "max_tables": cafe.max_tables,
         "max_branches": brand.max_branches if brand else None,
+        "allow_translation": cafe.allow_translation,
     }
     cafe.max_tables = payload.max_tables
     if brand:
         brand.max_branches = payload.max_branches
+    if payload.allow_translation is not None:
+        cafe.allow_translation = payload.allow_translation
     await write_audit_log(
         db,
         request=request,
@@ -632,8 +639,25 @@ async def set_cafe_limits(
         resource_type="cafe",
         resource_id=str(cafe_id),
         old_value=old_value,
-        new_value={"max_tables": payload.max_tables, "max_branches": payload.max_branches},
+        new_value={
+            "max_tables": payload.max_tables,
+            "max_branches": payload.max_branches,
+            "allow_translation": cafe.allow_translation,
+        },
     )
+    # Write a separate, dedicated audit log entry when the translation toggle changes.
+    if payload.allow_translation is not None and payload.allow_translation != old_value["allow_translation"]:
+        await write_audit_log(
+            db,
+            request=request,
+            action="cafe_translation_toggled",
+            status=AuditStatus.success,
+            actor=current_user,
+            resource_type="cafe",
+            resource_id=str(cafe_id),
+            old_value={"allow_translation": old_value["allow_translation"]},
+            new_value={"allow_translation": cafe.allow_translation},
+        )
     await db.commit()
     await db.refresh(cafe)
     if brand:
@@ -658,6 +682,7 @@ async def set_cafe_limits(
         days_remaining=days_remaining(cafe.plan_expires_at),
         max_tables=cafe.max_tables,
         max_branches=brand.max_branches if brand else None,
+        allow_translation=cafe.allow_translation,
         created_at=cafe.created_at,
     )
 

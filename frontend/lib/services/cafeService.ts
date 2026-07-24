@@ -148,6 +148,7 @@ export interface CafeListItem {
   days_remaining: number | null;
   max_tables: number | null;
   max_branches: number | null;
+  allow_translation: boolean;
   created_at: string;
 }
 
@@ -177,11 +178,8 @@ export async function rechargeCafe(
   return res.data;
 }
 
-export async function setCafeLimits(
-  cafeId: string,
-  payload: { max_tables?: number | null; max_branches?: number | null },
-): Promise<CafeListItem> {
-  const res = await api.patch(`/platform/cafes/${cafeId}/limits`, payload);
+export async function setCafeLimits(cafeId: string, limits: { max_tables?: number | null; max_branches?: number | null; allow_translation?: boolean }): Promise<CafeListItem> {
+  const res = await api.patch(`/platform/cafes/${cafeId}/limits`, limits);
   return res.data;
 }
 

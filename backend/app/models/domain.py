@@ -177,6 +177,7 @@ class Cafe(Base):
     plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="trial")
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     max_tables: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = unlimited
+    allow_translation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
 
     brand: Mapped["CafeBrand"] = relationship(back_populates="cafes")
@@ -593,6 +594,24 @@ class MenuTranslation(Base):
     __table_args__ = (
         UniqueConstraint("entity_type", "entity_id", "locale", "field", name="uq_menu_translations_entity_locale_field"),
     )
+
+
+class TranslationLog(Base):
+    """Audit record for every successful Google Translate API call.
+
+    Used by the translation service to enforce the monthly free-tier character
+    cap (TRANSLATION_CHAR_LIMIT_PER_MONTH) across all worker processes.
+    The Redis counter is the primary guard; this table provides a durable audit
+    trail and lets you query monthly spend by locale.
+    """
+
+    __tablename__ = "translation_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc, index=True)
+    locale: Mapped[str] = mapped_column(String(10), nullable=False)
+    char_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False, server_default="google_translate")
 
 
 class Discount(Base):

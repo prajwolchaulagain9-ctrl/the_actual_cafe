@@ -61,9 +61,9 @@ STAFF_ROLES = frozenset({
     UserRole.platform_admin, UserRole.cafe_owner, UserRole.staff,
     UserRole.admin, UserRole.branch_admin, UserRole.waiter, UserRole.kitchen_staff, UserRole.cashier,
 })
-CAFE_MANAGER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
-ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
-CAFE_OWNER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin})
+CAFE_MANAGER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin, UserRole.branch_admin})
+ANALYTICS_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin, UserRole.branch_admin})
+CAFE_OWNER_ROLES = frozenset({UserRole.cafe_owner, UserRole.platform_admin, UserRole.admin, UserRole.branch_admin})
 CUSTOMER_ROLE = UserRole.customer
 
 

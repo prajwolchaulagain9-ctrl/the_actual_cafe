@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     google_oauth_client_secret: str | None = Field(default=None, alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, alias="GOOGLE_OAUTH_REDIRECT_URI")
     google_translate_api_key: str | None = Field(default=None, alias="GOOGLE_TRANSLATE_API_KEY")
+    # Hard cap at 480 000 chars/month — intentionally below Google's 500 000 free-tier limit
+    # to leave a safety buffer.  Increasing this past 500 000 accepts paid usage and is a
+    # deliberate business decision that must never be the default.
+    translation_char_limit_per_month: int = Field(default=480_000, alias="TRANSLATION_CHAR_LIMIT_PER_MONTH")
+    # Max concurrent in-flight Google Translate requests per worker process.
+    translation_max_concurrent: int = Field(default=5, alias="TRANSLATION_MAX_CONCURRENT")
+
     frontend_auth_redirect_url: str = Field(default="http://localhost:3000/auth/oauth/callback", alias="FRONTEND_AUTH_REDIRECT_URL")
     frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
     platform_admin_email: str | None = Field(default=None, alias="PLATFORM_ADMIN_EMAIL")

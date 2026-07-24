@@ -457,6 +457,23 @@ async def get_public_menu(
     categories = (await db.execute(categories_query)).scalars().all()
     items = (await db.execute(items_query)).scalars().all()
 
+    # Validate the requested locale is actually enabled for this cafe.
+    # This is a pure DB-read path; the Google Translate API is NEVER called here.
+    # Translation is triggered only by owner/manager write endpoints (create/update
+    # menu items, update locale settings, trigger bulk translation).
+    # We still validate so customers cannot probe arbitrary locale strings.
+    allowed_locales: list[str] = settings.enabled_locales if settings else ["en", "ne"]
+    if locale and locale not in allowed_locales:
+        # Silently fall back to English rather than returning a 400 to the customer.
+        locale = None
+
+    # Translation kill-switch: when allow_translation is False on the cafe, we serve
+    # no translated fields even if rows exist in menu_translations.  This means the
+    # Super Admin toggle behaves as a real on/off switch for both write (no new API
+    # calls) and read (no existing cached translations returned) paths.
+    # Nepali ("ne") is stored in native model columns and is always available.
+    translation_enabled = bool(cafe and cafe.allow_translation)
+
     # Fetch translations for the requested locale
     category_translations: dict = {}
     item_translations: dict = {}
@@ -464,7 +481,9 @@ async def get_public_menu(
         category_ids = [c.id for c in categories]
         item_ids = [i.id for i in items]
         if locale == "ne":
-            # Nepali is stored in the model columns directly — no translation table lookup
+            # Nepali is stored in the model columns directly — no translation table lookup.
+            # Nepali is always served regardless of allow_translation since it uses
+            # native columns, not the Google Translate pipeline.
             category_translations = {c.id: {"name": c.name_ne} for c in categories if c.name_ne}
             item_translations = {}
             for item in items:
@@ -475,9 +494,11 @@ async def get_public_menu(
                     trans["description"] = item.description_ne
                 if trans:
                     item_translations[item.id] = trans
-        else:
+        elif translation_enabled:
+            # Only fetch Google-translated strings when the toggle is ON.
             category_translations = await get_translations_for_locale(db, "category", category_ids, locale)
             item_translations = await get_translations_for_locale(db, "menu_item", item_ids, locale)
+
 
     category_responses = []
     for category in categories:
@@ -509,6 +530,9 @@ async def get_public_menu(
         )
     ).one()
     average_rating = Decimal(str(rating_row[0])).quantize(Decimal("0.1")) if rating_row[0] is not None else None
+    # Only expose additional locales to the frontend if translation is enabled.
+    exposed_locales = allowed_locales if translation_enabled else [loc for loc in allowed_locales if loc in ("en", "ne")]
+
     return PublicMenuResponse(
         cafe=CafePublicResponse(
             id=cafe.id if cafe else settings.cafe_id,
@@ -527,7 +551,7 @@ async def get_public_menu(
         items=item_responses,
         average_rating=average_rating,
         review_count=int(rating_row[1] or 0),
-        enabled_locales=settings.enabled_locales if settings else ["en", "ne"],
+        enabled_locales=exposed_locales,
     )
 
 
@@ -753,7 +777,11 @@ async def get_locale_settings(
 ) -> dict:
     branch_id = user.cafe_id
     settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == branch_id))).scalar_one_or_none()
-    return {"enabled_locales": settings.enabled_locales if settings else ["en", "ne"]}
+    cafe = await db.get(Cafe, branch_id)
+    return {
+        "enabled_locales": settings.enabled_locales if settings else ["en", "ne"],
+        "allow_translation": cafe.allow_translation if cafe else False,
+    }
 
 
 @router.patch("/settings/locales")
@@ -777,9 +805,9 @@ async def update_locale_settings(
             categories = (await db.execute(select(Category).where(Category.cafe_id == branch_id))).scalars().all()
             items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == branch_id))).scalars().all()
             for cat in categories:
-                background_tasks.add_task(translate_category, db, cat.id, cat.name_en, payload.enabled_locales)
+                background_tasks.add_task(translate_category, db, cat.id, cat.name_en, payload.enabled_locales, cafe_id=branch_id)
             for item in items:
-                background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, payload.enabled_locales)
+                background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, payload.enabled_locales, cafe_id=branch_id)
     await write_audit_log(db, request=request, action="settings.locales_updated", status=AuditStatus.success, actor=user, resource_type="cafe_settings", resource_id=str(branch_id))
     await db.commit()
     return {"enabled_locales": settings.enabled_locales}
@@ -799,10 +827,10 @@ async def trigger_bulk_translation(
     items = (await db.execute(select(MenuItem).where(MenuItem.cafe_id == branch_id))).scalars().all()
     count = 0
     for cat in categories:
-        background_tasks.add_task(translate_category, db, cat.id, cat.name_en, locales)
+        background_tasks.add_task(translate_category, db, cat.id, cat.name_en, locales, cafe_id=branch_id)
         count += 1
     for item in items:
-        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, locales)
+        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, locales, cafe_id=branch_id)
         count += 1
     await write_audit_log(db, request=request, action="translations.bulk_triggered", status=AuditStatus.success, actor=user, resource_type="cafe_settings", resource_id=str(branch_id))
     await db.commit()

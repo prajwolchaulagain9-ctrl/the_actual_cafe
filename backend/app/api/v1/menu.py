@@ -89,7 +89,7 @@ async def create_category(
     await db.refresh(category)
     settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
     if settings:
-        background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales)
+        background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales, cafe_id=cafe_id)
     return category
 
 
@@ -117,7 +117,7 @@ async def update_category(
     if name_changed:
         settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
         if settings:
-            background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales)
+            background_tasks.add_task(translate_category, db, category.id, category.name_en, settings.enabled_locales, cafe_id=cafe_id)
     return category
 
 
@@ -175,7 +175,7 @@ async def create_menu_item(
     await db.refresh(item)
     settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
     if settings:
-        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales)
+        background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales, cafe_id=cafe_id)
     return item
 
 
@@ -209,7 +209,7 @@ async def update_menu_item(
     if name_changed or desc_changed:
         settings = (await db.execute(select(CafeSettings).where(CafeSettings.cafe_id == admin.cafe_id))).scalar_one_or_none()
         if settings:
-            background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales)
+            background_tasks.add_task(translate_menu_item, db, item.id, item.name_en, item.description_en, settings.enabled_locales, cafe_id=cafe_id)
     return item
 
 

@@ -22,6 +22,7 @@ const ALL_LOCALES: { code: string; name: string; native: string }[] = [
 
 export default function LanguagesPage() {
   const [enabled, setEnabled] = useState<string[]>(['en', 'ne']);
+  const [allowTranslation, setAllowTranslation] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [triggering, setTriggering] = useState(false);
@@ -29,7 +30,10 @@ export default function LanguagesPage() {
 
   useEffect(() => {
     api.get('/cafe/settings/locales')
-      .then((res) => setEnabled(res.data.enabled_locales))
+      .then((res) => {
+        setEnabled(res.data.enabled_locales);
+        setAllowTranslation(res.data.allow_translation);
+      })
       .catch(() => null)
       .finally(() => setLoading(false));
   }, []);
@@ -90,7 +94,7 @@ export default function LanguagesPage() {
         </div>
         <button
           onClick={triggerBulk}
-          disabled={triggering}
+          disabled={triggering || !allowTranslation}
           className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-ink hover:bg-paper-dark transition-colors disabled:opacity-50"
         >
           {triggering ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
@@ -98,10 +102,20 @@ export default function LanguagesPage() {
         </button>
       </div>
 
+      {!allowTranslation && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <h3 className="font-bold">Translations Disabled</h3>
+          <p className="text-sm mt-1 text-amber-800">
+            Automated menu translation is currently disabled for your cafe. Please contact support to enable this feature. 
+            English and Nepali will continue to work normally.
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {ALL_LOCALES.map((loc) => {
           const isEnabled = enabled.includes(loc.code);
-          const isLocked = loc.code === 'en';
+          const isLocked = loc.code === 'en' || (!allowTranslation && loc.code !== 'en' && loc.code !== 'ne');
           return (
             <button
               key={loc.code}
@@ -111,7 +125,7 @@ export default function LanguagesPage() {
                 isEnabled
                   ? 'border-saffron bg-saffron/5 ring-1 ring-saffron/20'
                   : 'border-border hover:border-ink-soft/30'
-              } ${isLocked ? 'opacity-70 cursor-not-allowed' : ''}`}
+              } ${isLocked ? 'opacity-50 cursor-not-allowed grayscale' : ''}`}
             >
               <div className={`h-5 w-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${
                 isEnabled ? 'border-saffron bg-saffron' : 'border-ink-soft/30'
@@ -132,7 +146,7 @@ export default function LanguagesPage() {
       <div className="flex justify-end">
         <button
           onClick={save}
-          disabled={saving}
+          disabled={saving || !allowTranslation}
           className="flex items-center gap-2 rounded-lg bg-saffron px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-saffron-dark disabled:opacity-50"
         >
           {saving && <Loader2 size={14} className="animate-spin" />}

@@ -4,11 +4,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BrandLogo } from '@/components/shared';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { ArrowRight } from 'lucide-react';
 
 const NAV = [
   { label: 'Features', href: '/features' },
   { label: 'How it works', href: '/how-it-works' },
-  { label: 'Pricing', href: '/pricing' },
   { label: 'Contact', href: '/contact' },
 ];
 
@@ -31,11 +31,11 @@ export default function Navbar() {
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           scrolled
-            ? 'backdrop-blur-xl bg-[#FFFBF3]/95 border-b border-[#F0E3CC]/80 shadow-[0_1px_20px_rgba(68,38,15,0.05)]'
+            ? 'backdrop-blur-xl bg-[#FFFBF3]/95 border-b border-[#F0E3CC]/80 shadow-[0_1px_20px_rgba(68,38,15,0.06)]'
             : 'bg-transparent'
         }`}
       >
-        <div className="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
           <BrandLogo href="/" size="sm" className="shrink-0" />
 
           <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
@@ -59,9 +59,10 @@ export default function Navbar() {
             </Link>
             <Link
               href="/request-cafe"
-              className="hidden sm:flex px-5 py-2.5 rounded-full bg-[#92400E] text-white text-sm font-semibold hover:bg-[#7A3508] transition-colors shadow-sm min-h-[40px] items-center"
+              className="hidden sm:flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#92400E] text-white text-sm font-semibold hover:bg-[#7A3508] transition-all duration-200 shadow-md shadow-[#92400E]/25 hover:shadow-lg hover:shadow-[#92400E]/30 hover:-translate-y-0.5"
             >
-              Get Started
+              Request Access
+              <ArrowRight size={13} />
             </Link>
             <button
               onClick={() => setOpen(!open)}
@@ -105,8 +106,9 @@ export default function Navbar() {
                 Log in
               </Link>
               <Link href="/request-cafe" onClick={() => setOpen(false)}
-                className="flex items-center justify-center px-4 py-3 rounded-full bg-[#92400E] text-white text-sm font-semibold shadow-sm min-h-[48px]">
-                Get Started
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-[#92400E] text-white text-sm font-semibold shadow-sm min-h-[48px]">
+                Request Access
+                <ArrowRight size={14} />
               </Link>
             </div>
           </motion.div>
