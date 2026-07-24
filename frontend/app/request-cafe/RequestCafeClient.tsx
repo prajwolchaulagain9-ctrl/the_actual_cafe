@@ -94,14 +94,8 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
   const [submitted, setSubmitted] = useState(false);
   const router = useRouter();
   const normalizedPlan = requestedPlan.toLowerCase() as PlanTier;
-  const selectedPlan = VALID_PLANS.includes(normalizedPlan) ? normalizedPlan : null;
-  const planMeta = selectedPlan ? PLAN_META[selectedPlan] : null;
-
-  useEffect(() => {
-    if (!selectedPlan) {
-      router.replace('/pricing');
-    }
-  }, [selectedPlan, router]);
+  const selectedPlan = VALID_PLANS.includes(normalizedPlan) ? normalizedPlan : 'trial';
+  const planMeta = PLAN_META[selectedPlan];
 
   const tiles = useMemo(() => buildTiles(mapCenter, zoom), [mapCenter, zoom]);
   const markerOffset = selectedLocation ? latLngToPixel(selectedLocation, zoom) : null;
@@ -231,7 +225,7 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
       }
     : null;
 
-  if (!selectedPlan || !planMeta) return null;
+
 
   return (
     <main className="min-h-screen bg-paper px-4 py-10 flex items-center justify-center">
@@ -253,9 +247,9 @@ export default function RequestCafeClient({ requestedPlan }: RequestCafeClientPr
           </section>
         ) : (
           <section className="bg-paper border border-border rounded-lg p-6 shadow-sm">
-            <div className="inline-flex rounded-full border border-border bg-paper-dark px-3 py-1 text-xs font-semibold text-ink-soft">{planMeta.label}</div>
-            <h1 className="mt-3 text-2xl font-bold text-ink">{planMeta.title}</h1>
-            <p className="mt-1 text-sm text-ink-soft">{planMeta.description}</p>
+            <div className="inline-flex rounded-full border border-border bg-paper-dark px-3 py-1 text-xs font-semibold text-ink-soft">Early Access</div>
+            <h1 className="mt-3 text-2xl font-bold text-ink">Request Access</h1>
+            <p className="mt-1.5 text-sm text-ink-soft">Fill out the form below to request access to Swad Link for your cafe.</p>
 
             {error && (
               <div className="mt-5 rounded-lg border border-crimson/20 bg-crimson-light px-3 py-2 text-sm text-crimson flex gap-2">
