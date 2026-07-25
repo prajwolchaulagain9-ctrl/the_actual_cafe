@@ -152,6 +152,21 @@ export interface CafeListItem {
   created_at: string;
 }
 
+export interface PlatformCafeBranch {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  address: string | null;
+  table_count: number;
+  max_tables: number | null;
+  created_at: string;
+}
+
+export interface CafeDetail extends CafeListItem {
+  branches: PlatformCafeBranch[];
+}
+
 export async function listCafes(): Promise<CafeListItem[]> {
   const res = await api.get('/platform/cafes');
   return res.data;
@@ -183,7 +198,7 @@ export async function setCafeLimits(cafeId: string, limits: { max_tables?: numbe
   return res.data;
 }
 
-export async function getCafeDetail(cafeId: string): Promise<CafeListItem> {
+export async function getCafeDetail(cafeId: string): Promise<CafeDetail> {
   const res = await api.get(`/platform/cafes/${cafeId}`);
   return res.data;
 }

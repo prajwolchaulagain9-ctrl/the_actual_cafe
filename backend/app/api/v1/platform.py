@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Date, cast, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -475,6 +475,21 @@ class CafeListItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class PlatformCafeBranch(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    is_active: bool
+    address: str | None = None
+    table_count: int = 0
+    max_tables: int | None = None
+    created_at: datetime
+
+
+class CafeDetail(CafeListItem):
+    branches: list[PlatformCafeBranch] = Field(default_factory=list)
+
+
 @router.get("/cafes", response_model=list[CafeListItem])
 async def list_cafes(
     db: AsyncSession = Depends(get_db),
@@ -615,9 +630,10 @@ async def set_cafe_limits(
     if not cafe:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
     brand = await db.get(CafeBrand, cafe.brand_id)
-    if payload.max_tables is not None and payload.max_tables < 1:
+    fields_set = payload.model_fields_set
+    if "max_tables" in fields_set and payload.max_tables is not None and payload.max_tables < 1:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "max_tables must be at least 1."})
-    if payload.max_branches is not None and payload.max_branches < 1:
+    if "max_branches" in fields_set and payload.max_branches is not None and payload.max_branches < 1:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": "max_branches must be at least 1."})
 
     old_value = {
@@ -625,10 +641,11 @@ async def set_cafe_limits(
         "max_branches": brand.max_branches if brand else None,
         "allow_translation": cafe.allow_translation,
     }
-    cafe.max_tables = payload.max_tables
-    if brand:
+    if "max_tables" in fields_set:
+        cafe.max_tables = payload.max_tables
+    if brand and "max_branches" in fields_set:
         brand.max_branches = payload.max_branches
-    if payload.allow_translation is not None:
+    if "allow_translation" in fields_set and payload.allow_translation is not None:
         cafe.allow_translation = payload.allow_translation
     await write_audit_log(
         db,
@@ -640,8 +657,8 @@ async def set_cafe_limits(
         resource_id=str(cafe_id),
         old_value=old_value,
         new_value={
-            "max_tables": payload.max_tables,
-            "max_branches": payload.max_branches,
+            "max_tables": cafe.max_tables,
+            "max_branches": brand.max_branches if brand else None,
             "allow_translation": cafe.allow_translation,
         },
     )
@@ -738,20 +755,38 @@ async def resend_welcome_email(
     return {"message": "Welcome email queued."}
 
 
-@router.get("/cafes/{cafe_id}", response_model=CafeListItem)
+@router.get("/cafes/{cafe_id}", response_model=CafeDetail)
 async def get_cafe_detail(
     cafe_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_platform_admin),
-) -> CafeListItem:
+) -> CafeDetail:
     cafe = await db.get(Cafe, cafe_id)
     if not cafe:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Cafe not found."})
-    owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
+    brand = await db.get(CafeBrand, cafe.brand_id)
+    owner = await db.get(User, brand.owner_user_id) if brand and brand.owner_user_id else None
+    if not owner:
+        owner = await db.scalar(select(User).where(User.cafe_id == cafe_id, User.role == UserRole.cafe_owner))
     user_count = await db.scalar(select(func.count(User.id)).where(User.cafe_id == cafe_id)) or 0
+    table_count = await db.scalar(select(func.count(Table.id)).where(Table.cafe_id == cafe_id)) or 0
+    branch_table_count = (
+        select(func.count(Table.id))
+        .where(Table.cafe_id == Cafe.id)
+        .correlate(Cafe)
+        .scalar_subquery()
+    )
+    branch_rows = (
+        await db.execute(
+            select(Cafe, CafeSettings.address, branch_table_count)
+            .outerjoin(CafeSettings, CafeSettings.cafe_id == Cafe.id)
+            .where(Cafe.brand_id == cafe.brand_id)
+            .order_by(Cafe.created_at)
+        )
+    ).all()
     sync_plan_status(cafe)
     await db.commit()
-    return CafeListItem(
+    return CafeDetail(
         id=cafe.id,
         name=cafe.name,
         slug=cafe.slug,
@@ -760,10 +795,28 @@ async def get_cafe_detail(
         owner_email=owner.email if owner else None,
         owner_name=owner.name if owner else None,
         user_count=user_count,
+        table_count=table_count,
+        branch_count=len(branch_rows),
         plan_tier=cafe.plan_tier,
         plan_expires_at=cafe.plan_expires_at,
         days_remaining=days_remaining(cafe.plan_expires_at),
+        max_tables=cafe.max_tables,
+        max_branches=brand.max_branches if brand else None,
+        allow_translation=cafe.allow_translation,
         created_at=cafe.created_at,
+        branches=[
+            PlatformCafeBranch(
+                id=branch.id,
+                name=branch.name,
+                slug=branch.slug,
+                is_active=branch.is_active,
+                address=address,
+                table_count=branch_tables,
+                max_tables=branch.max_tables,
+                created_at=branch.created_at,
+            )
+            for branch, address, branch_tables in branch_rows
+        ],
     )
 
 

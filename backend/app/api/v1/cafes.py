@@ -172,6 +172,7 @@ def _profile_from_settings(settings: CafeSettings, cafe: Cafe | None = None) -> 
         plan_tier=cafe.plan_tier if cafe else "trial",
         plan_expires_at=cafe.plan_expires_at if cafe else None,
         days_remaining=days_remaining(cafe.plan_expires_at) if cafe else None,
+        max_tables=cafe.max_tables if cafe else None,
     )
 
 
@@ -209,7 +210,7 @@ async def create_branch(
                 status_code=422,
                 detail={
                     "code": "BRANCH_LIMIT_REACHED",
-                    "message": f"This brand is limited to {brand.max_branches} branch{'es' if brand.max_branches != 1 else ''}. Contact support to increase your limit.",
+                    "message": "You've reached your branch limit. Contact your provider to increase your plan.",
                 },
             )
     slug = _generate_slug(payload.name)

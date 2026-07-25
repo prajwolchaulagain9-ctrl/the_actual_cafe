@@ -52,7 +52,7 @@ async def create_table(
                 status_code=422,
                 detail={
                     "code": "TABLE_LIMIT_REACHED",
-                    "message": f"This branch is limited to {cafe.max_tables} table{'s' if cafe.max_tables != 1 else ''}. Contact support to increase your limit.",
+                    "message": "You've reached your table limit for this branch. Contact your provider to increase your plan.",
                 },
             )
     table = Table(**payload.model_dump(), qr_token=secrets.token_hex(16), cafe_id=admin.cafe_id)

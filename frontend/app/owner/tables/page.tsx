@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  ChevronUp, Copy, Download, Edit, Loader2, Plus, QrCode,
+  AlertCircle, ChevronUp, Copy, Download, Edit, Loader2, Plus, QrCode,
   RefreshCw, Users, CheckCircle2, MapPin, LayoutGrid, Move, Grid3X3,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -12,6 +12,7 @@ import { getCafeProfile } from '@/lib/services/cafeService';
 import StatusBadge, { type BadgeStatus } from '@/components/shared/StatusBadge';
 import FeatureGate from '@/components/shared/FeatureGate';
 import LoadError from '@/components/shared/LoadError';
+import { apiErrorMessage } from '@/lib/display';
 
 // ── Floor plan types ───────────────────────────────────────────────────────
 interface TablePosition { id: string; x: number; y: number; }
@@ -183,6 +184,7 @@ function TablesContent() {
   const [tables, setTables] = useState<Table[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', capacity: 4, floor: 'Main' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -215,24 +217,34 @@ function TablesContent() {
   const runQuickSetup = async () => {
     if (!quickSetup) return;
     const n = Math.max(1, Number(quickSetup.count) || 1);
+    if (tableLimit !== null && tables.length + n > tableLimit) {
+      setActionError("You've reached your table limit for this branch. Contact your provider to increase your plan.");
+      return;
+    }
     setQuickCreating(true);
+    setActionError(null);
     try {
       for (let i = 1; i <= n; i++) {
         await createTable({ name: `Table ${i}`, capacity: 4, floor: 'Main' });
       }
       setQuickSetup(null);
       loadTables();
+    } catch (error) {
+      setActionError(apiErrorMessage(error, 'Could not create tables.'));
     } finally { setQuickCreating(false); }
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
+    setActionError(null);
     try {
       await createTable({ name: form.name, capacity: form.capacity, floor: form.floor });
       setForm({ name: '', capacity: 4, floor: 'Main' });
       setShowForm(false);
       loadTables();
+    } catch (error) {
+      setActionError(apiErrorMessage(error, 'Could not create table.'));
     } finally { setSaving(false); }
   };
 
@@ -304,16 +316,23 @@ function TablesContent() {
             </p>
           </div>
           <button
-            onClick={() => { setShowForm(v => !v); setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}
-            className="flex items-center gap-2 bg-saffron text-white rounded-xl px-4 py-2.5 font-semibold hover:bg-saffron/90 transition-colors shadow-sm shrink-0"
+            onClick={() => { setActionError(null); setShowForm(v => !v); setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}
+            disabled={tableLimit !== null && tables.length >= tableLimit}
+            className="flex items-center gap-2 bg-saffron text-white rounded-xl px-4 py-2.5 font-semibold hover:bg-saffron/90 transition-colors shadow-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {showForm ? <ChevronUp size={17} /> : <Plus size={17} />}
-            {showForm ? 'Cancel' : 'Add Table'}
+            {showForm ? 'Cancel' : tableLimit !== null && tables.length >= tableLimit ? 'Table limit reached' : 'Add Table'}
           </button>
         </div>
       </div>
 
       <div className="max-w-6xl mx-auto px-5 md:px-8 pt-6">
+        {(actionError || (tableLimit !== null && tables.length >= tableLimit)) && (
+          <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-crimson/20 bg-crimson-light px-4 py-3 text-sm text-crimson">
+            <AlertCircle size={17} className="mt-0.5 shrink-0" />
+            <p>{actionError ?? "You've reached your table limit for this branch. Contact your provider to increase your plan."}</p>
+          </div>
+        )}
 
         {/* Add Table Form */}
         <div ref={formRef} className={`overflow-hidden transition-all duration-300 ${showForm ? 'max-h-[600px] opacity-100 mb-6' : 'max-h-0 opacity-0 mb-0'}`}>

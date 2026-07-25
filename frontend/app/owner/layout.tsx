@@ -15,7 +15,7 @@ import PlanBanner from '@/components/shared/PlanBanner';
 import { BrandLogo } from '@/components/shared';
 import { createBranch, getBrandBranches, getCafeProfile, setActiveBranchId, type CafeBranch, type CafeProfile } from '@/lib/services/cafeService';
 import { canUseFeature, UPGRADE_TIER, TIER_LABELS } from '@/lib/planFeatures';
-import { PLAN_SIDEBAR_CHIP, TIER_INCLUDES, TIER_PRICES, TIER_STYLE } from '@/lib/display';
+import { PLAN_SIDEBAR_CHIP, TIER_INCLUDES, TIER_PRICES, TIER_STYLE, apiErrorMessage } from '@/lib/display';
 import { PlanContext } from '@/contexts/PlanContext';
 
 // ─── Upgrade modal ────────────────────────────────────────────────────────────
@@ -389,7 +389,7 @@ function BranchSwitcherModal({
               </div>
 
               {branchError && (
-                <p className="text-xs text-crimson font-medium flex items-center gap-1">
+                <p role="alert" className="text-xs text-crimson font-medium flex items-center gap-1">
                   <X size={11} /> {branchError}
                 </p>
               )}
@@ -423,14 +423,21 @@ function BranchSwitcherModal({
         {/* ── Footer actions ── */}
         <div className={`px-4 py-4 flex gap-2 shrink-0 ${branchFormOpen ? 'pt-3' : ''}`}>
           {canManage && !branchFormOpen && (
-            <button
-              type="button"
-              onClick={handleOpenCreateForm}
-              disabled={maxBranches !== null && branchCount >= maxBranches}
-              className="flex-1 h-10 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-ink-soft hover:border-saffron/50 hover:text-saffron hover:bg-saffron/5 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Plus size={14} /> {maxBranches !== null && branchCount >= maxBranches ? 'Branch limit reached' : 'Add Branch'}
-            </button>
+            <div className="flex-1">
+              <button
+                type="button"
+                onClick={handleOpenCreateForm}
+                disabled={maxBranches !== null && branchCount >= maxBranches}
+                className="w-full h-10 rounded-xl border-2 border-dashed border-border text-sm font-semibold text-ink-soft hover:border-saffron/50 hover:text-saffron hover:bg-saffron/5 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Plus size={14} /> {maxBranches !== null && branchCount >= maxBranches ? 'Branch limit reached' : 'Add Branch'}
+              </button>
+              {maxBranches !== null && branchCount >= maxBranches && (
+                <p className="mt-2 text-xs text-crimson">
+                  You&apos;ve reached your branch limit. Contact your provider to increase your plan.
+                </p>
+              )}
+            </div>
           )}
           {canManage && (
             <button
@@ -563,7 +570,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       setBranchFormOpen(false);
       router.refresh();
     } catch (error) {
-      setBranchError(error instanceof Error ? error.message : 'Failed to create branch.');
+      setBranchError(apiErrorMessage(error, 'Failed to create branch.'));
     } finally {
       setBranchSaving(false);
     }
