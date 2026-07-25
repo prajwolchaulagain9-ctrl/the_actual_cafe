@@ -65,7 +65,7 @@ function OAuthCallbackContent() {
             const qrSession = getScanSession();
             if (qrSession) {
               await api.post('/scans/record', { qr_token: qrSession.qrToken, table_id: qrSession.tableId }).catch(() => {});
-              postLoginRoute = `/customer/tables/${qrSession.tableId}/menu`;
+              postLoginRoute = `/customer/tables/${qrSession.tableId}/menu?qr=${encodeURIComponent(qrSession.qrToken)}`;
             }
             if (!user.phone) {
               postLoginRoute = `/customer/complete-profile?next=${encodeURIComponent(postLoginRoute)}`;

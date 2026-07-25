@@ -46,7 +46,7 @@ VAT_RATE = Decimal("0.13")
 
 VALID_STATUS_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.pending: {OrderStatus.ready, OrderStatus.cancelled},
-    OrderStatus.ready: {OrderStatus.completed, OrderStatus.cancelled},
+    OrderStatus.ready: {OrderStatus.served, OrderStatus.completed, OrderStatus.cancelled},
     OrderStatus.completed: set(),
     OrderStatus.cancelled: set(),
     # Legacy DB rows — allow them to reach the new terminal states so

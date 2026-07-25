@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Plus_Jakarta_Sans, Noto_Sans_Devanagari } from 'next/font/google';
+import { Fraunces, Plus_Jakarta_Sans, Noto_Sans_Devanagari, Sora, Nunito, DM_Sans, Playfair_Display } from 'next/font/google';
 import SessionManager from '@/components/shared/SessionManager';
 import OfflineBanner from '@/components/shared/OfflineBanner';
 import './globals.css';
@@ -20,6 +20,30 @@ const devanagari = Noto_Sans_Devanagari({
   weight: ['400', '500', '600', '700'],
   subsets: ['devanagari'],
   variable: '--font-devanagari',
+  display: 'swap',
+});
+
+const sora = Sora({
+  subsets: ['latin'],
+  variable: '--font-sora',
+  display: 'swap',
+});
+
+const nunito = Nunito({
+  subsets: ['latin'],
+  variable: '--font-nunito',
+  display: 'swap',
+});
+
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  variable: '--font-playfair',
   display: 'swap',
 });
 
@@ -62,7 +86,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${fraunces.variable} ${jakarta.variable} ${devanagari.variable} font-jakarta antialiased`}>
+      <body className={`${fraunces.variable} ${jakarta.variable} ${devanagari.variable} ${sora.variable} ${nunito.variable} ${dmSans.variable} ${playfair.variable} font-jakarta antialiased`}>
         <SessionManager />
         <OfflineBanner />
         {children}

@@ -244,10 +244,13 @@ export default function CustomerViewPage() {
   }, [hasUnsavedChanges]);
 
   const updateTheme = (patch: Partial<CustomerTheme>) => {
-    setForm((current) => ({
-      ...current,
-      customer_theme: normalizeCustomerTheme({ ...theme, ...patch, preset: patch.preset ?? theme.preset }),
-    }));
+    setForm((current) => {
+      const cur = normalizeCustomerTheme(current.customer_theme);
+      return {
+        ...current,
+        customer_theme: normalizeCustomerTheme({ ...cur, ...patch, preset: patch.preset ?? cur.preset }),
+      };
+    });
   };
 
   const submit = async (event: FormEvent) => {
