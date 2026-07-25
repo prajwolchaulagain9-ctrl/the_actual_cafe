@@ -9,7 +9,7 @@ from app.schemas.tables import PublicTableResponse
 from app.utils.validation import SafeName, sanitize_plain_text
 
 CUSTOMER_THEME_PRESETS = {"custom", "classic", "modern", "bold", "himalayan", "newari", "matcha", "espresso", "midnight", "rose", "mint", "sunset", "royal", "minimal", "candy", "forest", "ocean", "lavender", "copper", "paper", "neon", "terracotta", "mono-luxe", "bubble"}
-CUSTOMER_THEME_FONTS = {"fraunces-satoshi", "sora", "inter"}
+CUSTOMER_THEME_FONTS = {"fraunces-satoshi", "sora", "inter", "nunito", "dm-sans", "playfair", "jakarta", "devanagari"}
 CUSTOMER_THEME_LAYOUTS = {"hero-grid", "compact-list", "visual-cards"}
 CUSTOMER_THEME_RADII = {"soft", "rounded", "square"}
 CUSTOMER_THEME_DENSITIES = {"comfortable", "compact", "spacious"}
