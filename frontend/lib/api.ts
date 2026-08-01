@@ -15,18 +15,8 @@ function getActiveBranchId(): string | null {
   return localStorage.getItem('swadlink-active-branch');
 }
 
-function defaultApiUrl(): string {
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    return '/api/v1';
-  }
-  return 'http://localhost:8000/api/v1';
-}
-
 function apiBaseUrl(): string {
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    return '/api/v1';
-  }
-  return process.env.NEXT_PUBLIC_API_URL || defaultApiUrl();
+  return '/api/v1';
 }
 
 const api = axios.create({
@@ -70,6 +60,7 @@ api.interceptors.response.use(
       requestUrl.includes('/auth/refresh') ||
       requestUrl.includes('/auth/google') ||
       requestUrl.includes('/auth/logout') ||
+      requestUrl.includes('/auth/setup-password') ||
       requestUrl.includes('/customers/me/') ||
       requestUrl.includes('/scans/');
 

@@ -103,6 +103,14 @@ export default function KitchenPage() {
   const markReady = async (id: string) => {
     setMovingId(id);
     try {
+      const order = orders.find((o) => o.id === id);
+      if (!order) return;
+      if (order.status === 'pending') {
+        await updateOrderStatus(id, 'confirmed' as OrderStatus);
+      }
+      if (order.status === 'pending' || order.status === 'confirmed') {
+        await updateOrderStatus(id, 'preparing' as OrderStatus);
+      }
       await updateOrderStatus(id, 'ready' as OrderStatus);
       setOrders((cur) => cur.filter((o) => o.id !== id));
       notify('Order marked ready — waiter notified.');
@@ -262,11 +270,7 @@ export default function KitchenPage() {
         </div>
       )}
 
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
-          <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />
-        </div>
-      )}
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
     </div>
   );
 }

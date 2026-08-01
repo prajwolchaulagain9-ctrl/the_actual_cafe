@@ -1,9 +1,9 @@
 'use client';
 import { ReactNode, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
+import { ArrowLeft, Bell, ChefHat, ClipboardList, DollarSign, LayoutDashboard, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { logoutRouteForRole } from '@/lib/routes';
+import { dashboardRouteForRole, logoutRouteForRole } from '@/lib/routes';
 import { StaffNotificationProvider, useStaffNotifications } from '@/components/staff/StaffNotificationProvider';
 
 
@@ -25,6 +25,9 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
 
   const canUseService = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'BRANCH_ADMIN', 'STAFF', 'WAITER'].includes(role);
   const canUseKitchen = !role || ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'BRANCH_ADMIN', 'STAFF', 'KITCHEN_STAFF'].includes(role);
+  const adminDashboardPath = role && ['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'BRANCH_ADMIN'].includes(role)
+    ? dashboardRouteForRole(role)
+    : null;
 
   const navItems = [
     ...(canUseService ? [{ label: 'Dashboard', icon: LayoutDashboard, path: '/staff/dashboard' }] : []),
@@ -65,6 +68,18 @@ function StaffLayoutShell({ children }: { children: ReactNode }) {
 
   const NavLinks = () => (
     <>
+      {adminDashboardPath && (
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => handleNavClick(adminDashboardPath)}
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left text-sm font-semibold text-ink transition-colors hover:border-saffron/40 hover:bg-saffron-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron"
+          >
+            <ArrowLeft size={16} className="shrink-0 text-saffron" />
+            Back to Dashboard
+          </button>
+        </div>
+      )}
       <nav className="flex-1 py-4 px-3 flex flex-col gap-0.5 overflow-auto">
         {navItems.map((item) => (
           <button

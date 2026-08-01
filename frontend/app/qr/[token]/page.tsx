@@ -18,7 +18,8 @@ export default function QrPage() {
       .then(async (result) => {
         storeScanSession(result.table.id, result.qr_token);
         await api.post('/scans/record', { qr_token: result.qr_token, table_id: result.table.id }).catch(() => null);
-        router.replace(result.customer_url);
+        const sep = result.customer_url.includes('?') ? '&' : '?';
+        router.replace(`${result.customer_url}${sep}qr=${encodeURIComponent(result.qr_token)}`);
       })
       .catch(() => setError('This QR link is invalid or no longer active.'));
   }, [params?.token, router]);

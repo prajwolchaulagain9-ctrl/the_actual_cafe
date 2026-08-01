@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Banknote, Building2, DollarSign, Loader2, Printer, RefreshCw, Smartphone } from 'lucide-react';
-import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import {
   listRecentOrders, payOrder,
   type OrderResponse, type PaymentMethod,
@@ -21,16 +20,19 @@ function formatTime(iso: string) {
 
 export default function CashierPage() {
   const [orders, setOrders]   = useState<OrderResponse[]>([]);
-  const [cafe, setCafe]       = useState<CafeProfile>({ id: 'fallback-cafe', name: 'Our Cafe', address: null, phone: null, description: null, image_url: null, logo_url: null });
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [toast, setToast]       = useState<{ msg: string; type: ToastType } | null>(null);
 
-  const handlePrint = useCallback((order: OrderResponse) => {
-    if (!printBill(order, cafe)) {
-      setToast({ msg: 'Please allow pop-ups to print bills.', type: 'warning' });
+  const handlePrint = useCallback(async (order: OrderResponse) => {
+    try {
+      if (!await printBill(order.id)) {
+        setToast({ msg: 'Please allow pop-ups to print bills.', type: 'warning' });
+      }
+    } catch {
+      setToast({ msg: 'Could not load the bill for printing.', type: 'error' });
     }
-  }, [cafe]);
+  }, []);
 
   const loadOrders = useCallback(() => {
     setLoading(true);
@@ -42,7 +44,6 @@ export default function CashierPage() {
 
   useEffect(() => {
     loadOrders();
-    getCafeProfile().then(setCafe).catch(() => undefined);
   }, [loadOrders]);
 
   useEffect(() => {

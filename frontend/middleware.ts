@@ -6,6 +6,7 @@ type MiddlewareTokenPayload = {
   exp?: number;
   role?: string;
   typ?: string;
+  force_password_change?: boolean;
 };
 
 type JwtHeader = {
@@ -41,12 +42,19 @@ export async function middleware(request: NextRequest) {
 
   const token = request.cookies.get('access_token')?.value;
   let role: string | null = null;
-  
+  let forcePasswordChange = false;
+
   if (token) {
     const decoded = await getVerifiedPayload(token);
     if (decoded?.exp && decoded.exp * 1000 > Date.now()) {
       role = decoded.role ? decoded.role.toUpperCase() : null;
+      forcePasswordChange = decoded.force_password_change === true;
     }
+  }
+
+  // Force password change redirect — allow only the set-password page and API calls
+  if (forcePasswordChange && !pathname.startsWith('/auth/set-password')) {
+    return NextResponse.redirect(new URL('/auth/set-password', request.url));
   }
 
   if (pathname.startsWith('/super-admin')) {
@@ -68,7 +76,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/staff')) {
-    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CAFE_OWNER', 'BRANCH_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
+    if (!['STAFF', 'WAITER', 'KITCHEN_STAFF', 'CASHIER', 'CAFE_OWNER', 'BRANCH_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'].includes(role || '')) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
@@ -77,7 +85,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|sw.js).*)'],
 };
 
 async function getVerifiedPayload(token: string): Promise<MiddlewareTokenPayload | null> {

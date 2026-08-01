@@ -1,0 +1,23 @@
+name: swadlink_ui
+description: Shared Flutter design system and widgets for the SwadLink desktop and mobile apps.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  swadlink_core:
+    path: ../swadlink_core
+  decimal: ^3.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

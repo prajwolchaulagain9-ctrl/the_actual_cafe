@@ -1,0 +1,819 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  platform_admin
+  cafe_owner
+  branch_admin
+  admin
+  staff
+  waiter
+  kitchen_staff
+  cashier
+  customer
+}
+
+enum CafeRequestStatus {
+  pending
+  approved
+  rejected
+}
+
+enum TableStatus {
+  available
+  occupied
+  reserved
+  cleaning
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  preparing
+  ready
+  served
+  billed
+  completed
+  cancelled
+}
+
+enum OrderType {
+  dine_in
+  takeaway
+}
+
+enum PaymentMethod {
+  cash
+  card
+  esewa
+  khalti
+  khata
+  bank
+}
+
+enum PaymentStatus {
+  unpaid
+  paid
+  partial
+}
+
+enum OrderItemStatus {
+  pending
+  preparing
+  ready
+  served
+}
+
+enum KhataTransactionType {
+  charge
+  payment
+  adjustment
+}
+
+enum ExpenseCategory {
+  ingredients
+  utilities
+  rent
+  salaries
+  delivery
+  repairs
+  marketing
+  miscellaneous
+}
+
+enum DiscountType {
+  percentage
+  flat
+}
+
+enum AuditStatus {
+  success
+  failure
+}
+
+enum NotificationRecipientRole {
+  staff
+  waiter
+  kitchen_staff
+  customer
+}
+
+enum NotificationStatus {
+  pending
+  delivered
+  acknowledged
+}
+
+enum LoyaltyLedgerType {
+  earn
+  redeem
+  adjustment
+  expire
+}
+
+enum RewardRedemptionStatus {
+  pending
+  applied
+  reversed
+}
+
+enum ReviewStatus {
+  pending
+  published
+  hidden
+}
+
+model CafeBrand {
+  id            String    @id @default(uuid())
+  name          String    @db.VarChar(100)
+  slug          String    @unique @db.VarChar(100)
+  owner_user_id String?
+  is_active     Boolean   @default(true)
+  max_branches  Int?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  owner_user    User?     @relation("BrandOwner", fields: [owner_user_id], references: [id])
+  cafes         Cafe[]
+
+  @@index([owner_user_id])
+  @@map("cafe_brands")
+}
+
+model Cafe {
+  id                 String    @id @default(uuid())
+  brand_id           String
+  name               String    @db.VarChar(100)
+  slug               String    @unique @db.VarChar(100)
+  admin_login_token  String    @unique @db.VarChar(64)
+  is_active          Boolean   @default(true)
+  plan_tier          String    @default("trial") @db.VarChar(20)
+  plan_expires_at    DateTime?
+  max_tables         Int?
+  allow_translation  Boolean   @default(false)
+  created_at         DateTime  @default(now())
+
+  brand              CafeBrand  @relation(fields: [brand_id], references: [id])
+  users              User[]
+  settings           CafeSettings?
+  billing_devices    BillingDevice[]
+
+  @@index([brand_id])
+  @@map("cafes")
+}
+
+model CafeRequest {
+  id                   String            @id @default(uuid())
+  cafe_name            String            @db.VarChar(100)
+  owner_name           String            @db.VarChar(100)
+  owner_email          String            @db.VarChar(255)
+  owner_phone          String?           @db.VarChar(15)
+  whatsapp_number      String?           @db.VarChar(32)
+  location             String?           @db.VarChar(255)
+  notes                String?           @db.VarChar(1000)
+  table_count          Int?
+  requested_plan_tier  String            @default("trial") @db.VarChar(20)
+  status               CafeRequestStatus @default(pending)
+  admin_message        String?           @db.VarChar(500)
+  reviewed_by          String?
+  reviewed_at          DateTime?
+  created_at           DateTime          @default(now())
+
+  @@index([owner_email])
+  @@index([status])
+  @@map("cafe_requests")
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  name                  String    @db.VarChar(100)
+  email                 String    @unique @db.VarChar(255)
+  password_hash         String    @db.VarChar(255)
+  role                  UserRole
+  phone                 String?   @db.VarChar(10)
+  is_active             Boolean   @default(true)
+  can_view_analytics    Boolean   @default(false)
+  failed_login_attempts Int       @default(0)
+  locked_until          DateTime?
+  last_login_at         DateTime?
+  password_changed_at   DateTime  @default(now())
+  force_password_change Boolean   @default(false)
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+  cafe_id               String?
+  staff_id              String?   @db.VarChar(20)
+
+  cafe                  Cafe?              @relation(fields: [cafe_id], references: [id])
+  password_history      PasswordHistory[]
+  brand_owned           CafeBrand[]        @relation("BrandOwner")
+  customer_orders       Order[]            @relation("CustomerOrders")
+  waiter_orders         Order[]            @relation("WaiterOrders")
+  loyalty_ledger        LoyaltyLedger[]
+  reviews               Review[]           @relation("CustomerReviews")
+  assigned_tables       Table[]            @relation("AssignedStaff")
+  notifications         Notification[]
+  customer_profile      Customer?
+  push_subscriptions    PushSubscription[]
+  fcm_tokens            FcmToken[]
+
+  @@index([cafe_id])
+  @@map("users")
+}
+
+model PasswordHistory {
+  id            String   @id @default(uuid())
+  user_id       String
+  password_hash String   @db.VarChar(255)
+  created_at    DateTime @default(now())
+
+  user          User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("password_history")
+}
+
+model Category {
+  id         String     @id @default(uuid())
+  cafe_id    String
+  name_en    String     @db.VarChar(100)
+  name_ne    String     @db.VarChar(100)
+  sort_order Int        @default(0)
+  is_active  Boolean    @default(true)
+  created_at DateTime   @default(now())
+
+  menu_items MenuItem[]
+
+  @@unique([cafe_id, name_en])
+  @@index([cafe_id])
+  @@map("categories")
+}
+
+model MenuItem {
+  id                     String    @id @default(uuid())
+  cafe_id                String
+  category_id            String
+  name_en                String    @db.VarChar(100)
+  name_ne                String    @db.VarChar(100)
+  description_en         String?   @db.VarChar(500)
+  description_ne         String?   @db.VarChar(500)
+  price                  Decimal   @db.Decimal(10, 2)
+  image_url              String?   @db.VarChar(500)
+  image_public_id        String?   @db.VarChar(255)
+  is_available           Boolean   @default(true)
+  is_featured            Boolean   @default(false)
+  is_todays_special      Boolean   @default(false)
+  special_note           String?   @db.VarChar(200)
+  special_event_name     String?   @db.VarChar(100)
+  special_discount_type  String?   @db.VarChar(20)
+  special_discount_value Decimal?  @db.Decimal(10, 2)
+  special_starts_at      DateTime?
+  special_ends_at        DateTime?
+  preparation_time_mins  Int       @default(10)
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+  created_by             String
+
+  category               Category            @relation(fields: [category_id], references: [id])
+  order_items            OrderItem[]
+  menu_item_inventory    MenuItemInventory[]
+
+  @@index([cafe_id])
+  @@index([category_id])
+  @@map("menu_items")
+}
+
+model Table {
+  id                String      @id @default(uuid())
+  cafe_id           String
+  name              String      @db.VarChar(100)
+  capacity          Int
+  floor             String?     @db.VarChar(50)
+  status            TableStatus @default(available)
+  qr_token          String      @unique @db.VarChar(32)
+  qr_code_url       String?     @db.VarChar(500)
+  assigned_staff_id String?
+
+  assigned_staff    User?       @relation("AssignedStaff", fields: [assigned_staff_id], references: [id])
+  orders            Order[]
+
+  @@unique([cafe_id, name])
+  @@index([cafe_id])
+  @@index([assigned_staff_id])
+  @@map("tables")
+}
+
+model Order {
+  id                       String         @id @default(uuid())
+  cafe_id                  String
+  table_id                 String?
+  waiter_id                String?
+  customer_user_id         String?
+  customer_session_id      String?        @db.VarChar(128)
+  guest_session_id         String?        @db.VarChar(128)
+  customer_phone           String?        @db.VarChar(20)
+  // Client-generated idempotency keys. An offline device retrying a queued
+  // mutation reuses the same key, so a flaky connection can never create a
+  // duplicate order or settle the same bill twice.
+  client_order_id          String?        @unique @db.VarChar(64)
+  client_payment_id        String?        @unique @db.VarChar(64)
+  status                   OrderStatus    @default(pending)
+  order_type               OrderType
+  subtotal                 Decimal        @default(0.00) @db.Decimal(10, 2)
+  vat_amount               Decimal        @default(0.00) @db.Decimal(10, 2)
+  discount_amount          Decimal        @default(0.00) @db.Decimal(10, 2)
+  loyalty_discount_amount  Decimal        @default(0.00) @db.Decimal(10, 2)
+  loyalty_points_redeemed  Int            @default(0)
+  loyalty_points_earned    Int            @default(0)
+  grand_total              Decimal        @default(0.00) @db.Decimal(10, 2)
+  payment_method           PaymentMethod?
+  payment_status           PaymentStatus  @default(unpaid)
+  notes                    String?        @db.VarChar(500)
+  kitchen_notes            String?        @db.VarChar(500)
+  discount_code            String?
+  bill_number              String?        @unique @db.VarChar(20)
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+  billed_at                DateTime?
+
+  waiter                   User?          @relation("WaiterOrders", fields: [waiter_id], references: [id])
+  customer_user            User?          @relation("CustomerOrders", fields: [customer_user_id], references: [id])
+  table                    Table?         @relation(fields: [table_id], references: [id])
+  items                    OrderItem[]
+  kots                     Kot[]
+  loyalty_ledger           LoyaltyLedger[]
+  reward_redemptions       RewardRedemption[]
+  notifications            Notification[]
+
+  @@index([cafe_id])
+  @@index([table_id])
+  @@index([waiter_id])
+  @@index([customer_user_id])
+  @@index([customer_session_id])
+  @@index([guest_session_id])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                    String          @id @default(uuid())
+  order_id              String
+  menu_item_id          String
+  quantity              Int
+  unit_price            Decimal         @db.Decimal(10, 2)
+  subtotal              Decimal         @db.Decimal(10, 2)
+  special_instructions  String?         @db.VarChar(200)
+  status                OrderItemStatus @default(pending)
+  created_at            DateTime        @default(now())
+
+  order                 Order           @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  menu_item             MenuItem        @relation(fields: [menu_item_id], references: [id])
+
+  @@index([order_id])
+  @@map("order_items")
+}
+/// A physical billing station (desktop POS terminal or waiter tablet).
+/// Each device owns a short `device_code` (D1, D2, …) that is embedded in the
+/// bill numbers it mints. That keeps offline-generated bill numbers unique
+/// across stations without any station needing to reach the server.
+model BillingDevice {
+  id           String   @id @default(uuid())
+  cafe_id      String
+  device_code  String   @db.VarChar(8)
+  label        String   @db.VarChar(100)
+  platform     String?  @db.VarChar(20)
+  is_active    Boolean  @default(true)
+  last_seen_at DateTime?
+  created_at   DateTime @default(now())
+
+  cafe         Cafe     @relation(fields: [cafe_id], references: [id], onDelete: Cascade)
+
+  @@unique([cafe_id, device_code])
+  @@index([cafe_id])
+  @@map("billing_devices")
+}
+
+model Kot {
+  id               String    @id @default(uuid())
+  cafe_id          String
+  order_id         String
+  status           String    @default("pending") @db.VarChar(20)
+  printed_at       DateTime?
+  acknowledged_at  DateTime?
+  completed_at     DateTime?
+
+  order            Order     @relation(fields: [order_id], references: [id])
+
+  @@index([cafe_id])
+  @@index([order_id])
+  @@map("kot")
+}
+
+model Customer {
+  id                    String    @id @default(uuid())
+  cafe_id               String
+  user_id               String?   @unique
+  name                  String?   @db.VarChar(100)
+  phone                 String    @unique @db.VarChar(10)
+  email                 String?   @db.VarChar(255)
+  loyalty_points        Int       @default(0)
+  crm_note              String?   @db.VarChar(2000)
+  crm_note_updated_at   DateTime?
+  crm_note_updated_by   String?   @db.VarChar(100)
+  khata_balance         Decimal   @default(0.00) @db.Decimal(10, 2)
+  total_visits          Int       @default(0)
+  total_spent           Decimal   @default(0.00) @db.Decimal(10, 2)
+  created_at            DateTime  @default(now())
+
+  user                  User?     @relation(fields: [user_id], references: [id])
+  khata_transactions    KhataTransaction[]
+
+  @@index([cafe_id])
+  @@index([phone])
+  @@map("customers")
+}
+
+model KhataTransaction {
+  id           String               @id @default(uuid())
+  customer_id  String
+  type         KhataTransactionType
+  amount       Decimal              @db.Decimal(10, 2)
+  description  String?              @db.VarChar(500)
+  staff_id     String
+  created_at   DateTime             @default(now())
+
+  customer     Customer             @relation(fields: [customer_id], references: [id])
+
+  @@index([customer_id])
+  @@map("khata_transactions")
+}
+
+model Inventory {
+  id             String   @id @default(uuid())
+  cafe_id        String
+  name           String   @db.VarChar(100)
+  unit           String   @db.VarChar(30)
+  current_stock  Decimal  @default(0.00) @db.Decimal(10, 2)
+  min_threshold  Decimal  @default(0.00) @db.Decimal(10, 2)
+  cost_per_unit  Decimal  @default(0.00) @db.Decimal(10, 2)
+  updated_at     DateTime @updatedAt
+
+  menu_item_inventory MenuItemInventory[]
+
+  @@index([cafe_id])
+  @@map("inventory")
+}
+
+model Expense {
+  id              String          @id @default(uuid())
+  cafe_id         String
+  category        ExpenseCategory
+  amount          Decimal         @db.Decimal(10, 2)
+  description     String?         @db.VarChar(500)
+  vendor_name     String?         @db.VarChar(100)
+  payment_method  String?         @db.VarChar(30)
+  attachment_url  String?         @db.VarChar(500)
+  expense_date    DateTime        @default(now())
+  created_by      String
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+
+  @@index([cafe_id])
+  @@index([category])
+  @@index([created_by])
+  @@map("expenses")
+}
+
+model MenuItemInventory {
+  menu_item_id   String
+  inventory_id   String
+  quantity_used  Decimal  @db.Decimal(10, 2)
+
+  menu_item      MenuItem  @relation(fields: [menu_item_id], references: [id], onDelete: Cascade)
+  inventory      Inventory @relation(fields: [inventory_id], references: [id], onDelete: Cascade)
+
+  @@id([menu_item_id, inventory_id])
+  @@map("menu_item_inventory")
+}
+
+model CafeSettings {
+  id                  Int      @id @default(autoincrement())
+  cafe_id             String   @unique
+  cafe_name           String   @db.VarChar(100)
+  cafe_name_ne        String?  @db.VarChar(100)
+  description         String?  @db.VarChar(500)
+  address             String?  @db.VarChar(255)
+  phone               String?  @db.VarChar(10)
+  email               String?  @db.VarChar(255)
+  pan_number          String?  @db.Text
+  vat_percentage      Decimal  @default(13.00) @db.Decimal(5, 2)
+  currency            String   @default("NPR") @db.VarChar(3)
+  receipt_footer_en   String?  @db.VarChar(500)
+  receipt_footer_ne   String?  @db.VarChar(500)
+  logo_url            String?  @db.VarChar(500)
+  image_url           String?  @db.VarChar(500)
+  image_public_id     String?  @db.VarChar(255)
+  customer_theme      Json
+  timezone            String   @default("Asia/Kathmandu") @db.VarChar(50)
+  esewa_id            String?  @db.Text
+  khalti_public_key   String?  @db.Text
+  enabled_locales     Json     @default("[\"en\",\"ne\"]")
+
+  cafe                Cafe     @relation(fields: [cafe_id], references: [id])
+
+  @@index([cafe_id])
+  @@map("cafe_settings")
+}
+
+model MenuTranslation {
+  id           String   @id @default(uuid())
+  entity_type  String   @db.VarChar(20)
+  entity_id    String
+  locale       String   @db.VarChar(10)
+  field        String   @db.VarChar(20)
+  value        String   @db.Text
+  source       String   @default("google_translate") @db.VarChar(20)
+  source_hash  String?  @db.VarChar(64)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@unique([entity_type, entity_id, locale, field])
+  @@index([entity_id])
+  @@index([locale])
+  @@map("menu_translations")
+}
+
+model TranslationLog {
+  id          String   @id @default(uuid())
+  timestamp   DateTime @default(now())
+  locale      String   @db.VarChar(10)
+  char_count  Int
+  source      String   @default("google_translate") @db.VarChar(30)
+
+  @@index([timestamp])
+  @@map("translation_logs")
+}
+
+model Discount {
+  id               String       @id @default(uuid())
+  cafe_id          String
+  code             String       @db.VarChar(20)
+  type             DiscountType
+  value            Decimal      @db.Decimal(10, 2)
+  min_order        Decimal      @default(0.00) @db.Decimal(10, 2)
+  max_uses         Int?
+  uses_count       Int          @default(0)
+  valid_from       DateTime
+  valid_to         DateTime
+  is_active        Boolean      @default(true)
+  customer_user_id String?
+
+  @@unique([cafe_id, code])
+  @@index([cafe_id])
+  @@index([code])
+  @@index([customer_user_id])
+  @@map("discounts")
+}
+
+model AuditLog {
+  id               String      @id @default(uuid())
+  actor_id         String?
+  actor_role       String?     @db.VarChar(20)
+  actor_ip         String?     @db.VarChar(64)
+  actor_user_agent String?     @db.VarChar(255)
+  action           String      @db.VarChar(100)
+  resource_type    String?     @db.VarChar(100)
+  resource_id      String?     @db.VarChar(100)
+  old_value        Json?
+  new_value        Json?
+  status           AuditStatus
+  created_at       DateTime    @default(now())
+
+  @@index([actor_id])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id                       String                     @id @default(uuid())
+  order_id                 String?
+  recipient_role           NotificationRecipientRole?
+  recipient_user_id        String?
+  guest_session_id         String?                    @db.VarChar(128)
+  event_type               String                     @db.VarChar(80)
+  title                    String                     @db.VarChar(120)
+  message                  String                     @db.VarChar(500)
+  status                   NotificationStatus         @default(pending)
+  read_at                  DateTime?
+  delivered_at             DateTime?
+  acknowledged_at          DateTime?
+  escalated                Boolean                    @default(false)
+  delivery_attempts        Int                        @default(0)
+  last_delivery_attempt_at DateTime?
+  created_at               DateTime                   @default(now())
+
+  order                    Order?                     @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  recipient_user           User?                      @relation(fields: [recipient_user_id], references: [id], onDelete: Cascade)
+
+  @@index([order_id])
+  @@index([recipient_role])
+  @@index([recipient_user_id])
+  @@index([guest_session_id])
+  @@index([event_type])
+  @@index([status])
+  @@index([created_at])
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id           String   @id @default(uuid())
+  user_id      String
+  // VarChar(512) not Text: MySQL cannot put a unique index on a TEXT column.
+  // 512 chars in utf8mb4 = 2048 bytes, under the 3072-byte InnoDB index limit.
+  endpoint     String   @unique @db.VarChar(512)
+  p256dh       String   @db.VarChar(255)
+  auth         String   @db.VarChar(255)
+  user_agent   String?  @db.VarChar(255)
+  created_at   DateTime @default(now())
+  last_seen_at DateTime @default(now())
+
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("push_subscriptions")
+}
+
+/// Firebase Cloud Messaging registration for the native Flutter apps.
+///
+/// Sits alongside PushSubscription rather than replacing it: the web app keeps
+/// using web-push, and lib/push.ts fans out to both. Native FCM is what makes
+/// custom per-channel sounds and DND bypass possible, which browsers cannot do.
+model FcmToken {
+  id           String   @id @default(uuid())
+  user_id      String
+  // VarChar(512) not Text: MySQL cannot put a unique index on a TEXT column.
+  // FCM tokens are ~160 chars today but the format is not contractual.
+  token        String   @unique @db.VarChar(512)
+  platform     String   @db.VarChar(16)
+  device_label String?  @db.VarChar(100)
+  created_at   DateTime @default(now())
+  last_seen_at DateTime @default(now())
+
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("fcm_tokens")
+}
+
+model LoyaltyRule {
+  id                   String   @id @default(uuid())
+  cafe_id              String?
+  name                 String   @default("Platform loyalty") @db.VarChar(100)
+  earn_rate            Decimal  @default(0.0100) @db.Decimal(8, 4)
+  redeem_rate          Decimal  @default(1.0000) @db.Decimal(8, 4)
+  points_to_currency_ratio Decimal @default(1.0000) @db.Decimal(8, 4)
+  minimum_points       Int      @default(100)
+  max_discount_amount  Decimal  @default(500.00) @db.Decimal(10, 2)
+  max_discount_percent Decimal  @default(20.00) @db.Decimal(5, 2)
+  points_expire_days   Int?
+  is_active            Boolean  @default(true)
+  created_by           String?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  @@index([cafe_id])
+  @@map("loyalty_rules")
+}
+
+model LoyaltyLedger {
+  id          String            @id @default(uuid())
+  user_id     String
+  order_id    String?
+  type        LoyaltyLedgerType
+  points      Int
+  amount_npr  Decimal           @default(0.00) @db.Decimal(10, 2)
+  description String?           @db.VarChar(255)
+  expires_at  DateTime?
+  created_at  DateTime          @default(now())
+
+  user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  order       Order?            @relation(fields: [order_id], references: [id])
+
+  @@index([user_id])
+  @@index([order_id])
+  @@map("loyalty_ledger")
+}
+
+model Coupon {
+  id              String    @id @default(uuid())
+  cafe_id         String
+  customer_id     String
+  code            String    @unique @db.VarChar(30)
+  discount_amount Decimal   @db.Decimal(10, 2)
+  is_used         Boolean   @default(false)
+  used_at         DateTime?
+  expires_at      DateTime
+  created_at      DateTime  @default(now())
+
+  @@index([cafe_id])
+  @@index([customer_id])
+  @@index([code])
+  @@map("coupons")
+}
+
+model RewardRedemption {
+  id              String                 @id @default(uuid())
+  user_id         String
+  order_id        String
+  rule_id         String?
+  points_used     Int
+  discount_amount Decimal                @db.Decimal(10, 2)
+  status          RewardRedemptionStatus @default(pending)
+  created_at      DateTime               @default(now())
+  updated_at      DateTime               @updatedAt
+
+  order           Order                  @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([order_id])
+  @@map("reward_redemptions")
+}
+
+model Review {
+  id               String       @id @default(uuid())
+  cafe_id          String
+  customer_user_id String
+  order_id         String?
+  menu_item_id     String?
+  rating           Int
+  comment          String       @db.VarChar(1000)
+  status           ReviewStatus @default(published)
+  owner_reply      String?      @db.VarChar(1000)
+  replied_by_id    String?
+  replied_at       DateTime?
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  customer_user    User         @relation("CustomerReviews", fields: [customer_user_id], references: [id], onDelete: Cascade)
+
+  @@index([cafe_id])
+  @@index([customer_user_id])
+  @@index([order_id])
+  @@index([menu_item_id])
+  @@map("reviews")
+}
+
+model OtpCode {
+  id         String   @id @default(uuid())
+  email      String   @db.VarChar(255)
+  code       String   @db.VarChar(6)
+  purpose    String   @db.VarChar(50)
+  used       Boolean  @default(false)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  @@index([email])
+  @@index([email, purpose])
+  @@map("otp_codes")
+}
+
+model QrScanEvent {
+  id               String    @id @default(uuid())
+  customer_user_id String?
+  table_id         String?
+  session_id       String?   @db.VarChar(128)
+  qr_token         String?   @db.VarChar(32)
+  scanned_at       DateTime  @default(now())
+
+  @@index([customer_user_id])
+  @@index([table_id])
+  @@index([scanned_at])
+  @@map("qr_scan_events")
+}
+
+model CustomerStreak {
+  id               String    @id @default(uuid())
+  customer_user_id String    @unique
+  current_streak   Int       @default(0)
+  last_scan_date   DateTime?
+  longest_streak   Int       @default(0)
+  total_check_ins  Int       @default(0)
+  updated_at       DateTime  @updatedAt
+
+  @@index([customer_user_id])
+  @@map("customer_streaks")
+}
+
+model StreakMilestone {
+  id             String   @id @default(uuid())
+  day_number     Int      @unique
+  points_reward  Int
+  is_active      Boolean  @default(true)
+  reset_after    Int      @default(7)
+  created_at     DateTime @default(now())
+
+  @@map("streak_milestones")
+}

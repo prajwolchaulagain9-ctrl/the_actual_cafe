@@ -9,12 +9,22 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Only customer auth routes should be here. Staff routes are outside /auth.
-    // If they are authenticating via /auth/*, they MUST have a valid QR session.
-    // Allow oauth callback to process without immediate kicking, but typically they should have a session anyway.
-    // Let's enforce it on all /auth pages.
+    // Customer auth routes require a valid QR scan session. A few /auth pages are
+    // not customer table-side flows and must stay reachable without one:
+    //  - /auth/oauth/callback: needs to finish processing the provider redirect.
+    //  - /auth/set-password: forced password change for staff/admins.
+    //  - /auth/setup: staff redeeming an emailed/shared password setup link.
+    //  - /auth/forgot-password: password recovery, no table involved.
+    const QR_EXEMPT_PATHS = [
+      '/auth/oauth/callback',
+      '/auth/set-password',
+      '/auth/setup',
+      '/auth/forgot-password',
+    ];
+    if (QR_EXEMPT_PATHS.some((p) => pathname.startsWith(p))) return;
+
     import('@/lib/qrSession').then(({ getScanSession }) => {
-      if (!getScanSession() && !pathname.includes('/oauth/callback')) {
+      if (!getScanSession()) {
         router.replace('/qr-gate');
       }
     });

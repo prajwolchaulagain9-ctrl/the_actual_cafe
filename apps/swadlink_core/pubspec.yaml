@@ -1,0 +1,20 @@
+name: swadlink_core
+description: Shared domain models, API client, realtime, and money math for the SwadLink desktop and mobile apps.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+# Deliberately NO flutter dependency. Keeping this package pure Dart means the
+# money math and API contract can be verified with `dart test` on any machine —
+# no emulator, no device, no Flutter SDK. Flutter-only code lives in swadlink_ui.
+dependencies:
+  dio: ^5.7.0
+  decimal: ^3.0.2
+  socket_io_client: ^2.0.3+1
+  meta: ^1.15.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^4.0.0

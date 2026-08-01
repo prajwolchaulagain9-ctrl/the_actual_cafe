@@ -1,0 +1,19 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - '**/*.g.dart'
+  language:
+    strict-casts: true
+    strict-raw-types: true
+  errors:
+    # Money bugs hide in implicit numeric conversions — make them fatal.
+    argument_type_not_assignable: error
+
+linter:
+  rules:
+    - always_declare_return_types
+    - annotate_overrides
+    - avoid_dynamic_calls
+    - prefer_final_locals
+    - unnecessary_await_in_return

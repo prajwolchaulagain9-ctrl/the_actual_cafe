@@ -1,0 +1,22 @@
+name: swadlink_db
+description: Durable SQLite storage for swadlink_core — outbox rows and offline mirrors.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+
+# Add regular dependencies here.
+dependencies:
+  decimal: ^3.2.6
+  drift: ^2.34.3
+  sqlite3: ^3.5.0
+  swadlink_core:
+    path: ../swadlink_core
+  # path: ^1.9.0
+
+dev_dependencies:
+  build_runner: ^2.16.0
+  drift_dev: ^2.34.5
+  lints: ^6.0.0
+  test: ^1.31.2

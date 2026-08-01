@@ -1,0 +1,34 @@
+# Melos workspace for the SwadLink Flutter apps.
+#
+# swadlink_core is a PURE DART package (no Flutter dependency) so its money
+# math, models and API layer can be tested with the Dart SDK alone — no
+# emulator, no device. Flutter-only code (theme, widgets) lives in swadlink_ui.
+name: swadlink
+
+# Only list packages that exist — melos bootstrap fails on a missing path.
+# swadlink_ui, swadlink_desktop and swadlink_waiter join this list in Phases 2-3.
+packages:
+  - swadlink_core
+  - swadlink_ui
+  - swadlink_db
+
+command:
+  bootstrap:
+    runPubGetInParallel: true
+
+scripts:
+  analyze:
+    run: melos exec -- dart analyze --fatal-infos
+    description: Static analysis across every package.
+
+  test:
+    run: melos exec --dir-exists=test -- dart test
+    description: Run all package tests.
+
+  test:core:
+    run: melos exec --scope=swadlink_core -- dart test
+    description: Run only the pure-Dart core tests (no Flutter required).
+
+  format:
+    run: melos exec -- dart format --set-exit-if-changed .
+    description: Verify formatting.

@@ -54,7 +54,7 @@ export default function OrdersPage() {
   const [movingId, setMovingId]     = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [toast, setToast]           = useState<{ msg: string; type: ToastType } | null>(null);
-  const [tab, setTab]               = useState<FilterTab>('all');
+  const [tab, setTab]               = useState<FilterTab>('pending');
   const [assignedFlash, setAssignedFlash] = useState<string | null>(null);
   const [whatsappOrderId, setWhatsappOrderId] = useState<string | null>(null);
 
@@ -125,12 +125,21 @@ export default function OrdersPage() {
     } finally { setEditingItemId(null); }
   };
 
-  // Include legacy statuses so old DB rows land in the right tab
-  const isDone    = (status: string) => ['ready', 'served', 'billed', 'completed', 'cancelled'].includes(status);
-  const isPending = (status: string) => ['pending', 'confirmed', 'preparing'].includes(status);
+  // Pending means the order has not yet been delivered to the table.
+  const isPending = (status: string) => ['pending', 'confirmed', 'preparing', 'ready'].includes(status);
+  const isDone = (status: string) => ['served', 'billed', 'completed', 'cancelled'].includes(status);
+  const isEditable = (status: string) => ['pending', 'confirmed', 'preparing'].includes(status);
 
   const filtered = useMemo(() => {
-    if (tab === 'pending') return orders.filter((o) => isPending(o.status));
+    if (tab === 'pending') {
+      return orders
+        .filter((o) => isPending(o.status))
+        .sort((a, b) => {
+          if (a.status === 'ready' && b.status !== 'ready') return -1;
+          if (a.status !== 'ready' && b.status === 'ready') return 1;
+          return Date.parse(a.created_at) - Date.parse(b.created_at);
+        });
+    }
     if (tab === 'done')    return orders.filter((o) => isDone(o.status));
     return orders;
   }, [orders, tab]);
@@ -206,7 +215,7 @@ export default function OrdersPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {filtered.map((order) => {
-                const isEditable = isPending(order.status);
+                const canEdit = isEditable(order.status);
                 const isAssigned = assignedFlash === order.id;
                 const border = STATUS_BORDER[order.status] || 'border-l-border';
 
@@ -235,7 +244,7 @@ export default function OrdersPage() {
                     </div>
 
                     <div className="px-4 py-3 flex flex-col gap-2">
-                      {isEditable ? (
+                      {canEdit ? (
                         order.items.map((item) => (
                           <div key={item.id} className="flex items-center gap-2">
                             <span className="text-sm text-ink flex-1 truncate font-medium">{item.name_en ?? '?'}</span>

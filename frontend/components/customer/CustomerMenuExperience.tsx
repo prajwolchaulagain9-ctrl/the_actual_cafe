@@ -111,7 +111,7 @@ export default function CustomerMenuExperience({ tableId }: Props) {
     if (tableId && qrToken) setQrContext(tableId, qrToken);
     Promise.all([
       getPublicMenu(tableId, locale || undefined),
-      customerFeatures.reviews ? listReviews({ status: 'published' }) : Promise.resolve([] as Review[]),
+      customerFeatures.reviews ? listReviews({ status: 'published' }).catch(() => [] as Review[]) : Promise.resolve([] as Review[]),
       getMe().then((user) => {
         const isCustomer = user.role === 'customer';
         if (!cancelled) setIsLoggedIn(isCustomer);

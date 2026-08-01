@@ -14,7 +14,6 @@ import { listCategories, listMenuItems, type CategoryResponse, type MenuItemResp
 import { createOrder, payOrder, type OrderType, type PaymentMethod } from '@/lib/services/orderService';
 import { listTables, type Table } from '@/lib/services/tableService';
 import { listCustomers, type Customer } from '@/lib/services/customerService';
-import { getCafeProfile, type CafeProfile } from '@/lib/services/cafeService';
 import { printBill } from '@/lib/billPrint';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&q=80&w=200';
@@ -449,7 +448,6 @@ export default function POSPage() {
   const [loading, setLoading] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'menu' | 'order'>('menu');
-  const [cafe, setCafe] = useState<CafeProfile>({ id: 'fallback-cafe', name: 'Our Cafe', address: null, phone: null, description: null, image_url: null, logo_url: null });
 
   useEffect(() => {
     Promise.all([listCategories(), listMenuItems(), listTables().catch(() => []), listCustomers().catch(() => [])])
@@ -460,7 +458,6 @@ export default function POSPage() {
         setCustomers(cust);
       })
       .finally(() => setLoading(false));
-    getCafeProfile().then(setCafe).catch(() => undefined);
   }, []);
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -554,10 +551,16 @@ export default function POSPage() {
       setTableId('');
       setSelectedCustomer(null);
       setMobileTab('menu');
-      if (!printBill(paid, cafe)) {
-        setToast({ msg: `Paid — ${method}. Allow pop-ups to print the bill.`, type: 'warning' });
-      } else {
-        setToast({ msg: `Bill ${paid.bill_number || paid.id.slice(0, 8).toUpperCase()} paid — ${method}.`, type: 'success' });
+      const billLabel = paid.bill_number || paid.id.slice(0, 8).toUpperCase();
+      // Payment already succeeded — a print failure must not read as a failed sale.
+      try {
+        if (!await printBill(paid.id)) {
+          setToast({ msg: `Paid — ${method}. Allow pop-ups to print the bill.`, type: 'warning' });
+        } else {
+          setToast({ msg: `Bill ${billLabel} paid — ${method}.`, type: 'success' });
+        }
+      } catch {
+        setToast({ msg: `Bill ${billLabel} paid — ${method}. Printing failed; reprint from Cashier.`, type: 'warning' });
       }
     } catch (err: unknown) {
       const d = (err as { response?: { data?: { detail?: { message?: string }; error?: { message?: string } } } })?.response?.data;

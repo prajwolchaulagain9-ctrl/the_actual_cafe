@@ -11,6 +11,16 @@ import {
   markNotificationDelivered,
   type NotificationResponse,
 } from '@/lib/services/notificationService';
+import { useAuthStore } from '@/store/authStore';
+import { usePushRegistration } from '@/lib/hooks/usePushRegistration';
+
+// Roles that manage a cafe but are NOT the ones responsible for taking a real-time
+// service alert. When these roles happen to browse the staff portal (e.g. an owner
+// clicks "Back to Dashboard → Orders" to spectate), the provider must not beep or
+// show the blocking acknowledge modal — those alerts are meant for waiters and
+// kitchen staff on the floor. Badge counts and header banners still render since
+// they live in the layout and read `pendingCount`, which stays 0 for these roles.
+const SILENT_ROLES = new Set(['ADMIN', 'PLATFORM_ADMIN', 'CAFE_OWNER', 'BRANCH_ADMIN']);
 
 type StaffAlert = NotificationResponse & { ts: number };
 
@@ -25,8 +35,8 @@ const StaffNotificationContext = createContext<StaffNotificationContextValue | n
 
 function socketUrl() {
   if (process.env.NEXT_PUBLIC_SOCKET_URL) return process.env.NEXT_PUBLIC_SOCKET_URL;
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:') return window.location.origin;
-  return 'http://localhost:8000';
+  if (typeof window !== 'undefined') return window.location.origin;
+  return 'http://localhost:3000';
 }
 
 function isPersistedNotification(id: string) {
@@ -59,6 +69,15 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
   const escalationTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const [alerts, setAlerts] = useState<StaffAlert[]>([]);
   const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
+  const { user } = useAuthStore();
+
+  // Cafe-manager roles visiting the staff portal should not receive audible alerts
+  // or the blocking acknowledge modal — those are for floor staff only.
+  const isSilentRole = SILENT_ROLES.has(user?.role?.toUpperCase() ?? '');
+
+  // Register for OS-level Web Push notifications. The hook self-gates on role
+  // (WAITER / KITCHEN_STAFF / STAFF only), so managers never see the prompt.
+  usePushRegistration();
 
   const upsertAlert = useCallback((notification: NotificationResponse, options?: { silent?: boolean }) => {
     if (notification.acknowledged_at || notification.status === 'acknowledged') return;
@@ -77,7 +96,7 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
             escalateNotification(notification.id)
               .then((updated) => {
                 upsertAlert(updated);
-                playAlertSound();
+                if (!isSilentRole) playAlertSound();
               })
               .catch(() => undefined);
             return current.map((item) => (item.id === notification.id ? { ...item, escalated: true } : item));
@@ -87,8 +106,8 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
       }
     }
 
-    if (!options?.silent) playAlertSound();
-  }, []);
+    if (!options?.silent && !isSilentRole) playAlertSound();
+  }, [isSilentRole]);
 
   useEffect(() => {
     listNotifications({ unread_only: true, limit: 20 })
@@ -124,7 +143,7 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
       socket.on('order:assigned', (payload: Record<string, unknown>) => {
         window.dispatchEvent(new CustomEvent('order-assigned', { detail: payload }));
         window.dispatchEvent(new CustomEvent('staff-order-event', { detail: payload }));
-        playAlertSound();
+        if (!isSilentRole) playAlertSound();
       });
       socketRef.current = socket;
     };
@@ -139,7 +158,7 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
       timers.forEach((timer) => clearTimeout(timer));
       timers.clear();
     };
-  }, [upsertAlert]);
+  }, [upsertAlert, isSilentRole]);
 
   const dismiss = useCallback((notification: StaffAlert) => {
     setAlerts((prev) => prev.filter((item) => item.id !== notification.id));
@@ -169,7 +188,7 @@ export function StaffNotificationProvider({ children }: { children: ReactNode })
   return (
     <StaffNotificationContext.Provider value={value}>
       {children}
-      {currentAlert && (
+      {currentAlert && !isSilentRole && (
         <div className="fixed inset-0 z-[100] bg-overlay/70 backdrop-blur-sm flex items-center justify-center px-4" role="alertdialog" aria-modal="true">
           <div className="w-full max-w-md bg-paper border border-border shadow-2xl rounded-2xl overflow-hidden">
             <div className="bg-crimson text-white px-5 py-4 flex items-center gap-3">

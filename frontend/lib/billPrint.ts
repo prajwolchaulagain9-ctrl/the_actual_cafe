@@ -1,58 +1,60 @@
-import type { CafeProfile } from '@/lib/services/cafeService';
-import type { OrderResponse } from '@/lib/services/orderService';
+import type { ReceiptDocument } from '@/lib/receipt';
+import api from '@/lib/api';
 
-export function amountInWords(amount: number): string {
-  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
-    'Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-  function convert(n: number): string {
-    if (n === 0) return '';
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : '');
-    if (n < 1000) return ones[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' ' + convert(n%100) : '');
-    if (n < 100000) return convert(Math.floor(n/1000)) + ' Thousand' + (n%1000 ? ' ' + convert(n%1000) : '');
-    if (n < 10000000) return convert(Math.floor(n/100000)) + ' Lakh' + (n%100000 ? ' ' + convert(n%100000) : '');
-    return convert(Math.floor(n/10000000)) + ' Crore' + (n%10000000 ? ' ' + convert(n%10000000) : '');
-  }
-  const rupees = Math.floor(amount);
-  const paisa  = Math.round((amount - rupees) * 100);
-  let result = convert(rupees) + ' Rupees';
-  if (paisa > 0) result += ' and ' + convert(paisa) + ' Paisa';
-  return result + ' Only';
+export { amountInWords } from '@/lib/receipt';
+
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => (
+    ch === '&' ? '&amp;'
+      : ch === '<' ? '&lt;'
+      : ch === '>' ? '&gt;'
+      : ch === '"' ? '&quot;'
+      : '&#39;'
+  ));
+}
+
+function money(v: number): string {
+  return v.toFixed(2);
 }
 
 /**
- * Opens a print-ready 80mm tax-invoice window for the given order.
- * Returns false if the pop-up was blocked so callers can warn the user.
+ * Renders the server-built receipt document as an 80mm print window.
+ *
+ * The document comes from GET /orders/:id/print-payload so the web receipt and
+ * the Flutter thermal-printer receipt always show identical figures.
  */
-export function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
-  const grand      = Number(order.grand_total);
-  const taxable    = Number((grand / 1.13).toFixed(2));
-  const vatAmt     = Number((grand - taxable).toFixed(2));
-  const billNo     = order.bill_number || order.id.slice(0, 8).toUpperCase();
+export function renderBillHtml(doc: ReceiptDocument): string {
+  const issued = new Date(doc.issued_at);
+  const dateStr = issued.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: doc.timezone });
+  const timeStr = issued.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: doc.timezone });
 
-  const now        = new Date();
-  const dateStr    = now.toLocaleDateString('en-NP', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const timeStr    = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const rows = doc.lines.map((line) => `<tr>
+      <td class="td-l">${line.sn}</td>
+      <td class="td-l">${esc(line.name_en)}</td>
+      <td class="td-c">${line.quantity}</td>
+      <td class="td-r">${money(line.unit_price)}</td>
+      <td class="td-r">${money(line.line_total)}</td>
+    </tr>`).join('');
 
-  let sn = 1;
-  const rows = order.items.map((i) => {
-    const rate = Math.round(Number(i.unit_price) / 10) * 10;
-    const amt  = rate * i.quantity;
-    return `<tr>
-      <td class="td-l">${sn++}</td>
-      <td class="td-l">${i.name_en ?? '—'}</td>
-      <td class="td-c">${i.quantity}</td>
-      <td class="td-r">${rate.toFixed(2)}</td>
-      <td class="td-r">${amt.toFixed(2)}</td>
-    </tr>`;
-  }).join('');
+  const t = doc.totals;
+  const discountRows = [
+    t.discount > 0 ? `<tr class="sum-row"><td colspan="4">Discount</td><td class="td-r">-${money(t.discount)}</td></tr>` : '',
+    t.loyalty_discount > 0 ? `<tr class="sum-row"><td colspan="4">Loyalty Discount</td><td class="td-r">-${money(t.loyalty_discount)}</td></tr>` : '',
+  ].join('');
 
-  const html = `<!DOCTYPE html>
+  // A 0% cafe (below the VAT threshold) must not show a tax line at all.
+  const vatRows = t.vat_percentage > 0
+    ? `<tr class="sum-row"><td colspan="4">Taxable Amount</td><td class="td-r">${money(t.taxable)}</td></tr>
+       <tr class="sum-row"><td colspan="4">${t.vat_percentage}% VAT</td><td class="td-r">${money(t.vat_amount)}</td></tr>`
+    : '';
+
+  const footerText = doc.footer.text_en ?? `Thank you for visiting ${doc.cafe.name}!`;
+
+  return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8"/>
-  <title>Tax Invoice — ${billNo}</title>
+  <title>Tax Invoice — ${esc(doc.bill_number)}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Courier New',monospace;font-size:11.5px;width:80mm;margin:0 auto;padding:8px 10px;color:#111}
@@ -88,20 +90,20 @@ export function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
     <button class="print-btn" onclick="window.print()">🖨️ Print Bill</button>
   </div>
   <div class="c">
-    <p class="cafe-name">${cafe.name}</p>
-    ${cafe.address   ? `<p>${cafe.address}</p>`              : ''}
-    ${cafe.phone     ? `<p>Phone: ${cafe.phone}</p>`         : ''}
-    ${cafe.vat_number? `<p>VAT No: ${cafe.vat_number}</p>`  : ''}
+    <p class="cafe-name">${esc(doc.cafe.name)}</p>
+    ${doc.cafe.address ? `<p>${esc(doc.cafe.address)}</p>` : ''}
+    ${doc.cafe.phone ? `<p>Phone: ${esc(doc.cafe.phone)}</p>` : ''}
+    ${doc.cafe.pan_number ? `<p>PAN/VAT No: ${esc(doc.cafe.pan_number)}</p>` : ''}
     <p class="tax-inv">TAX INVOICE</p>
   </div>
 
   <hr/>
 
   <table>
-    <tr><td>Bill No.:</td><td class="r bold">${billNo}</td></tr>
+    <tr><td>Bill No.:</td><td class="r bold">${esc(doc.bill_number)}</td></tr>
     <tr><td>Bill Date:</td><td class="r">${dateStr} ${timeStr}</td></tr>
-    <tr><td>Table:</td><td class="r">${order.table_name || 'Takeaway'}</td></tr>
-    ${order.payment_method ? `<tr><td>Payment:</td><td class="r">${order.payment_method.toUpperCase()}</td></tr>` : ''}
+    <tr><td>Table:</td><td class="r">${esc(doc.order.table_name ?? 'Takeaway')}</td></tr>
+    ${doc.order.payment_method ? `<tr><td>Payment:</td><td class="r">${esc(doc.order.payment_method.toUpperCase())}</td></tr>` : ''}
   </table>
 
   <hr class="dash"/>
@@ -122,26 +124,36 @@ export function printBill(order: OrderResponse, cafe: CafeProfile): boolean {
   <hr class="dash"/>
 
   <table>
-    <tr class="sum-row"><td colspan="4">Sub Total (Inclusive)</td><td class="td-r">${grand.toFixed(2)}</td></tr>
-    <tr class="sum-row"><td colspan="4">Taxable Amount</td><td class="td-r">${taxable.toFixed(2)}</td></tr>
-    <tr class="sum-row"><td colspan="4">13% VAT</td><td class="td-r">${vatAmt.toFixed(2)}</td></tr>
-    <tr class="grand"><td colspan="4">Grand Total (NPR)</td><td class="td-r">${grand.toFixed(2)}</td></tr>
+    <tr class="sum-row"><td colspan="4">Sub Total</td><td class="td-r">${money(t.gross)}</td></tr>
+    ${discountRows}
+    ${vatRows}
+    <tr class="grand"><td colspan="4">Grand Total (${esc(doc.currency)})</td><td class="td-r">${money(t.grand_total)}</td></tr>
   </table>
 
-  <p class="words">In Words: ${amountInWords(grand)}</p>
+  <p class="words">In Words: ${esc(t.grand_total_in_words)}</p>
 
   <hr class="dash"/>
   <div class="c" style="font-size:10px;margin-top:4px">
-    <p>Thank you for visiting ${cafe.name}!</p>
+    <p>${esc(footerText)}</p>
   </div>
 
   <script>window.onafterprint=function(){window.close();}</script>
 </body>
 </html>`;
+}
 
+/**
+ * Fetches the canonical receipt for an order and opens a print-ready window.
+ * Returns false if the pop-up was blocked so callers can warn the user.
+ */
+export async function printBill(orderId: string): Promise<boolean> {
+  const { data } = await api.get<ReceiptDocument>(`/orders/${orderId}/print-payload`);
+
+  // Open synchronously-ish after the await: some browsers still allow this when
+  // the call originates from a click handler.
   const win = window.open('', '_blank', 'width=420,height=700');
-  if (!win) { return false; }
-  win.document.write(html);
+  if (!win) return false;
+  win.document.write(renderBillHtml(data));
   win.document.close();
   return true;
 }

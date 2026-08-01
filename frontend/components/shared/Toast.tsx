@@ -1,7 +1,8 @@
 'use client';
 import { motion } from 'framer-motion';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -13,14 +14,25 @@ interface ToastProps {
 }
 
 export default function Toast({ message, type, onClose, autoDismiss = true }: ToastProps) {
+  const [mounted, setMounted] = useState(false);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (autoDismiss) {
       const timer = setTimeout(() => {
-        onClose();
+        onCloseRef.current();
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [autoDismiss, onClose]);
+  }, [autoDismiss]);
 
   const typeConfig = {
     success: { icon: CheckCircle2, bg: 'bg-forest', text: 'text-white' },
@@ -31,7 +43,9 @@ export default function Toast({ message, type, onClose, autoDismiss = true }: To
 
   const { icon: Icon, bg, text } = typeConfig[type];
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <motion.div
       initial={{ opacity: 0, y: 50, scale: 0.9 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -46,15 +60,21 @@ export default function Toast({ message, type, onClose, autoDismiss = true }: To
       }}
       role="status"
       aria-live="polite"
-      className={`fixed bottom-[calc(64px+env(safe-area-inset-bottom)+24px)] left-4 right-4 flex items-center justify-between p-4 rounded-xl shadow-elevated z-50 ${bg} ${text}`}
+      className={`fixed bottom-[calc(64px+env(safe-area-inset-bottom)+24px)] left-4 right-4 z-[70] flex min-w-0 items-center justify-between gap-3 rounded-xl p-4 shadow-elevated md:bottom-6 md:left-auto md:right-6 md:w-[min(28rem,calc(100vw-3rem))] ${bg} ${text}`}
     >
-      <div className="flex items-center gap-3">
-        <Icon size={20} />
-        <p className="font-medium text-sm">{message}</p>
+      <div className="flex min-w-0 items-center gap-3">
+        <Icon size={20} className="shrink-0" />
+        <p className="min-w-0 break-words text-sm font-medium">{message}</p>
       </div>
-      <button onClick={onClose} className="opacity-80 hover:opacity-100">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Dismiss notification"
+        className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-lg opacity-80 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+      >
         <X size={18} />
       </button>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
