@@ -46,6 +46,7 @@ class AppMeta extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+@DataClassName('MenuItemsData')
 class MenuItems extends Table {
   TextColumn get id => text()();
   TextColumn get categoryId => text().named('category_id')();
@@ -62,6 +63,7 @@ class MenuItems extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CafeCategoriesData')
 class CafeCategories extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -73,6 +75,7 @@ class CafeCategories extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CafeTablesData')
 class CafeTables extends Table {
   TextColumn get id => text()();
   TextColumn get label => text()();
@@ -83,6 +86,7 @@ class CafeTables extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CafeSettingsData')
 class CafeSettings extends Table {
   TextColumn get id => text()();
   TextColumn get cafeName => text().named('cafe_name')();
@@ -95,6 +99,7 @@ class CafeSettings extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('CustomersData')
 class Customers extends Table {
   TextColumn get id => text()();
   TextColumn get phone => text()();

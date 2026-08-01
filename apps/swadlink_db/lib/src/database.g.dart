@@ -975,7 +975,7 @@ class AppMetaCompanion extends UpdateCompanion<AppMetaData> {
 }
 
 class $MenuItemsTable extends MenuItems
-    with TableInfo<$MenuItemsTable, MenuItem> {
+    with TableInfo<$MenuItemsTable, MenuItemsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -1105,7 +1105,7 @@ class $MenuItemsTable extends MenuItems
   static const String $name = 'menu_items';
   @override
   VerificationContext validateIntegrity(
-    Insertable<MenuItem> instance, {
+    Insertable<MenuItemsData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -1186,9 +1186,9 @@ class $MenuItemsTable extends MenuItems
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MenuItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MenuItemsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MenuItem(
+    return MenuItemsData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -1243,7 +1243,7 @@ class $MenuItemsTable extends MenuItems
       const DecimalConverter();
 }
 
-class MenuItem extends DataClass implements Insertable<MenuItem> {
+class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
   final String id;
   final String categoryId;
   final String name;
@@ -1254,7 +1254,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
   final String? imageUrl;
   final bool isAvailable;
   final int updatedAt;
-  const MenuItem({
+  const MenuItemsData({
     required this.id,
     required this.categoryId,
     required this.name,
@@ -1317,12 +1317,12 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
     );
   }
 
-  factory MenuItem.fromJson(
+  factory MenuItemsData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MenuItem(
+    return MenuItemsData(
       id: serializer.fromJson<String>(json['id']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       name: serializer.fromJson<String>(json['name']),
@@ -1352,7 +1352,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
     };
   }
 
-  MenuItem copyWith({
+  MenuItemsData copyWith({
     String? id,
     String? categoryId,
     String? name,
@@ -1363,7 +1363,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
     Value<String?> imageUrl = const Value.absent(),
     bool? isAvailable,
     int? updatedAt,
-  }) => MenuItem(
+  }) => MenuItemsData(
     id: id ?? this.id,
     categoryId: categoryId ?? this.categoryId,
     name: name ?? this.name,
@@ -1377,8 +1377,8 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
     isAvailable: isAvailable ?? this.isAvailable,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  MenuItem copyWithCompanion(MenuItemsCompanion data) {
-    return MenuItem(
+  MenuItemsData copyWithCompanion(MenuItemsCompanion data) {
+    return MenuItemsData(
       id: data.id.present ? data.id.value : this.id,
       categoryId: data.categoryId.present
           ? data.categoryId.value
@@ -1402,7 +1402,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
 
   @override
   String toString() {
-    return (StringBuffer('MenuItem(')
+    return (StringBuffer('MenuItemsData(')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
           ..write('name: $name, ')
@@ -1433,7 +1433,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MenuItem &&
+      (other is MenuItemsData &&
           other.id == this.id &&
           other.categoryId == this.categoryId &&
           other.name == this.name &&
@@ -1446,7 +1446,7 @@ class MenuItem extends DataClass implements Insertable<MenuItem> {
           other.updatedAt == this.updatedAt);
 }
 
-class MenuItemsCompanion extends UpdateCompanion<MenuItem> {
+class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
   final Value<String> id;
   final Value<String> categoryId;
   final Value<String> name;
@@ -1489,7 +1489,7 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItem> {
        price = Value(price),
        isAvailable = Value(isAvailable),
        updatedAt = Value(updatedAt);
-  static Insertable<MenuItem> custom({
+  static Insertable<MenuItemsData> custom({
     Expression<String>? id,
     Expression<String>? categoryId,
     Expression<String>? name,
@@ -1606,7 +1606,7 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItem> {
 }
 
 class $CafeCategoriesTable extends CafeCategories
-    with TableInfo<$CafeCategoriesTable, CafeCategory> {
+    with TableInfo<$CafeCategoriesTable, CafeCategoriesData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -1669,7 +1669,7 @@ class $CafeCategoriesTable extends CafeCategories
   static const String $name = 'cafe_categories';
   @override
   VerificationContext validateIntegrity(
-    Insertable<CafeCategory> instance, {
+    Insertable<CafeCategoriesData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -1715,9 +1715,9 @@ class $CafeCategoriesTable extends CafeCategories
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  CafeCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+  CafeCategoriesData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CafeCategory(
+    return CafeCategoriesData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -1747,13 +1747,14 @@ class $CafeCategoriesTable extends CafeCategories
   }
 }
 
-class CafeCategory extends DataClass implements Insertable<CafeCategory> {
+class CafeCategoriesData extends DataClass
+    implements Insertable<CafeCategoriesData> {
   final String id;
   final String name;
   final String? nameNe;
   final int position;
   final int updatedAt;
-  const CafeCategory({
+  const CafeCategoriesData({
     required this.id,
     required this.name,
     this.nameNe,
@@ -1785,12 +1786,12 @@ class CafeCategory extends DataClass implements Insertable<CafeCategory> {
     );
   }
 
-  factory CafeCategory.fromJson(
+  factory CafeCategoriesData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CafeCategory(
+    return CafeCategoriesData(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       nameNe: serializer.fromJson<String?>(json['nameNe']),
@@ -1810,21 +1811,21 @@ class CafeCategory extends DataClass implements Insertable<CafeCategory> {
     };
   }
 
-  CafeCategory copyWith({
+  CafeCategoriesData copyWith({
     String? id,
     String? name,
     Value<String?> nameNe = const Value.absent(),
     int? position,
     int? updatedAt,
-  }) => CafeCategory(
+  }) => CafeCategoriesData(
     id: id ?? this.id,
     name: name ?? this.name,
     nameNe: nameNe.present ? nameNe.value : this.nameNe,
     position: position ?? this.position,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  CafeCategory copyWithCompanion(CafeCategoriesCompanion data) {
-    return CafeCategory(
+  CafeCategoriesData copyWithCompanion(CafeCategoriesCompanion data) {
+    return CafeCategoriesData(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       nameNe: data.nameNe.present ? data.nameNe.value : this.nameNe,
@@ -1835,7 +1836,7 @@ class CafeCategory extends DataClass implements Insertable<CafeCategory> {
 
   @override
   String toString() {
-    return (StringBuffer('CafeCategory(')
+    return (StringBuffer('CafeCategoriesData(')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('nameNe: $nameNe, ')
@@ -1850,7 +1851,7 @@ class CafeCategory extends DataClass implements Insertable<CafeCategory> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CafeCategory &&
+      (other is CafeCategoriesData &&
           other.id == this.id &&
           other.name == this.name &&
           other.nameNe == this.nameNe &&
@@ -1858,7 +1859,7 @@ class CafeCategory extends DataClass implements Insertable<CafeCategory> {
           other.updatedAt == this.updatedAt);
 }
 
-class CafeCategoriesCompanion extends UpdateCompanion<CafeCategory> {
+class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
   final Value<String> id;
   final Value<String> name;
   final Value<String?> nameNe;
@@ -1884,7 +1885,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategory> {
        name = Value(name),
        position = Value(position),
        updatedAt = Value(updatedAt);
-  static Insertable<CafeCategory> custom({
+  static Insertable<CafeCategoriesData> custom({
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? nameNe,
@@ -1959,7 +1960,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategory> {
 }
 
 class $CafeTablesTable extends CafeTables
-    with TableInfo<$CafeTablesTable, CafeTable> {
+    with TableInfo<$CafeTablesTable, CafeTablesData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2011,7 +2012,7 @@ class $CafeTablesTable extends CafeTables
   static const String $name = 'cafe_tables';
   @override
   VerificationContext validateIntegrity(
-    Insertable<CafeTable> instance, {
+    Insertable<CafeTablesData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2051,9 +2052,9 @@ class $CafeTablesTable extends CafeTables
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  CafeTable map(Map<String, dynamic> data, {String? tablePrefix}) {
+  CafeTablesData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CafeTable(
+    return CafeTablesData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2079,12 +2080,12 @@ class $CafeTablesTable extends CafeTables
   }
 }
 
-class CafeTable extends DataClass implements Insertable<CafeTable> {
+class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
   final String id;
   final String label;
   final String status;
   final int updatedAt;
-  const CafeTable({
+  const CafeTablesData({
     required this.id,
     required this.label,
     required this.status,
@@ -2109,12 +2110,12 @@ class CafeTable extends DataClass implements Insertable<CafeTable> {
     );
   }
 
-  factory CafeTable.fromJson(
+  factory CafeTablesData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CafeTable(
+    return CafeTablesData(
       id: serializer.fromJson<String>(json['id']),
       label: serializer.fromJson<String>(json['label']),
       status: serializer.fromJson<String>(json['status']),
@@ -2132,19 +2133,19 @@ class CafeTable extends DataClass implements Insertable<CafeTable> {
     };
   }
 
-  CafeTable copyWith({
+  CafeTablesData copyWith({
     String? id,
     String? label,
     String? status,
     int? updatedAt,
-  }) => CafeTable(
+  }) => CafeTablesData(
     id: id ?? this.id,
     label: label ?? this.label,
     status: status ?? this.status,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  CafeTable copyWithCompanion(CafeTablesCompanion data) {
-    return CafeTable(
+  CafeTablesData copyWithCompanion(CafeTablesCompanion data) {
+    return CafeTablesData(
       id: data.id.present ? data.id.value : this.id,
       label: data.label.present ? data.label.value : this.label,
       status: data.status.present ? data.status.value : this.status,
@@ -2154,7 +2155,7 @@ class CafeTable extends DataClass implements Insertable<CafeTable> {
 
   @override
   String toString() {
-    return (StringBuffer('CafeTable(')
+    return (StringBuffer('CafeTablesData(')
           ..write('id: $id, ')
           ..write('label: $label, ')
           ..write('status: $status, ')
@@ -2168,14 +2169,14 @@ class CafeTable extends DataClass implements Insertable<CafeTable> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CafeTable &&
+      (other is CafeTablesData &&
           other.id == this.id &&
           other.label == this.label &&
           other.status == this.status &&
           other.updatedAt == this.updatedAt);
 }
 
-class CafeTablesCompanion extends UpdateCompanion<CafeTable> {
+class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
   final Value<String> id;
   final Value<String> label;
   final Value<String> status;
@@ -2198,7 +2199,7 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTable> {
        label = Value(label),
        status = Value(status),
        updatedAt = Value(updatedAt);
-  static Insertable<CafeTable> custom({
+  static Insertable<CafeTablesData> custom({
     Expression<String>? id,
     Expression<String>? label,
     Expression<String>? status,
@@ -2265,7 +2266,7 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTable> {
 }
 
 class $CafeSettingsTable extends CafeSettings
-    with TableInfo<$CafeSettingsTable, CafeSetting> {
+    with TableInfo<$CafeSettingsTable, CafeSettingsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2346,7 +2347,7 @@ class $CafeSettingsTable extends CafeSettings
   static const String $name = 'cafe_settings';
   @override
   VerificationContext validateIntegrity(
-    Insertable<CafeSetting> instance, {
+    Insertable<CafeSettingsData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2386,9 +2387,9 @@ class $CafeSettingsTable extends CafeSettings
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  CafeSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+  CafeSettingsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CafeSetting(
+    return CafeSettingsData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2436,14 +2437,15 @@ class $CafeSettingsTable extends CafeSettings
       NullAwareTypeConverter.wrap($convertertaxPercent);
 }
 
-class CafeSetting extends DataClass implements Insertable<CafeSetting> {
+class CafeSettingsData extends DataClass
+    implements Insertable<CafeSettingsData> {
   final String id;
   final String cafeName;
   final String currency;
   final Decimal? serviceChargePercent;
   final Decimal? taxPercent;
   final int updatedAt;
-  const CafeSetting({
+  const CafeSettingsData({
     required this.id,
     required this.cafeName,
     required this.currency,
@@ -2488,12 +2490,12 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
     );
   }
 
-  factory CafeSetting.fromJson(
+  factory CafeSettingsData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CafeSetting(
+    return CafeSettingsData(
       id: serializer.fromJson<String>(json['id']),
       cafeName: serializer.fromJson<String>(json['cafeName']),
       currency: serializer.fromJson<String>(json['currency']),
@@ -2517,14 +2519,14 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
     };
   }
 
-  CafeSetting copyWith({
+  CafeSettingsData copyWith({
     String? id,
     String? cafeName,
     String? currency,
     Value<Decimal?> serviceChargePercent = const Value.absent(),
     Value<Decimal?> taxPercent = const Value.absent(),
     int? updatedAt,
-  }) => CafeSetting(
+  }) => CafeSettingsData(
     id: id ?? this.id,
     cafeName: cafeName ?? this.cafeName,
     currency: currency ?? this.currency,
@@ -2534,8 +2536,8 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
     taxPercent: taxPercent.present ? taxPercent.value : this.taxPercent,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  CafeSetting copyWithCompanion(CafeSettingsCompanion data) {
-    return CafeSetting(
+  CafeSettingsData copyWithCompanion(CafeSettingsCompanion data) {
+    return CafeSettingsData(
       id: data.id.present ? data.id.value : this.id,
       cafeName: data.cafeName.present ? data.cafeName.value : this.cafeName,
       currency: data.currency.present ? data.currency.value : this.currency,
@@ -2551,7 +2553,7 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
 
   @override
   String toString() {
-    return (StringBuffer('CafeSetting(')
+    return (StringBuffer('CafeSettingsData(')
           ..write('id: $id, ')
           ..write('cafeName: $cafeName, ')
           ..write('currency: $currency, ')
@@ -2574,7 +2576,7 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CafeSetting &&
+      (other is CafeSettingsData &&
           other.id == this.id &&
           other.cafeName == this.cafeName &&
           other.currency == this.currency &&
@@ -2583,7 +2585,7 @@ class CafeSetting extends DataClass implements Insertable<CafeSetting> {
           other.updatedAt == this.updatedAt);
 }
 
-class CafeSettingsCompanion extends UpdateCompanion<CafeSetting> {
+class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
   final Value<String> id;
   final Value<String> cafeName;
   final Value<String> currency;
@@ -2612,7 +2614,7 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSetting> {
        cafeName = Value(cafeName),
        currency = Value(currency),
        updatedAt = Value(updatedAt);
-  static Insertable<CafeSetting> custom({
+  static Insertable<CafeSettingsData> custom({
     Expression<String>? id,
     Expression<String>? cafeName,
     Expression<String>? currency,
@@ -2702,7 +2704,7 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSetting> {
 }
 
 class $CustomersTable extends Customers
-    with TableInfo<$CustomersTable, Customer> {
+    with TableInfo<$CustomersTable, CustomersData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2804,7 +2806,7 @@ class $CustomersTable extends Customers
   static const String $name = 'customers';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Customer> instance, {
+    Insertable<CustomersData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2863,9 +2865,9 @@ class $CustomersTable extends Customers
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Customer map(Map<String, dynamic> data, {String? tablePrefix}) {
+  CustomersData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Customer(
+    return CustomersData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2912,7 +2914,7 @@ class $CustomersTable extends Customers
       const DecimalConverter();
 }
 
-class Customer extends DataClass implements Insertable<Customer> {
+class CustomersData extends DataClass implements Insertable<CustomersData> {
   final String id;
   final String phone;
   final String? name;
@@ -2921,7 +2923,7 @@ class Customer extends DataClass implements Insertable<Customer> {
   final int totalVisits;
   final Decimal lifetimeSpend;
   final int updatedAt;
-  const Customer({
+  const CustomersData({
     required this.id,
     required this.phone,
     this.name,
@@ -2968,12 +2970,12 @@ class Customer extends DataClass implements Insertable<Customer> {
     );
   }
 
-  factory Customer.fromJson(
+  factory CustomersData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Customer(
+    return CustomersData(
       id: serializer.fromJson<String>(json['id']),
       phone: serializer.fromJson<String>(json['phone']),
       name: serializer.fromJson<String?>(json['name']),
@@ -2999,7 +3001,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     };
   }
 
-  Customer copyWith({
+  CustomersData copyWith({
     String? id,
     String? phone,
     Value<String?> name = const Value.absent(),
@@ -3008,7 +3010,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     int? totalVisits,
     Decimal? lifetimeSpend,
     int? updatedAt,
-  }) => Customer(
+  }) => CustomersData(
     id: id ?? this.id,
     phone: phone ?? this.phone,
     name: name.present ? name.value : this.name,
@@ -3018,8 +3020,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     lifetimeSpend: lifetimeSpend ?? this.lifetimeSpend,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  Customer copyWithCompanion(CustomersCompanion data) {
-    return Customer(
+  CustomersData copyWithCompanion(CustomersCompanion data) {
+    return CustomersData(
       id: data.id.present ? data.id.value : this.id,
       phone: data.phone.present ? data.phone.value : this.phone,
       name: data.name.present ? data.name.value : this.name,
@@ -3037,7 +3039,7 @@ class Customer extends DataClass implements Insertable<Customer> {
 
   @override
   String toString() {
-    return (StringBuffer('Customer(')
+    return (StringBuffer('CustomersData(')
           ..write('id: $id, ')
           ..write('phone: $phone, ')
           ..write('name: $name, ')
@@ -3064,7 +3066,7 @@ class Customer extends DataClass implements Insertable<Customer> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Customer &&
+      (other is CustomersData &&
           other.id == this.id &&
           other.phone == this.phone &&
           other.name == this.name &&
@@ -3075,7 +3077,7 @@ class Customer extends DataClass implements Insertable<Customer> {
           other.updatedAt == this.updatedAt);
 }
 
-class CustomersCompanion extends UpdateCompanion<Customer> {
+class CustomersCompanion extends UpdateCompanion<CustomersData> {
   final Value<String> id;
   final Value<String> phone;
   final Value<String?> name;
@@ -3109,7 +3111,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
   }) : id = Value(id),
        phone = Value(phone),
        updatedAt = Value(updatedAt);
-  static Insertable<Customer> custom({
+  static Insertable<CustomersData> custom({
     Expression<String>? id,
     Expression<String>? phone,
     Expression<String>? name,
@@ -3932,17 +3934,17 @@ class $$MenuItemsTableTableManager
         RootTableManager<
           _$SwadlinkDatabase,
           $MenuItemsTable,
-          MenuItem,
+          MenuItemsData,
           $$MenuItemsTableFilterComposer,
           $$MenuItemsTableOrderingComposer,
           $$MenuItemsTableAnnotationComposer,
           $$MenuItemsTableCreateCompanionBuilder,
           $$MenuItemsTableUpdateCompanionBuilder,
           (
-            MenuItem,
-            BaseReferences<_$SwadlinkDatabase, $MenuItemsTable, MenuItem>,
+            MenuItemsData,
+            BaseReferences<_$SwadlinkDatabase, $MenuItemsTable, MenuItemsData>,
           ),
-          MenuItem,
+          MenuItemsData,
           PrefetchHooks Function()
         > {
   $$MenuItemsTableTableManager(_$SwadlinkDatabase db, $MenuItemsTable table)
@@ -4020,14 +4022,17 @@ typedef $$MenuItemsTableProcessedTableManager =
     ProcessedTableManager<
       _$SwadlinkDatabase,
       $MenuItemsTable,
-      MenuItem,
+      MenuItemsData,
       $$MenuItemsTableFilterComposer,
       $$MenuItemsTableOrderingComposer,
       $$MenuItemsTableAnnotationComposer,
       $$MenuItemsTableCreateCompanionBuilder,
       $$MenuItemsTableUpdateCompanionBuilder,
-      (MenuItem, BaseReferences<_$SwadlinkDatabase, $MenuItemsTable, MenuItem>),
-      MenuItem,
+      (
+        MenuItemsData,
+        BaseReferences<_$SwadlinkDatabase, $MenuItemsTable, MenuItemsData>,
+      ),
+      MenuItemsData,
       PrefetchHooks Function()
     >;
 typedef $$CafeCategoriesTableCreateCompanionBuilder =
@@ -4149,21 +4154,21 @@ class $$CafeCategoriesTableTableManager
         RootTableManager<
           _$SwadlinkDatabase,
           $CafeCategoriesTable,
-          CafeCategory,
+          CafeCategoriesData,
           $$CafeCategoriesTableFilterComposer,
           $$CafeCategoriesTableOrderingComposer,
           $$CafeCategoriesTableAnnotationComposer,
           $$CafeCategoriesTableCreateCompanionBuilder,
           $$CafeCategoriesTableUpdateCompanionBuilder,
           (
-            CafeCategory,
+            CafeCategoriesData,
             BaseReferences<
               _$SwadlinkDatabase,
               $CafeCategoriesTable,
-              CafeCategory
+              CafeCategoriesData
             >,
           ),
-          CafeCategory,
+          CafeCategoriesData,
           PrefetchHooks Function()
         > {
   $$CafeCategoriesTableTableManager(
@@ -4223,17 +4228,21 @@ typedef $$CafeCategoriesTableProcessedTableManager =
     ProcessedTableManager<
       _$SwadlinkDatabase,
       $CafeCategoriesTable,
-      CafeCategory,
+      CafeCategoriesData,
       $$CafeCategoriesTableFilterComposer,
       $$CafeCategoriesTableOrderingComposer,
       $$CafeCategoriesTableAnnotationComposer,
       $$CafeCategoriesTableCreateCompanionBuilder,
       $$CafeCategoriesTableUpdateCompanionBuilder,
       (
-        CafeCategory,
-        BaseReferences<_$SwadlinkDatabase, $CafeCategoriesTable, CafeCategory>,
+        CafeCategoriesData,
+        BaseReferences<
+          _$SwadlinkDatabase,
+          $CafeCategoriesTable,
+          CafeCategoriesData
+        >,
       ),
-      CafeCategory,
+      CafeCategoriesData,
       PrefetchHooks Function()
     >;
 typedef $$CafeTablesTableCreateCompanionBuilder =
@@ -4340,17 +4349,21 @@ class $$CafeTablesTableTableManager
         RootTableManager<
           _$SwadlinkDatabase,
           $CafeTablesTable,
-          CafeTable,
+          CafeTablesData,
           $$CafeTablesTableFilterComposer,
           $$CafeTablesTableOrderingComposer,
           $$CafeTablesTableAnnotationComposer,
           $$CafeTablesTableCreateCompanionBuilder,
           $$CafeTablesTableUpdateCompanionBuilder,
           (
-            CafeTable,
-            BaseReferences<_$SwadlinkDatabase, $CafeTablesTable, CafeTable>,
+            CafeTablesData,
+            BaseReferences<
+              _$SwadlinkDatabase,
+              $CafeTablesTable,
+              CafeTablesData
+            >,
           ),
-          CafeTable,
+          CafeTablesData,
           PrefetchHooks Function()
         > {
   $$CafeTablesTableTableManager(_$SwadlinkDatabase db, $CafeTablesTable table)
@@ -4404,17 +4417,17 @@ typedef $$CafeTablesTableProcessedTableManager =
     ProcessedTableManager<
       _$SwadlinkDatabase,
       $CafeTablesTable,
-      CafeTable,
+      CafeTablesData,
       $$CafeTablesTableFilterComposer,
       $$CafeTablesTableOrderingComposer,
       $$CafeTablesTableAnnotationComposer,
       $$CafeTablesTableCreateCompanionBuilder,
       $$CafeTablesTableUpdateCompanionBuilder,
       (
-        CafeTable,
-        BaseReferences<_$SwadlinkDatabase, $CafeTablesTable, CafeTable>,
+        CafeTablesData,
+        BaseReferences<_$SwadlinkDatabase, $CafeTablesTable, CafeTablesData>,
       ),
-      CafeTable,
+      CafeTablesData,
       PrefetchHooks Function()
     >;
 typedef $$CafeSettingsTableCreateCompanionBuilder =
@@ -4559,17 +4572,21 @@ class $$CafeSettingsTableTableManager
         RootTableManager<
           _$SwadlinkDatabase,
           $CafeSettingsTable,
-          CafeSetting,
+          CafeSettingsData,
           $$CafeSettingsTableFilterComposer,
           $$CafeSettingsTableOrderingComposer,
           $$CafeSettingsTableAnnotationComposer,
           $$CafeSettingsTableCreateCompanionBuilder,
           $$CafeSettingsTableUpdateCompanionBuilder,
           (
-            CafeSetting,
-            BaseReferences<_$SwadlinkDatabase, $CafeSettingsTable, CafeSetting>,
+            CafeSettingsData,
+            BaseReferences<
+              _$SwadlinkDatabase,
+              $CafeSettingsTable,
+              CafeSettingsData
+            >,
           ),
-          CafeSetting,
+          CafeSettingsData,
           PrefetchHooks Function()
         > {
   $$CafeSettingsTableTableManager(
@@ -4633,17 +4650,21 @@ typedef $$CafeSettingsTableProcessedTableManager =
     ProcessedTableManager<
       _$SwadlinkDatabase,
       $CafeSettingsTable,
-      CafeSetting,
+      CafeSettingsData,
       $$CafeSettingsTableFilterComposer,
       $$CafeSettingsTableOrderingComposer,
       $$CafeSettingsTableAnnotationComposer,
       $$CafeSettingsTableCreateCompanionBuilder,
       $$CafeSettingsTableUpdateCompanionBuilder,
       (
-        CafeSetting,
-        BaseReferences<_$SwadlinkDatabase, $CafeSettingsTable, CafeSetting>,
+        CafeSettingsData,
+        BaseReferences<
+          _$SwadlinkDatabase,
+          $CafeSettingsTable,
+          CafeSettingsData
+        >,
       ),
-      CafeSetting,
+      CafeSettingsData,
       PrefetchHooks Function()
     >;
 typedef $$CustomersTableCreateCompanionBuilder =
@@ -4816,17 +4837,17 @@ class $$CustomersTableTableManager
         RootTableManager<
           _$SwadlinkDatabase,
           $CustomersTable,
-          Customer,
+          CustomersData,
           $$CustomersTableFilterComposer,
           $$CustomersTableOrderingComposer,
           $$CustomersTableAnnotationComposer,
           $$CustomersTableCreateCompanionBuilder,
           $$CustomersTableUpdateCompanionBuilder,
           (
-            Customer,
-            BaseReferences<_$SwadlinkDatabase, $CustomersTable, Customer>,
+            CustomersData,
+            BaseReferences<_$SwadlinkDatabase, $CustomersTable, CustomersData>,
           ),
-          Customer,
+          CustomersData,
           PrefetchHooks Function()
         > {
   $$CustomersTableTableManager(_$SwadlinkDatabase db, $CustomersTable table)
@@ -4896,14 +4917,17 @@ typedef $$CustomersTableProcessedTableManager =
     ProcessedTableManager<
       _$SwadlinkDatabase,
       $CustomersTable,
-      Customer,
+      CustomersData,
       $$CustomersTableFilterComposer,
       $$CustomersTableOrderingComposer,
       $$CustomersTableAnnotationComposer,
       $$CustomersTableCreateCompanionBuilder,
       $$CustomersTableUpdateCompanionBuilder,
-      (Customer, BaseReferences<_$SwadlinkDatabase, $CustomersTable, Customer>),
-      Customer,
+      (
+        CustomersData,
+        BaseReferences<_$SwadlinkDatabase, $CustomersTable, CustomersData>,
+      ),
+      CustomersData,
       PrefetchHooks Function()
     >;
 
