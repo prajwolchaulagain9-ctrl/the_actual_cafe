@@ -57,6 +57,25 @@ class MenuItems extends Table {
   TextColumn get price => text().map(const DecimalConverter())();
   TextColumn get imageUrl => text().nullable().named('image_url')();
   BoolColumn get isAvailable => boolean().named('is_available')();
+
+  // Today's-special pricing. Money.effectivePrice returns the UNDISCOUNTED
+  // price when isTodaysSpecial is false, so dropping these three columns
+  // silently overcharges every discounted item while offline.
+  BoolColumn get isFeatured =>
+      boolean().named('is_featured').withDefault(const Constant(false))();
+  BoolColumn get isTodaysSpecial =>
+      boolean().named('is_todays_special').withDefault(const Constant(false))();
+  TextColumn get specialNote => text().nullable().named('special_note')();
+  TextColumn get specialDiscountType =>
+      text().nullable().named('special_discount_type')();
+  TextColumn get specialDiscountValue => text()
+      .map(const DecimalConverter())
+      .nullable()
+      .named('special_discount_value')();
+  IntColumn get preparationTimeMins => integer()
+      .named('preparation_time_mins')
+      .withDefault(const Constant(10))();
+
   IntColumn get updatedAt => integer().named('updated_at')();
 
   @override
@@ -69,6 +88,9 @@ class CafeCategories extends Table {
   TextColumn get name => text()();
   TextColumn get nameNe => text().nullable().named('name_ne')();
   IntColumn get position => integer()();
+  // Without this, a deactivated category still renders in the offline POS.
+  BoolColumn get isActive =>
+      boolean().named('is_active').withDefault(const Constant(true))();
   IntColumn get updatedAt => integer().named('updated_at')();
 
   @override
@@ -80,6 +102,13 @@ class CafeTables extends Table {
   TextColumn get id => text()();
   TextColumn get label => text()();
   TextColumn get status => text()();
+  IntColumn get capacity => integer().withDefault(const Constant(4))();
+  TextColumn get qrToken => text().nullable().named('qr_token')();
+  TextColumn get floor => text().nullable()();
+  TextColumn get assignedStaffId =>
+      text().nullable().named('assigned_staff_id')();
+  TextColumn get assignedStaffName =>
+      text().nullable().named('assigned_staff_name')();
   IntColumn get updatedAt => integer().named('updated_at')();
 
   @override
@@ -93,6 +122,24 @@ class CafeSettings extends Table {
   TextColumn get currency => text()();
   TextColumn get serviceChargePercent => text().map(const DecimalConverter()).nullable().named('service_charge_percent')();
   TextColumn get taxPercent => text().map(const DecimalConverter()).nullable().named('tax_percent')();
+
+  // ReceiptDocument.offline() reads every one of these when it builds the
+  // receipt header (see receipt.dart ReceiptCafe + footerEn). pan_number in
+  // particular is legally required on a Nepali VAT invoice, so an offline
+  // receipt printed without it is not a valid tax document.
+  TextColumn get cafeNameNe => text().nullable().named('cafe_name_ne')();
+  TextColumn get address => text().nullable()();
+  TextColumn get phone => text().nullable()();
+  TextColumn get email => text().nullable()();
+  TextColumn get panNumber => text().nullable().named('pan_number')();
+  TextColumn get logoUrl => text().nullable().named('logo_url')();
+  TextColumn get receiptFooterEn =>
+      text().nullable().named('receipt_footer_en')();
+  TextColumn get receiptFooterNe =>
+      text().nullable().named('receipt_footer_ne')();
+  TextColumn get timezone =>
+      text().withDefault(const Constant('Asia/Kathmandu'))();
+
   IntColumn get updatedAt => integer().named('updated_at')();
 
   @override
@@ -108,6 +155,17 @@ class Customers extends Table {
   IntColumn get points => integer().withDefault(const Constant(0))();
   IntColumn get totalVisits => integer().named('total_visits').withDefault(const Constant(0))();
   TextColumn get lifetimeSpend => text().map(const DecimalConverter()).named('lifetime_spend').withDefault(const Constant('0'))();
+
+  // Khata is an offline-permitted payment method. OfflinePaymentPolicy warns
+  // the cashier this balance may be STALE — a hardcoded zero instead tells
+  // them every customer owes nothing, which is worse than a stale number.
+  TextColumn get khataBalance => text()
+      .map(const DecimalConverter())
+      .named('khata_balance')
+      .withDefault(const Constant('0'))();
+  TextColumn get userId => text().nullable().named('user_id')();
+  TextColumn get crmNote => text().nullable().named('crm_note')();
+
   IntColumn get updatedAt => integer().named('updated_at')();
 
   @override

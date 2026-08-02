@@ -35,6 +35,12 @@ class DriftMirrorStore {
             price: item.price,
             imageUrl: Value(item.imageUrl),
             isAvailable: item.isAvailable,
+            isFeatured: Value(item.isFeatured),
+            isTodaysSpecial: Value(item.isTodaysSpecial),
+            specialNote: Value(item.specialNote),
+            specialDiscountType: Value(item.specialDiscountType),
+            specialDiscountValue: Value(item.specialDiscountValue),
+            preparationTimeMins: Value(item.preparationTimeMins),
             updatedAt: now,
           ),
           mode: InsertMode.insertOrReplace,
@@ -67,6 +73,12 @@ class DriftMirrorStore {
         descriptionEn: r.description,
         descriptionNe: r.descriptionNe,
         imageUrl: r.imageUrl,
+        isFeatured: r.isFeatured,
+        isTodaysSpecial: r.isTodaysSpecial,
+        specialNote: r.specialNote,
+        specialDiscountType: r.specialDiscountType,
+        specialDiscountValue: r.specialDiscountValue,
+        preparationTimeMins: r.preparationTimeMins,
       );
 
   // ── Categories ──────────────────────────────────────────────────────────
@@ -82,6 +94,7 @@ class DriftMirrorStore {
             name: cat.nameEn,
             nameNe: Value(cat.nameNe.isEmpty ? null : cat.nameNe),
             position: cat.sortOrder,
+            isActive: Value(cat.isActive),
             updatedAt: now,
           ),
           mode: InsertMode.insertOrReplace,
@@ -104,7 +117,7 @@ class DriftMirrorStore {
         nameEn: r.name,
         nameNe: r.nameNe ?? '',
         sortOrder: r.position,
-        isActive: true,
+        isActive: r.isActive,
       );
 
   // ── Tables ──────────────────────────────────────────────────────────────
@@ -119,6 +132,11 @@ class DriftMirrorStore {
             id: t.id,
             label: t.name,
             status: t.status.wire,
+            capacity: Value(t.capacity),
+            qrToken: Value(t.qrToken),
+            floor: Value(t.floor),
+            assignedStaffId: Value(t.assignedStaffId),
+            assignedStaffName: Value(t.assignedStaffName),
             updatedAt: now,
           ),
           mode: InsertMode.insertOrReplace,
@@ -137,9 +155,12 @@ class DriftMirrorStore {
   core.CafeTable _tableFromRow(CafeTablesData r) => core.CafeTable(
         id: r.id,
         name: r.label,
-        capacity: 4, // not stored in mirror; offline UI doesn't need capacity
+        capacity: r.capacity,
         status: core.TableStatus.fromWire(r.status),
-        qrToken: '', // not needed offline
+        qrToken: r.qrToken ?? '',
+        floor: r.floor,
+        assignedStaffId: r.assignedStaffId,
+        assignedStaffName: r.assignedStaffName,
       );
 
   // ── Cafe Settings ────────────────────────────────────────────────────────
@@ -151,23 +172,52 @@ class DriftMirrorStore {
             id: settings.cafeId,
             cafeName: settings.cafeName,
             currency: settings.currency,
-            serviceChargePercent: Value(null),
+            serviceChargePercent: const Value(null),
             taxPercent: Value(settings.vatPercentage),
+            cafeNameNe: Value(settings.cafeNameNe),
+            address: Value(settings.address),
+            phone: Value(settings.phone),
+            email: Value(settings.email),
+            panNumber: Value(settings.panNumber),
+            logoUrl: Value(settings.logoUrl),
+            receiptFooterEn: Value(settings.receiptFooterEn),
+            receiptFooterNe: Value(settings.receiptFooterNe),
+            timezone: Value(settings.timezone),
             updatedAt: now,
           ),
           mode: InsertMode.insertOrReplace,
         );
   }
 
+  /// The mirror holds settings for the one cafe this device bills for.
+  ///
+  /// Ordered by [updatedAt] and limited to one row rather than using
+  /// `getSingleOrNull`, which throws if a second cafe's settings were ever
+  /// written (an admin account switching branches would do exactly that).
   Future<core.CafeSettings?> cafeSettingsGet() async {
-    final row = await _db.select(_db.cafeSettings).getSingleOrNull();
+    final query = _db.select(_db.cafeSettings)
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ])
+      ..limit(1);
+    final row = await query.getSingleOrNull();
     if (row == null) return null;
     return core.CafeSettings(
       cafeId: row.id,
       cafeName: row.cafeName,
-      vatPercentage: row.taxPercent ?? Decimal.fromInt(13),
+      // Falling back to 13 would invent a tax rate for a 0%-VAT cafe, so the
+      // stored value is used as-is; the column is only null if never synced.
+      vatPercentage: row.taxPercent ?? Decimal.zero,
       currency: row.currency,
-      timezone: 'Asia/Kathmandu',
+      timezone: row.timezone,
+      cafeNameNe: row.cafeNameNe,
+      address: row.address,
+      phone: row.phone,
+      email: row.email,
+      panNumber: row.panNumber,
+      logoUrl: row.logoUrl,
+      receiptFooterEn: row.receiptFooterEn,
+      receiptFooterNe: row.receiptFooterNe,
     );
   }
 
@@ -189,6 +239,9 @@ class DriftMirrorStore {
             points: Value(c.loyaltyPoints),
             totalVisits: Value(c.totalVisits),
             lifetimeSpend: Value(c.totalSpent),
+            khataBalance: Value(c.khataBalance),
+            userId: Value(c.userId),
+            crmNote: Value(c.crmNote),
             updatedAt: now,
           ),
           mode: InsertMode.insertOrReplace,
@@ -211,6 +264,12 @@ class DriftMirrorStore {
 
   Future<void> wipeCustomers() => _db.delete(_db.customers).go();
 
+  /// The mirrored customer.
+  ///
+  /// [core.Customer.khataBalance] is the balance as of the last sync. It may be
+  /// stale — `OfflinePaymentPolicy.warningFor(khata)` is what tells the cashier
+  /// so. Returning a hardcoded zero here would instead assert that the customer
+  /// owes nothing, which is a stronger and more dangerous claim than "stale".
   core.Customer _customerFromRow(CustomersData r) => core.Customer(
         id: r.id,
         phone: r.phone,
@@ -219,20 +278,27 @@ class DriftMirrorStore {
         loyaltyPoints: r.points,
         totalVisits: r.totalVisits,
         totalSpent: r.lifetimeSpend,
-        khataBalance: Decimal.zero, // not stored in mirror; full CRM is online-only
+        khataBalance: r.khataBalance,
+        userId: r.userId,
+        crmNote: r.crmNote,
       );
 
   // ── Wipe everything ──────────────────────────────────────────────────────
 
   /// Wipes all mirror tables. Use before a full re-fetch from the server.
   /// The outbox and app_meta tables are never touched.
+  ///
+  /// Runs in a transaction, sequentially: a partial wipe would leave the POS
+  /// showing menu items whose category no longer exists. `Future.wait` would
+  /// also interleave five statements on the single underlying SQLite
+  /// connection, which drift serialises anyway — so it buys no parallelism.
   Future<void> wipeAll() async {
-    await Future.wait([
-      wipeMenuItems(),
-      wipeCategories(),
-      wipeTables(),
-      wipeCafeSettings(),
-      wipeCustomers(),
-    ]);
+    await _db.transaction(() async {
+      await wipeMenuItems();
+      await wipeCategories();
+      await wipeTables();
+      await wipeCafeSettings();
+      await wipeCustomers();
+    });
   }
 }

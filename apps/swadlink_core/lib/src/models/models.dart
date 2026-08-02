@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import '../money/money.dart';
 import 'enums.dart';
 import 'json.dart';
+import 'receipt.dart';
 
 /// A line on an order. Mirrors the `order_items` table.
 @immutable
@@ -401,7 +402,7 @@ class AuthUser {
 
 /// Cafe branding and tax configuration. Mirrors `cafe_settings`.
 @immutable
-class CafeSettings {
+class CafeSettings implements CafeSettingsLike {
   const CafeSettings({
     required this.cafeId,
     required this.cafeName,
@@ -419,16 +420,24 @@ class CafeSettings {
   });
 
   final String cafeId;
+  @override
   final String cafeName;
+  @override
   final Decimal vatPercentage;
+  @override
   final String currency;
+  @override
   final String timezone;
   final String? cafeNameNe;
+  @override
   final String? address;
+  @override
   final String? phone;
   final String? email;
+  @override
   final String? panNumber;
   final String? logoUrl;
+  @override
   final String? receiptFooterEn;
   final String? receiptFooterNe;
 

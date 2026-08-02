@@ -1074,6 +1074,78 @@ class $MenuItemsTable extends MenuItems
       'CHECK ("is_available" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _isFeaturedMeta = const VerificationMeta(
+    'isFeatured',
+  );
+  @override
+  late final GeneratedColumn<bool> isFeatured = GeneratedColumn<bool>(
+    'is_featured',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_featured" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isTodaysSpecialMeta = const VerificationMeta(
+    'isTodaysSpecial',
+  );
+  @override
+  late final GeneratedColumn<bool> isTodaysSpecial = GeneratedColumn<bool>(
+    'is_todays_special',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_todays_special" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _specialNoteMeta = const VerificationMeta(
+    'specialNote',
+  );
+  @override
+  late final GeneratedColumn<String> specialNote = GeneratedColumn<String>(
+    'special_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _specialDiscountTypeMeta =
+      const VerificationMeta('specialDiscountType');
+  @override
+  late final GeneratedColumn<String> specialDiscountType =
+      GeneratedColumn<String>(
+        'special_discount_type',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String>
+  specialDiscountValue = GeneratedColumn<String>(
+    'special_discount_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Decimal?>($MenuItemsTable.$converterspecialDiscountValuen);
+  static const VerificationMeta _preparationTimeMinsMeta =
+      const VerificationMeta('preparationTimeMins');
+  @override
+  late final GeneratedColumn<int> preparationTimeMins = GeneratedColumn<int>(
+    'preparation_time_mins',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(10),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -1096,6 +1168,12 @@ class $MenuItemsTable extends MenuItems
     price,
     imageUrl,
     isAvailable,
+    isFeatured,
+    isTodaysSpecial,
+    specialNote,
+    specialDiscountType,
+    specialDiscountValue,
+    preparationTimeMins,
     updatedAt,
   ];
   @override
@@ -1172,6 +1250,48 @@ class $MenuItemsTable extends MenuItems
     } else if (isInserting) {
       context.missing(_isAvailableMeta);
     }
+    if (data.containsKey('is_featured')) {
+      context.handle(
+        _isFeaturedMeta,
+        isFeatured.isAcceptableOrUnknown(data['is_featured']!, _isFeaturedMeta),
+      );
+    }
+    if (data.containsKey('is_todays_special')) {
+      context.handle(
+        _isTodaysSpecialMeta,
+        isTodaysSpecial.isAcceptableOrUnknown(
+          data['is_todays_special']!,
+          _isTodaysSpecialMeta,
+        ),
+      );
+    }
+    if (data.containsKey('special_note')) {
+      context.handle(
+        _specialNoteMeta,
+        specialNote.isAcceptableOrUnknown(
+          data['special_note']!,
+          _specialNoteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('special_discount_type')) {
+      context.handle(
+        _specialDiscountTypeMeta,
+        specialDiscountType.isAcceptableOrUnknown(
+          data['special_discount_type']!,
+          _specialDiscountTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('preparation_time_mins')) {
+      context.handle(
+        _preparationTimeMinsMeta,
+        preparationTimeMins.isAcceptableOrUnknown(
+          data['preparation_time_mins']!,
+          _preparationTimeMinsMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -1227,6 +1347,33 @@ class $MenuItemsTable extends MenuItems
         DriftSqlType.bool,
         data['${effectivePrefix}is_available'],
       )!,
+      isFeatured: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_featured'],
+      )!,
+      isTodaysSpecial: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_todays_special'],
+      )!,
+      specialNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}special_note'],
+      ),
+      specialDiscountType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}special_discount_type'],
+      ),
+      specialDiscountValue: $MenuItemsTable.$converterspecialDiscountValuen
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}special_discount_value'],
+            ),
+          ),
+      preparationTimeMins: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}preparation_time_mins'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -1241,6 +1388,10 @@ class $MenuItemsTable extends MenuItems
 
   static TypeConverter<Decimal, String> $converterprice =
       const DecimalConverter();
+  static TypeConverter<Decimal, String> $converterspecialDiscountValue =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $converterspecialDiscountValuen =
+      NullAwareTypeConverter.wrap($converterspecialDiscountValue);
 }
 
 class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
@@ -1253,6 +1404,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
   final Decimal price;
   final String? imageUrl;
   final bool isAvailable;
+  final bool isFeatured;
+  final bool isTodaysSpecial;
+  final String? specialNote;
+  final String? specialDiscountType;
+  final Decimal? specialDiscountValue;
+  final int preparationTimeMins;
   final int updatedAt;
   const MenuItemsData({
     required this.id,
@@ -1264,6 +1421,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
     required this.price,
     this.imageUrl,
     required this.isAvailable,
+    required this.isFeatured,
+    required this.isTodaysSpecial,
+    this.specialNote,
+    this.specialDiscountType,
+    this.specialDiscountValue,
+    required this.preparationTimeMins,
     required this.updatedAt,
   });
   @override
@@ -1290,6 +1453,22 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
       map['image_url'] = Variable<String>(imageUrl);
     }
     map['is_available'] = Variable<bool>(isAvailable);
+    map['is_featured'] = Variable<bool>(isFeatured);
+    map['is_todays_special'] = Variable<bool>(isTodaysSpecial);
+    if (!nullToAbsent || specialNote != null) {
+      map['special_note'] = Variable<String>(specialNote);
+    }
+    if (!nullToAbsent || specialDiscountType != null) {
+      map['special_discount_type'] = Variable<String>(specialDiscountType);
+    }
+    if (!nullToAbsent || specialDiscountValue != null) {
+      map['special_discount_value'] = Variable<String>(
+        $MenuItemsTable.$converterspecialDiscountValuen.toSql(
+          specialDiscountValue,
+        ),
+      );
+    }
+    map['preparation_time_mins'] = Variable<int>(preparationTimeMins);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -1313,6 +1492,18 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
           ? const Value.absent()
           : Value(imageUrl),
       isAvailable: Value(isAvailable),
+      isFeatured: Value(isFeatured),
+      isTodaysSpecial: Value(isTodaysSpecial),
+      specialNote: specialNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specialNote),
+      specialDiscountType: specialDiscountType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specialDiscountType),
+      specialDiscountValue: specialDiscountValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specialDiscountValue),
+      preparationTimeMins: Value(preparationTimeMins),
       updatedAt: Value(updatedAt),
     );
   }
@@ -1332,6 +1523,18 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
       price: serializer.fromJson<Decimal>(json['price']),
       imageUrl: serializer.fromJson<String?>(json['imageUrl']),
       isAvailable: serializer.fromJson<bool>(json['isAvailable']),
+      isFeatured: serializer.fromJson<bool>(json['isFeatured']),
+      isTodaysSpecial: serializer.fromJson<bool>(json['isTodaysSpecial']),
+      specialNote: serializer.fromJson<String?>(json['specialNote']),
+      specialDiscountType: serializer.fromJson<String?>(
+        json['specialDiscountType'],
+      ),
+      specialDiscountValue: serializer.fromJson<Decimal?>(
+        json['specialDiscountValue'],
+      ),
+      preparationTimeMins: serializer.fromJson<int>(
+        json['preparationTimeMins'],
+      ),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -1348,6 +1551,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
       'price': serializer.toJson<Decimal>(price),
       'imageUrl': serializer.toJson<String?>(imageUrl),
       'isAvailable': serializer.toJson<bool>(isAvailable),
+      'isFeatured': serializer.toJson<bool>(isFeatured),
+      'isTodaysSpecial': serializer.toJson<bool>(isTodaysSpecial),
+      'specialNote': serializer.toJson<String?>(specialNote),
+      'specialDiscountType': serializer.toJson<String?>(specialDiscountType),
+      'specialDiscountValue': serializer.toJson<Decimal?>(specialDiscountValue),
+      'preparationTimeMins': serializer.toJson<int>(preparationTimeMins),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -1362,6 +1571,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
     Decimal? price,
     Value<String?> imageUrl = const Value.absent(),
     bool? isAvailable,
+    bool? isFeatured,
+    bool? isTodaysSpecial,
+    Value<String?> specialNote = const Value.absent(),
+    Value<String?> specialDiscountType = const Value.absent(),
+    Value<Decimal?> specialDiscountValue = const Value.absent(),
+    int? preparationTimeMins,
     int? updatedAt,
   }) => MenuItemsData(
     id: id ?? this.id,
@@ -1375,6 +1590,16 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
     price: price ?? this.price,
     imageUrl: imageUrl.present ? imageUrl.value : this.imageUrl,
     isAvailable: isAvailable ?? this.isAvailable,
+    isFeatured: isFeatured ?? this.isFeatured,
+    isTodaysSpecial: isTodaysSpecial ?? this.isTodaysSpecial,
+    specialNote: specialNote.present ? specialNote.value : this.specialNote,
+    specialDiscountType: specialDiscountType.present
+        ? specialDiscountType.value
+        : this.specialDiscountType,
+    specialDiscountValue: specialDiscountValue.present
+        ? specialDiscountValue.value
+        : this.specialDiscountValue,
+    preparationTimeMins: preparationTimeMins ?? this.preparationTimeMins,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   MenuItemsData copyWithCompanion(MenuItemsCompanion data) {
@@ -1396,6 +1621,24 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
       isAvailable: data.isAvailable.present
           ? data.isAvailable.value
           : this.isAvailable,
+      isFeatured: data.isFeatured.present
+          ? data.isFeatured.value
+          : this.isFeatured,
+      isTodaysSpecial: data.isTodaysSpecial.present
+          ? data.isTodaysSpecial.value
+          : this.isTodaysSpecial,
+      specialNote: data.specialNote.present
+          ? data.specialNote.value
+          : this.specialNote,
+      specialDiscountType: data.specialDiscountType.present
+          ? data.specialDiscountType.value
+          : this.specialDiscountType,
+      specialDiscountValue: data.specialDiscountValue.present
+          ? data.specialDiscountValue.value
+          : this.specialDiscountValue,
+      preparationTimeMins: data.preparationTimeMins.present
+          ? data.preparationTimeMins.value
+          : this.preparationTimeMins,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -1412,6 +1655,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
           ..write('price: $price, ')
           ..write('imageUrl: $imageUrl, ')
           ..write('isAvailable: $isAvailable, ')
+          ..write('isFeatured: $isFeatured, ')
+          ..write('isTodaysSpecial: $isTodaysSpecial, ')
+          ..write('specialNote: $specialNote, ')
+          ..write('specialDiscountType: $specialDiscountType, ')
+          ..write('specialDiscountValue: $specialDiscountValue, ')
+          ..write('preparationTimeMins: $preparationTimeMins, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -1428,6 +1677,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
     price,
     imageUrl,
     isAvailable,
+    isFeatured,
+    isTodaysSpecial,
+    specialNote,
+    specialDiscountType,
+    specialDiscountValue,
+    preparationTimeMins,
     updatedAt,
   );
   @override
@@ -1443,6 +1698,12 @@ class MenuItemsData extends DataClass implements Insertable<MenuItemsData> {
           other.price == this.price &&
           other.imageUrl == this.imageUrl &&
           other.isAvailable == this.isAvailable &&
+          other.isFeatured == this.isFeatured &&
+          other.isTodaysSpecial == this.isTodaysSpecial &&
+          other.specialNote == this.specialNote &&
+          other.specialDiscountType == this.specialDiscountType &&
+          other.specialDiscountValue == this.specialDiscountValue &&
+          other.preparationTimeMins == this.preparationTimeMins &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1456,6 +1717,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
   final Value<Decimal> price;
   final Value<String?> imageUrl;
   final Value<bool> isAvailable;
+  final Value<bool> isFeatured;
+  final Value<bool> isTodaysSpecial;
+  final Value<String?> specialNote;
+  final Value<String?> specialDiscountType;
+  final Value<Decimal?> specialDiscountValue;
+  final Value<int> preparationTimeMins;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const MenuItemsCompanion({
@@ -1468,6 +1735,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
     this.price = const Value.absent(),
     this.imageUrl = const Value.absent(),
     this.isAvailable = const Value.absent(),
+    this.isFeatured = const Value.absent(),
+    this.isTodaysSpecial = const Value.absent(),
+    this.specialNote = const Value.absent(),
+    this.specialDiscountType = const Value.absent(),
+    this.specialDiscountValue = const Value.absent(),
+    this.preparationTimeMins = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1481,6 +1754,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
     required Decimal price,
     this.imageUrl = const Value.absent(),
     required bool isAvailable,
+    this.isFeatured = const Value.absent(),
+    this.isTodaysSpecial = const Value.absent(),
+    this.specialNote = const Value.absent(),
+    this.specialDiscountType = const Value.absent(),
+    this.specialDiscountValue = const Value.absent(),
+    this.preparationTimeMins = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1499,6 +1778,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
     Expression<String>? price,
     Expression<String>? imageUrl,
     Expression<bool>? isAvailable,
+    Expression<bool>? isFeatured,
+    Expression<bool>? isTodaysSpecial,
+    Expression<String>? specialNote,
+    Expression<String>? specialDiscountType,
+    Expression<String>? specialDiscountValue,
+    Expression<int>? preparationTimeMins,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -1512,6 +1797,15 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
       if (price != null) 'price': price,
       if (imageUrl != null) 'image_url': imageUrl,
       if (isAvailable != null) 'is_available': isAvailable,
+      if (isFeatured != null) 'is_featured': isFeatured,
+      if (isTodaysSpecial != null) 'is_todays_special': isTodaysSpecial,
+      if (specialNote != null) 'special_note': specialNote,
+      if (specialDiscountType != null)
+        'special_discount_type': specialDiscountType,
+      if (specialDiscountValue != null)
+        'special_discount_value': specialDiscountValue,
+      if (preparationTimeMins != null)
+        'preparation_time_mins': preparationTimeMins,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1527,6 +1821,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
     Value<Decimal>? price,
     Value<String?>? imageUrl,
     Value<bool>? isAvailable,
+    Value<bool>? isFeatured,
+    Value<bool>? isTodaysSpecial,
+    Value<String?>? specialNote,
+    Value<String?>? specialDiscountType,
+    Value<Decimal?>? specialDiscountValue,
+    Value<int>? preparationTimeMins,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -1540,6 +1840,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
       price: price ?? this.price,
       imageUrl: imageUrl ?? this.imageUrl,
       isAvailable: isAvailable ?? this.isAvailable,
+      isFeatured: isFeatured ?? this.isFeatured,
+      isTodaysSpecial: isTodaysSpecial ?? this.isTodaysSpecial,
+      specialNote: specialNote ?? this.specialNote,
+      specialDiscountType: specialDiscountType ?? this.specialDiscountType,
+      specialDiscountValue: specialDiscountValue ?? this.specialDiscountValue,
+      preparationTimeMins: preparationTimeMins ?? this.preparationTimeMins,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1577,6 +1883,30 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
     if (isAvailable.present) {
       map['is_available'] = Variable<bool>(isAvailable.value);
     }
+    if (isFeatured.present) {
+      map['is_featured'] = Variable<bool>(isFeatured.value);
+    }
+    if (isTodaysSpecial.present) {
+      map['is_todays_special'] = Variable<bool>(isTodaysSpecial.value);
+    }
+    if (specialNote.present) {
+      map['special_note'] = Variable<String>(specialNote.value);
+    }
+    if (specialDiscountType.present) {
+      map['special_discount_type'] = Variable<String>(
+        specialDiscountType.value,
+      );
+    }
+    if (specialDiscountValue.present) {
+      map['special_discount_value'] = Variable<String>(
+        $MenuItemsTable.$converterspecialDiscountValuen.toSql(
+          specialDiscountValue.value,
+        ),
+      );
+    }
+    if (preparationTimeMins.present) {
+      map['preparation_time_mins'] = Variable<int>(preparationTimeMins.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -1598,6 +1928,12 @@ class MenuItemsCompanion extends UpdateCompanion<MenuItemsData> {
           ..write('price: $price, ')
           ..write('imageUrl: $imageUrl, ')
           ..write('isAvailable: $isAvailable, ')
+          ..write('isFeatured: $isFeatured, ')
+          ..write('isTodaysSpecial: $isTodaysSpecial, ')
+          ..write('specialNote: $specialNote, ')
+          ..write('specialDiscountType: $specialDiscountType, ')
+          ..write('specialDiscountValue: $specialDiscountValue, ')
+          ..write('preparationTimeMins: $preparationTimeMins, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1649,6 +1985,21 @@ class $CafeCategoriesTable extends CafeCategories
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -1661,7 +2012,14 @@ class $CafeCategoriesTable extends CafeCategories
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, name, nameNe, position, updatedAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    nameNe,
+    position,
+    isActive,
+    updatedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1701,6 +2059,12 @@ class $CafeCategoriesTable extends CafeCategories
     } else if (isInserting) {
       context.missing(_positionMeta);
     }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -1734,6 +2098,10 @@ class $CafeCategoriesTable extends CafeCategories
         DriftSqlType.int,
         data['${effectivePrefix}position'],
       )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -1753,12 +2121,14 @@ class CafeCategoriesData extends DataClass
   final String name;
   final String? nameNe;
   final int position;
+  final bool isActive;
   final int updatedAt;
   const CafeCategoriesData({
     required this.id,
     required this.name,
     this.nameNe,
     required this.position,
+    required this.isActive,
     required this.updatedAt,
   });
   @override
@@ -1770,6 +2140,7 @@ class CafeCategoriesData extends DataClass
       map['name_ne'] = Variable<String>(nameNe);
     }
     map['position'] = Variable<int>(position);
+    map['is_active'] = Variable<bool>(isActive);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -1782,6 +2153,7 @@ class CafeCategoriesData extends DataClass
           ? const Value.absent()
           : Value(nameNe),
       position: Value(position),
+      isActive: Value(isActive),
       updatedAt: Value(updatedAt),
     );
   }
@@ -1796,6 +2168,7 @@ class CafeCategoriesData extends DataClass
       name: serializer.fromJson<String>(json['name']),
       nameNe: serializer.fromJson<String?>(json['nameNe']),
       position: serializer.fromJson<int>(json['position']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -1807,6 +2180,7 @@ class CafeCategoriesData extends DataClass
       'name': serializer.toJson<String>(name),
       'nameNe': serializer.toJson<String?>(nameNe),
       'position': serializer.toJson<int>(position),
+      'isActive': serializer.toJson<bool>(isActive),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -1816,12 +2190,14 @@ class CafeCategoriesData extends DataClass
     String? name,
     Value<String?> nameNe = const Value.absent(),
     int? position,
+    bool? isActive,
     int? updatedAt,
   }) => CafeCategoriesData(
     id: id ?? this.id,
     name: name ?? this.name,
     nameNe: nameNe.present ? nameNe.value : this.nameNe,
     position: position ?? this.position,
+    isActive: isActive ?? this.isActive,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   CafeCategoriesData copyWithCompanion(CafeCategoriesCompanion data) {
@@ -1830,6 +2206,7 @@ class CafeCategoriesData extends DataClass
       name: data.name.present ? data.name.value : this.name,
       nameNe: data.nameNe.present ? data.nameNe.value : this.nameNe,
       position: data.position.present ? data.position.value : this.position,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -1841,13 +2218,15 @@ class CafeCategoriesData extends DataClass
           ..write('name: $name, ')
           ..write('nameNe: $nameNe, ')
           ..write('position: $position, ')
+          ..write('isActive: $isActive, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, nameNe, position, updatedAt);
+  int get hashCode =>
+      Object.hash(id, name, nameNe, position, isActive, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1856,6 +2235,7 @@ class CafeCategoriesData extends DataClass
           other.name == this.name &&
           other.nameNe == this.nameNe &&
           other.position == this.position &&
+          other.isActive == this.isActive &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1864,6 +2244,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
   final Value<String> name;
   final Value<String?> nameNe;
   final Value<int> position;
+  final Value<bool> isActive;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const CafeCategoriesCompanion({
@@ -1871,6 +2252,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
     this.name = const Value.absent(),
     this.nameNe = const Value.absent(),
     this.position = const Value.absent(),
+    this.isActive = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1879,6 +2261,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
     required String name,
     this.nameNe = const Value.absent(),
     required int position,
+    this.isActive = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1890,6 +2273,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
     Expression<String>? name,
     Expression<String>? nameNe,
     Expression<int>? position,
+    Expression<bool>? isActive,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -1898,6 +2282,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
       if (name != null) 'name': name,
       if (nameNe != null) 'name_ne': nameNe,
       if (position != null) 'position': position,
+      if (isActive != null) 'is_active': isActive,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1908,6 +2293,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
     Value<String>? name,
     Value<String?>? nameNe,
     Value<int>? position,
+    Value<bool>? isActive,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -1916,6 +2302,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
       name: name ?? this.name,
       nameNe: nameNe ?? this.nameNe,
       position: position ?? this.position,
+      isActive: isActive ?? this.isActive,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1936,6 +2323,9 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -1952,6 +2342,7 @@ class CafeCategoriesCompanion extends UpdateCompanion<CafeCategoriesData> {
           ..write('name: $name, ')
           ..write('nameNe: $nameNe, ')
           ..write('position: $position, ')
+          ..write('isActive: $isActive, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1992,6 +2383,61 @@ class $CafeTablesTable extends CafeTables
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _capacityMeta = const VerificationMeta(
+    'capacity',
+  );
+  @override
+  late final GeneratedColumn<int> capacity = GeneratedColumn<int>(
+    'capacity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4),
+  );
+  static const VerificationMeta _qrTokenMeta = const VerificationMeta(
+    'qrToken',
+  );
+  @override
+  late final GeneratedColumn<String> qrToken = GeneratedColumn<String>(
+    'qr_token',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _floorMeta = const VerificationMeta('floor');
+  @override
+  late final GeneratedColumn<String> floor = GeneratedColumn<String>(
+    'floor',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _assignedStaffIdMeta = const VerificationMeta(
+    'assignedStaffId',
+  );
+  @override
+  late final GeneratedColumn<String> assignedStaffId = GeneratedColumn<String>(
+    'assigned_staff_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _assignedStaffNameMeta = const VerificationMeta(
+    'assignedStaffName',
+  );
+  @override
+  late final GeneratedColumn<String> assignedStaffName =
+      GeneratedColumn<String>(
+        'assigned_staff_name',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -2004,7 +2450,17 @@ class $CafeTablesTable extends CafeTables
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, label, status, updatedAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    label,
+    status,
+    capacity,
+    qrToken,
+    floor,
+    assignedStaffId,
+    assignedStaffName,
+    updatedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2038,6 +2494,42 @@ class $CafeTablesTable extends CafeTables
     } else if (isInserting) {
       context.missing(_statusMeta);
     }
+    if (data.containsKey('capacity')) {
+      context.handle(
+        _capacityMeta,
+        capacity.isAcceptableOrUnknown(data['capacity']!, _capacityMeta),
+      );
+    }
+    if (data.containsKey('qr_token')) {
+      context.handle(
+        _qrTokenMeta,
+        qrToken.isAcceptableOrUnknown(data['qr_token']!, _qrTokenMeta),
+      );
+    }
+    if (data.containsKey('floor')) {
+      context.handle(
+        _floorMeta,
+        floor.isAcceptableOrUnknown(data['floor']!, _floorMeta),
+      );
+    }
+    if (data.containsKey('assigned_staff_id')) {
+      context.handle(
+        _assignedStaffIdMeta,
+        assignedStaffId.isAcceptableOrUnknown(
+          data['assigned_staff_id']!,
+          _assignedStaffIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('assigned_staff_name')) {
+      context.handle(
+        _assignedStaffNameMeta,
+        assignedStaffName.isAcceptableOrUnknown(
+          data['assigned_staff_name']!,
+          _assignedStaffNameMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -2067,6 +2559,26 @@ class $CafeTablesTable extends CafeTables
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      capacity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}capacity'],
+      )!,
+      qrToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}qr_token'],
+      ),
+      floor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}floor'],
+      ),
+      assignedStaffId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assigned_staff_id'],
+      ),
+      assignedStaffName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assigned_staff_name'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -2084,11 +2596,21 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
   final String id;
   final String label;
   final String status;
+  final int capacity;
+  final String? qrToken;
+  final String? floor;
+  final String? assignedStaffId;
+  final String? assignedStaffName;
   final int updatedAt;
   const CafeTablesData({
     required this.id,
     required this.label,
     required this.status,
+    required this.capacity,
+    this.qrToken,
+    this.floor,
+    this.assignedStaffId,
+    this.assignedStaffName,
     required this.updatedAt,
   });
   @override
@@ -2097,6 +2619,19 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
     map['id'] = Variable<String>(id);
     map['label'] = Variable<String>(label);
     map['status'] = Variable<String>(status);
+    map['capacity'] = Variable<int>(capacity);
+    if (!nullToAbsent || qrToken != null) {
+      map['qr_token'] = Variable<String>(qrToken);
+    }
+    if (!nullToAbsent || floor != null) {
+      map['floor'] = Variable<String>(floor);
+    }
+    if (!nullToAbsent || assignedStaffId != null) {
+      map['assigned_staff_id'] = Variable<String>(assignedStaffId);
+    }
+    if (!nullToAbsent || assignedStaffName != null) {
+      map['assigned_staff_name'] = Variable<String>(assignedStaffName);
+    }
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -2106,6 +2641,19 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
       id: Value(id),
       label: Value(label),
       status: Value(status),
+      capacity: Value(capacity),
+      qrToken: qrToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(qrToken),
+      floor: floor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(floor),
+      assignedStaffId: assignedStaffId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assignedStaffId),
+      assignedStaffName: assignedStaffName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assignedStaffName),
       updatedAt: Value(updatedAt),
     );
   }
@@ -2119,6 +2667,13 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
       id: serializer.fromJson<String>(json['id']),
       label: serializer.fromJson<String>(json['label']),
       status: serializer.fromJson<String>(json['status']),
+      capacity: serializer.fromJson<int>(json['capacity']),
+      qrToken: serializer.fromJson<String?>(json['qrToken']),
+      floor: serializer.fromJson<String?>(json['floor']),
+      assignedStaffId: serializer.fromJson<String?>(json['assignedStaffId']),
+      assignedStaffName: serializer.fromJson<String?>(
+        json['assignedStaffName'],
+      ),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -2129,6 +2684,11 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
       'id': serializer.toJson<String>(id),
       'label': serializer.toJson<String>(label),
       'status': serializer.toJson<String>(status),
+      'capacity': serializer.toJson<int>(capacity),
+      'qrToken': serializer.toJson<String?>(qrToken),
+      'floor': serializer.toJson<String?>(floor),
+      'assignedStaffId': serializer.toJson<String?>(assignedStaffId),
+      'assignedStaffName': serializer.toJson<String?>(assignedStaffName),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -2137,11 +2697,25 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
     String? id,
     String? label,
     String? status,
+    int? capacity,
+    Value<String?> qrToken = const Value.absent(),
+    Value<String?> floor = const Value.absent(),
+    Value<String?> assignedStaffId = const Value.absent(),
+    Value<String?> assignedStaffName = const Value.absent(),
     int? updatedAt,
   }) => CafeTablesData(
     id: id ?? this.id,
     label: label ?? this.label,
     status: status ?? this.status,
+    capacity: capacity ?? this.capacity,
+    qrToken: qrToken.present ? qrToken.value : this.qrToken,
+    floor: floor.present ? floor.value : this.floor,
+    assignedStaffId: assignedStaffId.present
+        ? assignedStaffId.value
+        : this.assignedStaffId,
+    assignedStaffName: assignedStaffName.present
+        ? assignedStaffName.value
+        : this.assignedStaffName,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   CafeTablesData copyWithCompanion(CafeTablesCompanion data) {
@@ -2149,6 +2723,15 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
       id: data.id.present ? data.id.value : this.id,
       label: data.label.present ? data.label.value : this.label,
       status: data.status.present ? data.status.value : this.status,
+      capacity: data.capacity.present ? data.capacity.value : this.capacity,
+      qrToken: data.qrToken.present ? data.qrToken.value : this.qrToken,
+      floor: data.floor.present ? data.floor.value : this.floor,
+      assignedStaffId: data.assignedStaffId.present
+          ? data.assignedStaffId.value
+          : this.assignedStaffId,
+      assignedStaffName: data.assignedStaffName.present
+          ? data.assignedStaffName.value
+          : this.assignedStaffName,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -2159,13 +2742,28 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
           ..write('id: $id, ')
           ..write('label: $label, ')
           ..write('status: $status, ')
+          ..write('capacity: $capacity, ')
+          ..write('qrToken: $qrToken, ')
+          ..write('floor: $floor, ')
+          ..write('assignedStaffId: $assignedStaffId, ')
+          ..write('assignedStaffName: $assignedStaffName, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, label, status, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    label,
+    status,
+    capacity,
+    qrToken,
+    floor,
+    assignedStaffId,
+    assignedStaffName,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2173,6 +2771,11 @@ class CafeTablesData extends DataClass implements Insertable<CafeTablesData> {
           other.id == this.id &&
           other.label == this.label &&
           other.status == this.status &&
+          other.capacity == this.capacity &&
+          other.qrToken == this.qrToken &&
+          other.floor == this.floor &&
+          other.assignedStaffId == this.assignedStaffId &&
+          other.assignedStaffName == this.assignedStaffName &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -2180,12 +2783,22 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
   final Value<String> id;
   final Value<String> label;
   final Value<String> status;
+  final Value<int> capacity;
+  final Value<String?> qrToken;
+  final Value<String?> floor;
+  final Value<String?> assignedStaffId;
+  final Value<String?> assignedStaffName;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const CafeTablesCompanion({
     this.id = const Value.absent(),
     this.label = const Value.absent(),
     this.status = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.qrToken = const Value.absent(),
+    this.floor = const Value.absent(),
+    this.assignedStaffId = const Value.absent(),
+    this.assignedStaffName = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2193,6 +2806,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
     required String id,
     required String label,
     required String status,
+    this.capacity = const Value.absent(),
+    this.qrToken = const Value.absent(),
+    this.floor = const Value.absent(),
+    this.assignedStaffId = const Value.absent(),
+    this.assignedStaffName = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2203,6 +2821,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
     Expression<String>? id,
     Expression<String>? label,
     Expression<String>? status,
+    Expression<int>? capacity,
+    Expression<String>? qrToken,
+    Expression<String>? floor,
+    Expression<String>? assignedStaffId,
+    Expression<String>? assignedStaffName,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -2210,6 +2833,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
       if (id != null) 'id': id,
       if (label != null) 'label': label,
       if (status != null) 'status': status,
+      if (capacity != null) 'capacity': capacity,
+      if (qrToken != null) 'qr_token': qrToken,
+      if (floor != null) 'floor': floor,
+      if (assignedStaffId != null) 'assigned_staff_id': assignedStaffId,
+      if (assignedStaffName != null) 'assigned_staff_name': assignedStaffName,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2219,6 +2847,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
     Value<String>? id,
     Value<String>? label,
     Value<String>? status,
+    Value<int>? capacity,
+    Value<String?>? qrToken,
+    Value<String?>? floor,
+    Value<String?>? assignedStaffId,
+    Value<String?>? assignedStaffName,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -2226,6 +2859,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
       id: id ?? this.id,
       label: label ?? this.label,
       status: status ?? this.status,
+      capacity: capacity ?? this.capacity,
+      qrToken: qrToken ?? this.qrToken,
+      floor: floor ?? this.floor,
+      assignedStaffId: assignedStaffId ?? this.assignedStaffId,
+      assignedStaffName: assignedStaffName ?? this.assignedStaffName,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -2243,6 +2881,21 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (capacity.present) {
+      map['capacity'] = Variable<int>(capacity.value);
+    }
+    if (qrToken.present) {
+      map['qr_token'] = Variable<String>(qrToken.value);
+    }
+    if (floor.present) {
+      map['floor'] = Variable<String>(floor.value);
+    }
+    if (assignedStaffId.present) {
+      map['assigned_staff_id'] = Variable<String>(assignedStaffId.value);
+    }
+    if (assignedStaffName.present) {
+      map['assigned_staff_name'] = Variable<String>(assignedStaffName.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -2258,6 +2911,11 @@ class CafeTablesCompanion extends UpdateCompanion<CafeTablesData> {
           ..write('id: $id, ')
           ..write('label: $label, ')
           ..write('status: $status, ')
+          ..write('capacity: $capacity, ')
+          ..write('qrToken: $qrToken, ')
+          ..write('floor: $floor, ')
+          ..write('assignedStaffId: $assignedStaffId, ')
+          ..write('assignedStaffName: $assignedStaffName, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2320,6 +2978,102 @@ class $CafeSettingsTable extends CafeSettings
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Decimal?>($CafeSettingsTable.$convertertaxPercentn);
+  static const VerificationMeta _cafeNameNeMeta = const VerificationMeta(
+    'cafeNameNe',
+  );
+  @override
+  late final GeneratedColumn<String> cafeNameNe = GeneratedColumn<String>(
+    'cafe_name_ne',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addressMeta = const VerificationMeta(
+    'address',
+  );
+  @override
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+    'address',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
+  @override
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _panNumberMeta = const VerificationMeta(
+    'panNumber',
+  );
+  @override
+  late final GeneratedColumn<String> panNumber = GeneratedColumn<String>(
+    'pan_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _logoUrlMeta = const VerificationMeta(
+    'logoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> logoUrl = GeneratedColumn<String>(
+    'logo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receiptFooterEnMeta = const VerificationMeta(
+    'receiptFooterEn',
+  );
+  @override
+  late final GeneratedColumn<String> receiptFooterEn = GeneratedColumn<String>(
+    'receipt_footer_en',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receiptFooterNeMeta = const VerificationMeta(
+    'receiptFooterNe',
+  );
+  @override
+  late final GeneratedColumn<String> receiptFooterNe = GeneratedColumn<String>(
+    'receipt_footer_ne',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timezoneMeta = const VerificationMeta(
+    'timezone',
+  );
+  @override
+  late final GeneratedColumn<String> timezone = GeneratedColumn<String>(
+    'timezone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Asia/Kathmandu'),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -2338,6 +3092,15 @@ class $CafeSettingsTable extends CafeSettings
     currency,
     serviceChargePercent,
     taxPercent,
+    cafeNameNe,
+    address,
+    phone,
+    email,
+    panNumber,
+    logoUrl,
+    receiptFooterEn,
+    receiptFooterNe,
+    timezone,
     updatedAt,
   ];
   @override
@@ -2372,6 +3135,69 @@ class $CafeSettingsTable extends CafeSettings
       );
     } else if (isInserting) {
       context.missing(_currencyMeta);
+    }
+    if (data.containsKey('cafe_name_ne')) {
+      context.handle(
+        _cafeNameNeMeta,
+        cafeNameNe.isAcceptableOrUnknown(
+          data['cafe_name_ne']!,
+          _cafeNameNeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('address')) {
+      context.handle(
+        _addressMeta,
+        address.isAcceptableOrUnknown(data['address']!, _addressMeta),
+      );
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+        _phoneMeta,
+        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
+      );
+    }
+    if (data.containsKey('email')) {
+      context.handle(
+        _emailMeta,
+        email.isAcceptableOrUnknown(data['email']!, _emailMeta),
+      );
+    }
+    if (data.containsKey('pan_number')) {
+      context.handle(
+        _panNumberMeta,
+        panNumber.isAcceptableOrUnknown(data['pan_number']!, _panNumberMeta),
+      );
+    }
+    if (data.containsKey('logo_url')) {
+      context.handle(
+        _logoUrlMeta,
+        logoUrl.isAcceptableOrUnknown(data['logo_url']!, _logoUrlMeta),
+      );
+    }
+    if (data.containsKey('receipt_footer_en')) {
+      context.handle(
+        _receiptFooterEnMeta,
+        receiptFooterEn.isAcceptableOrUnknown(
+          data['receipt_footer_en']!,
+          _receiptFooterEnMeta,
+        ),
+      );
+    }
+    if (data.containsKey('receipt_footer_ne')) {
+      context.handle(
+        _receiptFooterNeMeta,
+        receiptFooterNe.isAcceptableOrUnknown(
+          data['receipt_footer_ne']!,
+          _receiptFooterNeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('timezone')) {
+      context.handle(
+        _timezoneMeta,
+        timezone.isAcceptableOrUnknown(data['timezone']!, _timezoneMeta),
+      );
     }
     if (data.containsKey('updated_at')) {
       context.handle(
@@ -2415,6 +3241,42 @@ class $CafeSettingsTable extends CafeSettings
           data['${effectivePrefix}tax_percent'],
         ),
       ),
+      cafeNameNe: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cafe_name_ne'],
+      ),
+      address: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}address'],
+      ),
+      phone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phone'],
+      ),
+      email: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}email'],
+      ),
+      panNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pan_number'],
+      ),
+      logoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logo_url'],
+      ),
+      receiptFooterEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_footer_en'],
+      ),
+      receiptFooterNe: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_footer_ne'],
+      ),
+      timezone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}timezone'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -2444,6 +3306,15 @@ class CafeSettingsData extends DataClass
   final String currency;
   final Decimal? serviceChargePercent;
   final Decimal? taxPercent;
+  final String? cafeNameNe;
+  final String? address;
+  final String? phone;
+  final String? email;
+  final String? panNumber;
+  final String? logoUrl;
+  final String? receiptFooterEn;
+  final String? receiptFooterNe;
+  final String timezone;
   final int updatedAt;
   const CafeSettingsData({
     required this.id,
@@ -2451,6 +3322,15 @@ class CafeSettingsData extends DataClass
     required this.currency,
     this.serviceChargePercent,
     this.taxPercent,
+    this.cafeNameNe,
+    this.address,
+    this.phone,
+    this.email,
+    this.panNumber,
+    this.logoUrl,
+    this.receiptFooterEn,
+    this.receiptFooterNe,
+    required this.timezone,
     required this.updatedAt,
   });
   @override
@@ -2471,6 +3351,31 @@ class CafeSettingsData extends DataClass
         $CafeSettingsTable.$convertertaxPercentn.toSql(taxPercent),
       );
     }
+    if (!nullToAbsent || cafeNameNe != null) {
+      map['cafe_name_ne'] = Variable<String>(cafeNameNe);
+    }
+    if (!nullToAbsent || address != null) {
+      map['address'] = Variable<String>(address);
+    }
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
+    if (!nullToAbsent || email != null) {
+      map['email'] = Variable<String>(email);
+    }
+    if (!nullToAbsent || panNumber != null) {
+      map['pan_number'] = Variable<String>(panNumber);
+    }
+    if (!nullToAbsent || logoUrl != null) {
+      map['logo_url'] = Variable<String>(logoUrl);
+    }
+    if (!nullToAbsent || receiptFooterEn != null) {
+      map['receipt_footer_en'] = Variable<String>(receiptFooterEn);
+    }
+    if (!nullToAbsent || receiptFooterNe != null) {
+      map['receipt_footer_ne'] = Variable<String>(receiptFooterNe);
+    }
+    map['timezone'] = Variable<String>(timezone);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -2486,6 +3391,31 @@ class CafeSettingsData extends DataClass
       taxPercent: taxPercent == null && nullToAbsent
           ? const Value.absent()
           : Value(taxPercent),
+      cafeNameNe: cafeNameNe == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cafeNameNe),
+      address: address == null && nullToAbsent
+          ? const Value.absent()
+          : Value(address),
+      phone: phone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phone),
+      email: email == null && nullToAbsent
+          ? const Value.absent()
+          : Value(email),
+      panNumber: panNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(panNumber),
+      logoUrl: logoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(logoUrl),
+      receiptFooterEn: receiptFooterEn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptFooterEn),
+      receiptFooterNe: receiptFooterNe == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptFooterNe),
+      timezone: Value(timezone),
       updatedAt: Value(updatedAt),
     );
   }
@@ -2503,6 +3433,15 @@ class CafeSettingsData extends DataClass
         json['serviceChargePercent'],
       ),
       taxPercent: serializer.fromJson<Decimal?>(json['taxPercent']),
+      cafeNameNe: serializer.fromJson<String?>(json['cafeNameNe']),
+      address: serializer.fromJson<String?>(json['address']),
+      phone: serializer.fromJson<String?>(json['phone']),
+      email: serializer.fromJson<String?>(json['email']),
+      panNumber: serializer.fromJson<String?>(json['panNumber']),
+      logoUrl: serializer.fromJson<String?>(json['logoUrl']),
+      receiptFooterEn: serializer.fromJson<String?>(json['receiptFooterEn']),
+      receiptFooterNe: serializer.fromJson<String?>(json['receiptFooterNe']),
+      timezone: serializer.fromJson<String>(json['timezone']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -2515,6 +3454,15 @@ class CafeSettingsData extends DataClass
       'currency': serializer.toJson<String>(currency),
       'serviceChargePercent': serializer.toJson<Decimal?>(serviceChargePercent),
       'taxPercent': serializer.toJson<Decimal?>(taxPercent),
+      'cafeNameNe': serializer.toJson<String?>(cafeNameNe),
+      'address': serializer.toJson<String?>(address),
+      'phone': serializer.toJson<String?>(phone),
+      'email': serializer.toJson<String?>(email),
+      'panNumber': serializer.toJson<String?>(panNumber),
+      'logoUrl': serializer.toJson<String?>(logoUrl),
+      'receiptFooterEn': serializer.toJson<String?>(receiptFooterEn),
+      'receiptFooterNe': serializer.toJson<String?>(receiptFooterNe),
+      'timezone': serializer.toJson<String>(timezone),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -2525,6 +3473,15 @@ class CafeSettingsData extends DataClass
     String? currency,
     Value<Decimal?> serviceChargePercent = const Value.absent(),
     Value<Decimal?> taxPercent = const Value.absent(),
+    Value<String?> cafeNameNe = const Value.absent(),
+    Value<String?> address = const Value.absent(),
+    Value<String?> phone = const Value.absent(),
+    Value<String?> email = const Value.absent(),
+    Value<String?> panNumber = const Value.absent(),
+    Value<String?> logoUrl = const Value.absent(),
+    Value<String?> receiptFooterEn = const Value.absent(),
+    Value<String?> receiptFooterNe = const Value.absent(),
+    String? timezone,
     int? updatedAt,
   }) => CafeSettingsData(
     id: id ?? this.id,
@@ -2534,6 +3491,19 @@ class CafeSettingsData extends DataClass
         ? serviceChargePercent.value
         : this.serviceChargePercent,
     taxPercent: taxPercent.present ? taxPercent.value : this.taxPercent,
+    cafeNameNe: cafeNameNe.present ? cafeNameNe.value : this.cafeNameNe,
+    address: address.present ? address.value : this.address,
+    phone: phone.present ? phone.value : this.phone,
+    email: email.present ? email.value : this.email,
+    panNumber: panNumber.present ? panNumber.value : this.panNumber,
+    logoUrl: logoUrl.present ? logoUrl.value : this.logoUrl,
+    receiptFooterEn: receiptFooterEn.present
+        ? receiptFooterEn.value
+        : this.receiptFooterEn,
+    receiptFooterNe: receiptFooterNe.present
+        ? receiptFooterNe.value
+        : this.receiptFooterNe,
+    timezone: timezone ?? this.timezone,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   CafeSettingsData copyWithCompanion(CafeSettingsCompanion data) {
@@ -2547,6 +3517,21 @@ class CafeSettingsData extends DataClass
       taxPercent: data.taxPercent.present
           ? data.taxPercent.value
           : this.taxPercent,
+      cafeNameNe: data.cafeNameNe.present
+          ? data.cafeNameNe.value
+          : this.cafeNameNe,
+      address: data.address.present ? data.address.value : this.address,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      email: data.email.present ? data.email.value : this.email,
+      panNumber: data.panNumber.present ? data.panNumber.value : this.panNumber,
+      logoUrl: data.logoUrl.present ? data.logoUrl.value : this.logoUrl,
+      receiptFooterEn: data.receiptFooterEn.present
+          ? data.receiptFooterEn.value
+          : this.receiptFooterEn,
+      receiptFooterNe: data.receiptFooterNe.present
+          ? data.receiptFooterNe.value
+          : this.receiptFooterNe,
+      timezone: data.timezone.present ? data.timezone.value : this.timezone,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -2559,6 +3544,15 @@ class CafeSettingsData extends DataClass
           ..write('currency: $currency, ')
           ..write('serviceChargePercent: $serviceChargePercent, ')
           ..write('taxPercent: $taxPercent, ')
+          ..write('cafeNameNe: $cafeNameNe, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('panNumber: $panNumber, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('receiptFooterEn: $receiptFooterEn, ')
+          ..write('receiptFooterNe: $receiptFooterNe, ')
+          ..write('timezone: $timezone, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -2571,6 +3565,15 @@ class CafeSettingsData extends DataClass
     currency,
     serviceChargePercent,
     taxPercent,
+    cafeNameNe,
+    address,
+    phone,
+    email,
+    panNumber,
+    logoUrl,
+    receiptFooterEn,
+    receiptFooterNe,
+    timezone,
     updatedAt,
   );
   @override
@@ -2582,6 +3585,15 @@ class CafeSettingsData extends DataClass
           other.currency == this.currency &&
           other.serviceChargePercent == this.serviceChargePercent &&
           other.taxPercent == this.taxPercent &&
+          other.cafeNameNe == this.cafeNameNe &&
+          other.address == this.address &&
+          other.phone == this.phone &&
+          other.email == this.email &&
+          other.panNumber == this.panNumber &&
+          other.logoUrl == this.logoUrl &&
+          other.receiptFooterEn == this.receiptFooterEn &&
+          other.receiptFooterNe == this.receiptFooterNe &&
+          other.timezone == this.timezone &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -2591,6 +3603,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
   final Value<String> currency;
   final Value<Decimal?> serviceChargePercent;
   final Value<Decimal?> taxPercent;
+  final Value<String?> cafeNameNe;
+  final Value<String?> address;
+  final Value<String?> phone;
+  final Value<String?> email;
+  final Value<String?> panNumber;
+  final Value<String?> logoUrl;
+  final Value<String?> receiptFooterEn;
+  final Value<String?> receiptFooterNe;
+  final Value<String> timezone;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const CafeSettingsCompanion({
@@ -2599,6 +3620,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
     this.currency = const Value.absent(),
     this.serviceChargePercent = const Value.absent(),
     this.taxPercent = const Value.absent(),
+    this.cafeNameNe = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    this.panNumber = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.receiptFooterEn = const Value.absent(),
+    this.receiptFooterNe = const Value.absent(),
+    this.timezone = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2608,6 +3638,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
     required String currency,
     this.serviceChargePercent = const Value.absent(),
     this.taxPercent = const Value.absent(),
+    this.cafeNameNe = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    this.panNumber = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.receiptFooterEn = const Value.absent(),
+    this.receiptFooterNe = const Value.absent(),
+    this.timezone = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2620,6 +3659,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
     Expression<String>? currency,
     Expression<String>? serviceChargePercent,
     Expression<String>? taxPercent,
+    Expression<String>? cafeNameNe,
+    Expression<String>? address,
+    Expression<String>? phone,
+    Expression<String>? email,
+    Expression<String>? panNumber,
+    Expression<String>? logoUrl,
+    Expression<String>? receiptFooterEn,
+    Expression<String>? receiptFooterNe,
+    Expression<String>? timezone,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -2630,6 +3678,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
       if (serviceChargePercent != null)
         'service_charge_percent': serviceChargePercent,
       if (taxPercent != null) 'tax_percent': taxPercent,
+      if (cafeNameNe != null) 'cafe_name_ne': cafeNameNe,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      if (email != null) 'email': email,
+      if (panNumber != null) 'pan_number': panNumber,
+      if (logoUrl != null) 'logo_url': logoUrl,
+      if (receiptFooterEn != null) 'receipt_footer_en': receiptFooterEn,
+      if (receiptFooterNe != null) 'receipt_footer_ne': receiptFooterNe,
+      if (timezone != null) 'timezone': timezone,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2641,6 +3698,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
     Value<String>? currency,
     Value<Decimal?>? serviceChargePercent,
     Value<Decimal?>? taxPercent,
+    Value<String?>? cafeNameNe,
+    Value<String?>? address,
+    Value<String?>? phone,
+    Value<String?>? email,
+    Value<String?>? panNumber,
+    Value<String?>? logoUrl,
+    Value<String?>? receiptFooterEn,
+    Value<String?>? receiptFooterNe,
+    Value<String>? timezone,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -2650,6 +3716,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
       currency: currency ?? this.currency,
       serviceChargePercent: serviceChargePercent ?? this.serviceChargePercent,
       taxPercent: taxPercent ?? this.taxPercent,
+      cafeNameNe: cafeNameNe ?? this.cafeNameNe,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      panNumber: panNumber ?? this.panNumber,
+      logoUrl: logoUrl ?? this.logoUrl,
+      receiptFooterEn: receiptFooterEn ?? this.receiptFooterEn,
+      receiptFooterNe: receiptFooterNe ?? this.receiptFooterNe,
+      timezone: timezone ?? this.timezone,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -2679,6 +3754,33 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
         $CafeSettingsTable.$convertertaxPercentn.toSql(taxPercent.value),
       );
     }
+    if (cafeNameNe.present) {
+      map['cafe_name_ne'] = Variable<String>(cafeNameNe.value);
+    }
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
+    }
+    if (panNumber.present) {
+      map['pan_number'] = Variable<String>(panNumber.value);
+    }
+    if (logoUrl.present) {
+      map['logo_url'] = Variable<String>(logoUrl.value);
+    }
+    if (receiptFooterEn.present) {
+      map['receipt_footer_en'] = Variable<String>(receiptFooterEn.value);
+    }
+    if (receiptFooterNe.present) {
+      map['receipt_footer_ne'] = Variable<String>(receiptFooterNe.value);
+    }
+    if (timezone.present) {
+      map['timezone'] = Variable<String>(timezone.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -2696,6 +3798,15 @@ class CafeSettingsCompanion extends UpdateCompanion<CafeSettingsData> {
           ..write('currency: $currency, ')
           ..write('serviceChargePercent: $serviceChargePercent, ')
           ..write('taxPercent: $taxPercent, ')
+          ..write('cafeNameNe: $cafeNameNe, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('panNumber: $panNumber, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('receiptFooterEn: $receiptFooterEn, ')
+          ..write('receiptFooterNe: $receiptFooterNe, ')
+          ..write('timezone: $timezone, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2777,6 +3888,36 @@ class $CustomersTable extends Customers
         requiredDuringInsert: false,
         defaultValue: const Constant('0'),
       ).withConverter<Decimal>($CustomersTable.$converterlifetimeSpend);
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> khataBalance =
+      GeneratedColumn<String>(
+        'khata_balance',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('0'),
+      ).withConverter<Decimal>($CustomersTable.$converterkhataBalance);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _crmNoteMeta = const VerificationMeta(
+    'crmNote',
+  );
+  @override
+  late final GeneratedColumn<String> crmNote = GeneratedColumn<String>(
+    'crm_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -2797,6 +3938,9 @@ class $CustomersTable extends Customers
     points,
     totalVisits,
     lifetimeSpend,
+    khataBalance,
+    userId,
+    crmNote,
     updatedAt,
   ];
   @override
@@ -2851,6 +3995,18 @@ class $CustomersTable extends Customers
         ),
       );
     }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('crm_note')) {
+      context.handle(
+        _crmNoteMeta,
+        crmNote.isAcceptableOrUnknown(data['crm_note']!, _crmNoteMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -2898,6 +4054,20 @@ class $CustomersTable extends Customers
           data['${effectivePrefix}lifetime_spend'],
         )!,
       ),
+      khataBalance: $CustomersTable.$converterkhataBalance.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}khata_balance'],
+        )!,
+      ),
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
+      crmNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}crm_note'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -2912,6 +4082,8 @@ class $CustomersTable extends Customers
 
   static TypeConverter<Decimal, String> $converterlifetimeSpend =
       const DecimalConverter();
+  static TypeConverter<Decimal, String> $converterkhataBalance =
+      const DecimalConverter();
 }
 
 class CustomersData extends DataClass implements Insertable<CustomersData> {
@@ -2922,6 +4094,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
   final int points;
   final int totalVisits;
   final Decimal lifetimeSpend;
+  final Decimal khataBalance;
+  final String? userId;
+  final String? crmNote;
   final int updatedAt;
   const CustomersData({
     required this.id,
@@ -2931,6 +4106,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
     required this.points,
     required this.totalVisits,
     required this.lifetimeSpend,
+    required this.khataBalance,
+    this.userId,
+    this.crmNote,
     required this.updatedAt,
   });
   @override
@@ -2951,6 +4129,17 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
         $CustomersTable.$converterlifetimeSpend.toSql(lifetimeSpend),
       );
     }
+    {
+      map['khata_balance'] = Variable<String>(
+        $CustomersTable.$converterkhataBalance.toSql(khataBalance),
+      );
+    }
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
+    if (!nullToAbsent || crmNote != null) {
+      map['crm_note'] = Variable<String>(crmNote);
+    }
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -2966,6 +4155,13 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
       points: Value(points),
       totalVisits: Value(totalVisits),
       lifetimeSpend: Value(lifetimeSpend),
+      khataBalance: Value(khataBalance),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
+      crmNote: crmNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(crmNote),
       updatedAt: Value(updatedAt),
     );
   }
@@ -2983,6 +4179,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
       points: serializer.fromJson<int>(json['points']),
       totalVisits: serializer.fromJson<int>(json['totalVisits']),
       lifetimeSpend: serializer.fromJson<Decimal>(json['lifetimeSpend']),
+      khataBalance: serializer.fromJson<Decimal>(json['khataBalance']),
+      userId: serializer.fromJson<String?>(json['userId']),
+      crmNote: serializer.fromJson<String?>(json['crmNote']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -2997,6 +4196,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
       'points': serializer.toJson<int>(points),
       'totalVisits': serializer.toJson<int>(totalVisits),
       'lifetimeSpend': serializer.toJson<Decimal>(lifetimeSpend),
+      'khataBalance': serializer.toJson<Decimal>(khataBalance),
+      'userId': serializer.toJson<String?>(userId),
+      'crmNote': serializer.toJson<String?>(crmNote),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -3009,6 +4211,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
     int? points,
     int? totalVisits,
     Decimal? lifetimeSpend,
+    Decimal? khataBalance,
+    Value<String?> userId = const Value.absent(),
+    Value<String?> crmNote = const Value.absent(),
     int? updatedAt,
   }) => CustomersData(
     id: id ?? this.id,
@@ -3018,6 +4223,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
     points: points ?? this.points,
     totalVisits: totalVisits ?? this.totalVisits,
     lifetimeSpend: lifetimeSpend ?? this.lifetimeSpend,
+    khataBalance: khataBalance ?? this.khataBalance,
+    userId: userId.present ? userId.value : this.userId,
+    crmNote: crmNote.present ? crmNote.value : this.crmNote,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   CustomersData copyWithCompanion(CustomersCompanion data) {
@@ -3033,6 +4241,11 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
       lifetimeSpend: data.lifetimeSpend.present
           ? data.lifetimeSpend.value
           : this.lifetimeSpend,
+      khataBalance: data.khataBalance.present
+          ? data.khataBalance.value
+          : this.khataBalance,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      crmNote: data.crmNote.present ? data.crmNote.value : this.crmNote,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -3047,6 +4260,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
           ..write('points: $points, ')
           ..write('totalVisits: $totalVisits, ')
           ..write('lifetimeSpend: $lifetimeSpend, ')
+          ..write('khataBalance: $khataBalance, ')
+          ..write('userId: $userId, ')
+          ..write('crmNote: $crmNote, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -3061,6 +4277,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
     points,
     totalVisits,
     lifetimeSpend,
+    khataBalance,
+    userId,
+    crmNote,
     updatedAt,
   );
   @override
@@ -3074,6 +4293,9 @@ class CustomersData extends DataClass implements Insertable<CustomersData> {
           other.points == this.points &&
           other.totalVisits == this.totalVisits &&
           other.lifetimeSpend == this.lifetimeSpend &&
+          other.khataBalance == this.khataBalance &&
+          other.userId == this.userId &&
+          other.crmNote == this.crmNote &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -3085,6 +4307,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
   final Value<int> points;
   final Value<int> totalVisits;
   final Value<Decimal> lifetimeSpend;
+  final Value<Decimal> khataBalance;
+  final Value<String?> userId;
+  final Value<String?> crmNote;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const CustomersCompanion({
@@ -3095,6 +4320,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
     this.points = const Value.absent(),
     this.totalVisits = const Value.absent(),
     this.lifetimeSpend = const Value.absent(),
+    this.khataBalance = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.crmNote = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -3106,6 +4334,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
     this.points = const Value.absent(),
     this.totalVisits = const Value.absent(),
     this.lifetimeSpend = const Value.absent(),
+    this.khataBalance = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.crmNote = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -3119,6 +4350,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
     Expression<int>? points,
     Expression<int>? totalVisits,
     Expression<String>? lifetimeSpend,
+    Expression<String>? khataBalance,
+    Expression<String>? userId,
+    Expression<String>? crmNote,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -3130,6 +4364,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
       if (points != null) 'points': points,
       if (totalVisits != null) 'total_visits': totalVisits,
       if (lifetimeSpend != null) 'lifetime_spend': lifetimeSpend,
+      if (khataBalance != null) 'khata_balance': khataBalance,
+      if (userId != null) 'user_id': userId,
+      if (crmNote != null) 'crm_note': crmNote,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -3143,6 +4380,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
     Value<int>? points,
     Value<int>? totalVisits,
     Value<Decimal>? lifetimeSpend,
+    Value<Decimal>? khataBalance,
+    Value<String?>? userId,
+    Value<String?>? crmNote,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -3154,6 +4394,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
       points: points ?? this.points,
       totalVisits: totalVisits ?? this.totalVisits,
       lifetimeSpend: lifetimeSpend ?? this.lifetimeSpend,
+      khataBalance: khataBalance ?? this.khataBalance,
+      userId: userId ?? this.userId,
+      crmNote: crmNote ?? this.crmNote,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -3185,6 +4428,17 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
         $CustomersTable.$converterlifetimeSpend.toSql(lifetimeSpend.value),
       );
     }
+    if (khataBalance.present) {
+      map['khata_balance'] = Variable<String>(
+        $CustomersTable.$converterkhataBalance.toSql(khataBalance.value),
+      );
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (crmNote.present) {
+      map['crm_note'] = Variable<String>(crmNote.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -3204,6 +4458,9 @@ class CustomersCompanion extends UpdateCompanion<CustomersData> {
           ..write('points: $points, ')
           ..write('totalVisits: $totalVisits, ')
           ..write('lifetimeSpend: $lifetimeSpend, ')
+          ..write('khataBalance: $khataBalance, ')
+          ..write('userId: $userId, ')
+          ..write('crmNote: $crmNote, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3742,6 +4999,12 @@ typedef $$MenuItemsTableCreateCompanionBuilder =
       required Decimal price,
       Value<String?> imageUrl,
       required bool isAvailable,
+      Value<bool> isFeatured,
+      Value<bool> isTodaysSpecial,
+      Value<String?> specialNote,
+      Value<String?> specialDiscountType,
+      Value<Decimal?> specialDiscountValue,
+      Value<int> preparationTimeMins,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -3756,6 +5019,12 @@ typedef $$MenuItemsTableUpdateCompanionBuilder =
       Value<Decimal> price,
       Value<String?> imageUrl,
       Value<bool> isAvailable,
+      Value<bool> isFeatured,
+      Value<bool> isTodaysSpecial,
+      Value<String?> specialNote,
+      Value<String?> specialDiscountType,
+      Value<Decimal?> specialDiscountValue,
+      Value<int> preparationTimeMins,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -3812,6 +5081,37 @@ class $$MenuItemsTableFilterComposer
 
   ColumnFilters<bool> get isAvailable => $composableBuilder(
     column: $table.isAvailable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFeatured => $composableBuilder(
+    column: $table.isFeatured,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isTodaysSpecial => $composableBuilder(
+    column: $table.isTodaysSpecial,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get specialNote => $composableBuilder(
+    column: $table.specialNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get specialDiscountType => $composableBuilder(
+    column: $table.specialDiscountType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String>
+  get specialDiscountValue => $composableBuilder(
+    column: $table.specialDiscountValue,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get preparationTimeMins => $composableBuilder(
+    column: $table.preparationTimeMins,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3875,6 +5175,36 @@ class $$MenuItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isFeatured => $composableBuilder(
+    column: $table.isFeatured,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isTodaysSpecial => $composableBuilder(
+    column: $table.isTodaysSpecial,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get specialNote => $composableBuilder(
+    column: $table.specialNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get specialDiscountType => $composableBuilder(
+    column: $table.specialDiscountType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get specialDiscountValue => $composableBuilder(
+    column: $table.specialDiscountValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get preparationTimeMins => $composableBuilder(
+    column: $table.preparationTimeMins,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -3925,6 +5255,37 @@ class $$MenuItemsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get isFeatured => $composableBuilder(
+    column: $table.isFeatured,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isTodaysSpecial => $composableBuilder(
+    column: $table.isTodaysSpecial,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get specialNote => $composableBuilder(
+    column: $table.specialNote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get specialDiscountType => $composableBuilder(
+    column: $table.specialDiscountType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get specialDiscountValue =>
+      $composableBuilder(
+        column: $table.specialDiscountValue,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get preparationTimeMins => $composableBuilder(
+    column: $table.preparationTimeMins,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -3969,6 +5330,12 @@ class $$MenuItemsTableTableManager
                 Value<Decimal> price = const Value.absent(),
                 Value<String?> imageUrl = const Value.absent(),
                 Value<bool> isAvailable = const Value.absent(),
+                Value<bool> isFeatured = const Value.absent(),
+                Value<bool> isTodaysSpecial = const Value.absent(),
+                Value<String?> specialNote = const Value.absent(),
+                Value<String?> specialDiscountType = const Value.absent(),
+                Value<Decimal?> specialDiscountValue = const Value.absent(),
+                Value<int> preparationTimeMins = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MenuItemsCompanion(
@@ -3981,6 +5348,12 @@ class $$MenuItemsTableTableManager
                 price: price,
                 imageUrl: imageUrl,
                 isAvailable: isAvailable,
+                isFeatured: isFeatured,
+                isTodaysSpecial: isTodaysSpecial,
+                specialNote: specialNote,
+                specialDiscountType: specialDiscountType,
+                specialDiscountValue: specialDiscountValue,
+                preparationTimeMins: preparationTimeMins,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -3995,6 +5368,12 @@ class $$MenuItemsTableTableManager
                 required Decimal price,
                 Value<String?> imageUrl = const Value.absent(),
                 required bool isAvailable,
+                Value<bool> isFeatured = const Value.absent(),
+                Value<bool> isTodaysSpecial = const Value.absent(),
+                Value<String?> specialNote = const Value.absent(),
+                Value<String?> specialDiscountType = const Value.absent(),
+                Value<Decimal?> specialDiscountValue = const Value.absent(),
+                Value<int> preparationTimeMins = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => MenuItemsCompanion.insert(
@@ -4007,6 +5386,12 @@ class $$MenuItemsTableTableManager
                 price: price,
                 imageUrl: imageUrl,
                 isAvailable: isAvailable,
+                isFeatured: isFeatured,
+                isTodaysSpecial: isTodaysSpecial,
+                specialNote: specialNote,
+                specialDiscountType: specialDiscountType,
+                specialDiscountValue: specialDiscountValue,
+                preparationTimeMins: preparationTimeMins,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4041,6 +5426,7 @@ typedef $$CafeCategoriesTableCreateCompanionBuilder =
       required String name,
       Value<String?> nameNe,
       required int position,
+      Value<bool> isActive,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -4050,6 +5436,7 @@ typedef $$CafeCategoriesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> nameNe,
       Value<int> position,
+      Value<bool> isActive,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -4080,6 +5467,11 @@ class $$CafeCategoriesTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
     column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4118,6 +5510,11 @@ class $$CafeCategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4144,6 +5541,9 @@ class $$CafeCategoriesTableAnnotationComposer
 
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -4190,6 +5590,7 @@ class $$CafeCategoriesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> nameNe = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CafeCategoriesCompanion(
@@ -4197,6 +5598,7 @@ class $$CafeCategoriesTableTableManager
                 name: name,
                 nameNe: nameNe,
                 position: position,
+                isActive: isActive,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4206,6 +5608,7 @@ class $$CafeCategoriesTableTableManager
                 required String name,
                 Value<String?> nameNe = const Value.absent(),
                 required int position,
+                Value<bool> isActive = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => CafeCategoriesCompanion.insert(
@@ -4213,6 +5616,7 @@ class $$CafeCategoriesTableTableManager
                 name: name,
                 nameNe: nameNe,
                 position: position,
+                isActive: isActive,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4250,6 +5654,11 @@ typedef $$CafeTablesTableCreateCompanionBuilder =
       required String id,
       required String label,
       required String status,
+      Value<int> capacity,
+      Value<String?> qrToken,
+      Value<String?> floor,
+      Value<String?> assignedStaffId,
+      Value<String?> assignedStaffName,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -4258,6 +5667,11 @@ typedef $$CafeTablesTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> label,
       Value<String> status,
+      Value<int> capacity,
+      Value<String?> qrToken,
+      Value<String?> floor,
+      Value<String?> assignedStaffId,
+      Value<String?> assignedStaffName,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -4283,6 +5697,31 @@ class $$CafeTablesTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get qrToken => $composableBuilder(
+    column: $table.qrToken,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get floor => $composableBuilder(
+    column: $table.floor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assignedStaffId => $composableBuilder(
+    column: $table.assignedStaffId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assignedStaffName => $composableBuilder(
+    column: $table.assignedStaffName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4316,6 +5755,31 @@ class $$CafeTablesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get qrToken => $composableBuilder(
+    column: $table.qrToken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get floor => $composableBuilder(
+    column: $table.floor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assignedStaffId => $composableBuilder(
+    column: $table.assignedStaffId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assignedStaffName => $composableBuilder(
+    column: $table.assignedStaffName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4339,6 +5803,25 @@ class $$CafeTablesTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get capacity =>
+      $composableBuilder(column: $table.capacity, builder: (column) => column);
+
+  GeneratedColumn<String> get qrToken =>
+      $composableBuilder(column: $table.qrToken, builder: (column) => column);
+
+  GeneratedColumn<String> get floor =>
+      $composableBuilder(column: $table.floor, builder: (column) => column);
+
+  GeneratedColumn<String> get assignedStaffId => $composableBuilder(
+    column: $table.assignedStaffId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get assignedStaffName => $composableBuilder(
+    column: $table.assignedStaffName,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -4382,12 +5865,22 @@ class $$CafeTablesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> label = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<int> capacity = const Value.absent(),
+                Value<String?> qrToken = const Value.absent(),
+                Value<String?> floor = const Value.absent(),
+                Value<String?> assignedStaffId = const Value.absent(),
+                Value<String?> assignedStaffName = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CafeTablesCompanion(
                 id: id,
                 label: label,
                 status: status,
+                capacity: capacity,
+                qrToken: qrToken,
+                floor: floor,
+                assignedStaffId: assignedStaffId,
+                assignedStaffName: assignedStaffName,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4396,12 +5889,22 @@ class $$CafeTablesTableTableManager
                 required String id,
                 required String label,
                 required String status,
+                Value<int> capacity = const Value.absent(),
+                Value<String?> qrToken = const Value.absent(),
+                Value<String?> floor = const Value.absent(),
+                Value<String?> assignedStaffId = const Value.absent(),
+                Value<String?> assignedStaffName = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => CafeTablesCompanion.insert(
                 id: id,
                 label: label,
                 status: status,
+                capacity: capacity,
+                qrToken: qrToken,
+                floor: floor,
+                assignedStaffId: assignedStaffId,
+                assignedStaffName: assignedStaffName,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4437,6 +5940,15 @@ typedef $$CafeSettingsTableCreateCompanionBuilder =
       required String currency,
       Value<Decimal?> serviceChargePercent,
       Value<Decimal?> taxPercent,
+      Value<String?> cafeNameNe,
+      Value<String?> address,
+      Value<String?> phone,
+      Value<String?> email,
+      Value<String?> panNumber,
+      Value<String?> logoUrl,
+      Value<String?> receiptFooterEn,
+      Value<String?> receiptFooterNe,
+      Value<String> timezone,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -4447,6 +5959,15 @@ typedef $$CafeSettingsTableUpdateCompanionBuilder =
       Value<String> currency,
       Value<Decimal?> serviceChargePercent,
       Value<Decimal?> taxPercent,
+      Value<String?> cafeNameNe,
+      Value<String?> address,
+      Value<String?> phone,
+      Value<String?> email,
+      Value<String?> panNumber,
+      Value<String?> logoUrl,
+      Value<String?> receiptFooterEn,
+      Value<String?> receiptFooterNe,
+      Value<String> timezone,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -4486,6 +6007,51 @@ class $$CafeSettingsTableFilterComposer
         column: $table.taxPercent,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get cafeNameNe => $composableBuilder(
+    column: $table.cafeNameNe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get panNumber => $composableBuilder(
+    column: $table.panNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receiptFooterEn => $composableBuilder(
+    column: $table.receiptFooterEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receiptFooterNe => $composableBuilder(
+    column: $table.receiptFooterNe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timezone => $composableBuilder(
+    column: $table.timezone,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
@@ -4527,6 +6093,51 @@ class $$CafeSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get cafeNameNe => $composableBuilder(
+    column: $table.cafeNameNe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get panNumber => $composableBuilder(
+    column: $table.panNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receiptFooterEn => $composableBuilder(
+    column: $table.receiptFooterEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receiptFooterNe => $composableBuilder(
+    column: $table.receiptFooterNe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timezone => $composableBuilder(
+    column: $table.timezone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4562,6 +6173,39 @@ class $$CafeSettingsTableAnnotationComposer
         column: $table.taxPercent,
         builder: (column) => column,
       );
+
+  GeneratedColumn<String> get cafeNameNe => $composableBuilder(
+    column: $table.cafeNameNe,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get panNumber =>
+      $composableBuilder(column: $table.panNumber, builder: (column) => column);
+
+  GeneratedColumn<String> get logoUrl =>
+      $composableBuilder(column: $table.logoUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptFooterEn => $composableBuilder(
+    column: $table.receiptFooterEn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get receiptFooterNe => $composableBuilder(
+    column: $table.receiptFooterNe,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timezone =>
+      $composableBuilder(column: $table.timezone, builder: (column) => column);
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -4609,6 +6253,15 @@ class $$CafeSettingsTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<Decimal?> serviceChargePercent = const Value.absent(),
                 Value<Decimal?> taxPercent = const Value.absent(),
+                Value<String?> cafeNameNe = const Value.absent(),
+                Value<String?> address = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> email = const Value.absent(),
+                Value<String?> panNumber = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
+                Value<String?> receiptFooterEn = const Value.absent(),
+                Value<String?> receiptFooterNe = const Value.absent(),
+                Value<String> timezone = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CafeSettingsCompanion(
@@ -4617,6 +6270,15 @@ class $$CafeSettingsTableTableManager
                 currency: currency,
                 serviceChargePercent: serviceChargePercent,
                 taxPercent: taxPercent,
+                cafeNameNe: cafeNameNe,
+                address: address,
+                phone: phone,
+                email: email,
+                panNumber: panNumber,
+                logoUrl: logoUrl,
+                receiptFooterEn: receiptFooterEn,
+                receiptFooterNe: receiptFooterNe,
+                timezone: timezone,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4627,6 +6289,15 @@ class $$CafeSettingsTableTableManager
                 required String currency,
                 Value<Decimal?> serviceChargePercent = const Value.absent(),
                 Value<Decimal?> taxPercent = const Value.absent(),
+                Value<String?> cafeNameNe = const Value.absent(),
+                Value<String?> address = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> email = const Value.absent(),
+                Value<String?> panNumber = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
+                Value<String?> receiptFooterEn = const Value.absent(),
+                Value<String?> receiptFooterNe = const Value.absent(),
+                Value<String> timezone = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => CafeSettingsCompanion.insert(
@@ -4635,6 +6306,15 @@ class $$CafeSettingsTableTableManager
                 currency: currency,
                 serviceChargePercent: serviceChargePercent,
                 taxPercent: taxPercent,
+                cafeNameNe: cafeNameNe,
+                address: address,
+                phone: phone,
+                email: email,
+                panNumber: panNumber,
+                logoUrl: logoUrl,
+                receiptFooterEn: receiptFooterEn,
+                receiptFooterNe: receiptFooterNe,
+                timezone: timezone,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4676,6 +6356,9 @@ typedef $$CustomersTableCreateCompanionBuilder =
       Value<int> points,
       Value<int> totalVisits,
       Value<Decimal> lifetimeSpend,
+      Value<Decimal> khataBalance,
+      Value<String?> userId,
+      Value<String?> crmNote,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -4688,6 +6371,9 @@ typedef $$CustomersTableUpdateCompanionBuilder =
       Value<int> points,
       Value<int> totalVisits,
       Value<Decimal> lifetimeSpend,
+      Value<Decimal> khataBalance,
+      Value<String?> userId,
+      Value<String?> crmNote,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -4736,6 +6422,22 @@ class $$CustomersTableFilterComposer
         column: $table.lifetimeSpend,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get khataBalance =>
+      $composableBuilder(
+        column: $table.khataBalance,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get crmNote => $composableBuilder(
+    column: $table.crmNote,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
@@ -4787,6 +6489,21 @@ class $$CustomersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get khataBalance => $composableBuilder(
+    column: $table.khataBalance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get crmNote => $composableBuilder(
+    column: $table.crmNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4827,6 +6544,18 @@ class $$CustomersTableAnnotationComposer
         column: $table.lifetimeSpend,
         builder: (column) => column,
       );
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get khataBalance =>
+      $composableBuilder(
+        column: $table.khataBalance,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get crmNote =>
+      $composableBuilder(column: $table.crmNote, builder: (column) => column);
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -4870,6 +6599,9 @@ class $$CustomersTableTableManager
                 Value<int> points = const Value.absent(),
                 Value<int> totalVisits = const Value.absent(),
                 Value<Decimal> lifetimeSpend = const Value.absent(),
+                Value<Decimal> khataBalance = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
+                Value<String?> crmNote = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion(
@@ -4880,6 +6612,9 @@ class $$CustomersTableTableManager
                 points: points,
                 totalVisits: totalVisits,
                 lifetimeSpend: lifetimeSpend,
+                khataBalance: khataBalance,
+                userId: userId,
+                crmNote: crmNote,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -4892,6 +6627,9 @@ class $$CustomersTableTableManager
                 Value<int> points = const Value.absent(),
                 Value<int> totalVisits = const Value.absent(),
                 Value<Decimal> lifetimeSpend = const Value.absent(),
+                Value<Decimal> khataBalance = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
+                Value<String?> crmNote = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion.insert(
@@ -4902,6 +6640,9 @@ class $$CustomersTableTableManager
                 points: points,
                 totalVisits: totalVisits,
                 lifetimeSpend: lifetimeSpend,
+                khataBalance: khataBalance,
+                userId: userId,
+                crmNote: crmNote,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
