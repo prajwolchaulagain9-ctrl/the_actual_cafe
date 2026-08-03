@@ -171,4 +171,135 @@ void main() {
       expect(find.text('Ram Bahadur'), findsOneWidget);
     });
   });
+
+  group('khata credit limit', () {
+    /// A customer with an explicit limit.
+    Customer withLimit(String limit, {String balance = '450.00'}) =>
+        Customer.fromJson({
+          'id': 'c1',
+          'phone': '9800000000',
+          'name': 'Ram Bahadur',
+          'khata_balance': balance,
+          'khata_credit_limit': limit,
+        });
+
+    testWidgets('a customer with NO limit configured is never blocked',
+        (tester) async {
+      // `customer` has no khata_credit_limit key at all, which must parse to
+      // null (no limit) rather than zero (no credit). If this ever fails, every
+      // cafe's regulars became cash-only the day the column shipped.
+      await tester.pumpWidget(host(total: d('99999.00'), cust: customer));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('settle-khata-over-limit')), findsNothing);
+      final btn = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('settle-confirm')));
+      expect(btn.onPressed, isNotNull);
+    });
+
+    testWidgets('blocks a charge that would breach the limit', (tester) async {
+      // Rs 450 owed + Rs 615 bill = Rs 1065, over a Rs 1000 limit.
+      await tester.pumpWidget(host(cust: withLimit('1000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('settle-khata-over-limit')), findsOneWidget);
+      final btn = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('settle-confirm')));
+      expect(btn.onPressed, isNull);
+    });
+
+    testWidgets('the refusal tells the cashier how much credit is left',
+        (tester) async {
+      // "Blocked" is not actionable. "Rs 550 left" tells them whether a
+      // part-payment would clear it while the customer is still standing there.
+      // Money.format is toStringAsFixed(2) — no thousands separator.
+      await tester.pumpWidget(host(cust: withLimit('1000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('450.00'), findsWidgets); // owed
+      expect(find.textContaining('1000.00'), findsWidgets); // limit
+      expect(find.textContaining('550.00'), findsWidgets); // available
+    });
+
+    testWidgets('allows a charge that lands exactly on the limit',
+        (tester) async {
+      // Rs 450 + Rs 550 = Rs 1000 exactly. A limit is a ceiling the customer may
+      // reach, not one they must stay under — off-by-one here refuses a bill the
+      // server would have accepted.
+      await tester
+          .pumpWidget(host(total: d('550.00'), cust: withLimit('1000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('settle-khata-over-limit')), findsNothing);
+      final btn = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('settle-confirm')));
+      expect(btn.onPressed, isNotNull);
+    });
+
+    testWidgets('blocks a charge one paisa over the limit', (tester) async {
+      await tester
+          .pumpWidget(host(total: d('550.01'), cust: withLimit('1000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('settle-khata-over-limit')), findsOneWidget);
+    });
+
+    testWidgets('a limit of zero blocks credit entirely', (tester) async {
+      // 0.00 is a real value meaning "no credit for this customer" — distinct
+      // from null. A cafe uses it for someone who has defaulted before.
+      await tester.pumpWidget(
+          host(total: d('10.00'), cust: withLimit('0.00', balance: '0.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('settle-khata-over-limit')), findsOneWidget);
+      final btn = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('settle-confirm')));
+      expect(btn.onPressed, isNull);
+    });
+
+    testWidgets('shows the running tab when the charge fits', (tester) async {
+      // Not a refusal — the cashier just gets to watch the tab fill up.
+      await tester
+          .pumpWidget(host(total: d('100.00'), cust: withLimit('2000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.byKey(const ValueKey('settle-khata-remaining')), findsOneWidget);
+      expect(find.textContaining('550.00'), findsNothing); // not the refusal
+      expect(find.textContaining('2000.00'), findsWidgets);
+    });
+
+    testWidgets('no running-tab notice when no limit is configured',
+        (tester) async {
+      // Showing "Khata after this bill: Rs 1065.00 of Rs 0.00" would be a lie.
+      await tester.pumpWidget(host(cust: customer));
+      await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('settle-khata-remaining')), findsNothing);
+    });
+
+    testWidgets('a limit never affects non-khata methods', (tester) async {
+      // Cash from a customer who is over their khata limit is still just cash.
+      await tester.pumpWidget(
+          host(cust: withLimit('100.00', balance: '5000.00')));
+      await tester.tap(find.byKey(const ValueKey('settle-method-cash')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('settle-khata-over-limit')), findsNothing);
+      final btn = tester
+          .widget<FilledButton>(find.byKey(const ValueKey('settle-confirm')));
+      expect(btn.onPressed, isNotNull);
+    });
+  });
 }

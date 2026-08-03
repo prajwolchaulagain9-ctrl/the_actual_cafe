@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 ...(khataPhone ? [{ phone: khataPhone }] : []),
               ],
             },
-            select: { id: true },
+            select: { id: true, name: true, khata_balance: true, khata_credit_limit: true },
           })
         : null
 
@@ -93,6 +93,31 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           400,
         )
       }
+
+      // Credit limit. Checked HERE, before the order is marked paid, for the
+      // same reason the customer lookup is: refusing after the write would leave
+      // the order settled and completed while returning an error.
+      //
+      // NULL means no limit configured, which is not the same as a limit of
+      // zero. Treating null as 0 would refuse every customer who has never had
+      // a limit set — i.e. all of them until an owner does the work.
+      if (khataCustomer.khata_credit_limit !== null) {
+        const limit = Number(khataCustomer.khata_credit_limit)
+        const currentBalance = Number(khataCustomer.khata_balance) || 0
+        const projected = currentBalance + grandTotal
+        if (projected > limit) {
+          const available = Math.max(0, limit - currentBalance)
+          return jsonError(
+            'KHATA_LIMIT_EXCEEDED',
+            `${khataCustomer.name ?? 'This customer'} would owe ${projected.toFixed(2)}, ` +
+              `over their ${limit.toFixed(2)} khata limit. ` +
+              `Available credit: ${available.toFixed(2)}. ` +
+              `Take another payment method or collect on the existing balance first.`,
+            400,
+          )
+        }
+      }
+
       khataCustomerId = khataCustomer.id
     }
 

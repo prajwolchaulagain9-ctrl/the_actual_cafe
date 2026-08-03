@@ -35,6 +35,10 @@ export 'src/realtime/realtime_service.dart';
 // Offline billing.
 export 'src/offline/bill_number.dart';
 export 'src/offline/outbox.dart';
+// The outbox pusher lives here, not in an app: both the desktop and waiter apps
+// call it, and two copies of the function that decides whether a settled bill
+// can be deleted would be two chances to lose money.
+export 'src/offline/outbox_pusher.dart';
 
 // POS: cart arithmetic and the settle flow.
 export 'src/pos/cart.dart';

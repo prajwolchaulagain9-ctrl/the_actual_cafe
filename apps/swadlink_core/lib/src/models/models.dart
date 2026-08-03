@@ -332,6 +332,7 @@ class Customer {
     this.email,
     this.userId,
     this.crmNote,
+    this.khataCreditLimit,
   });
 
   final String id;
@@ -345,8 +346,38 @@ class Customer {
   final String? userId;
   final String? crmNote;
 
+  /// Maximum khata this customer may owe at once.
+  ///
+  /// NULL means no limit is configured — NOT a limit of zero. Collapsing the two
+  /// would refuse credit to every customer an owner has not yet configured,
+  /// which is all of them until someone does the work. `Decimal.zero` is a real
+  /// value meaning "no credit allowed".
+  final Decimal? khataCreditLimit;
+
   String get displayName => name ?? phone;
   bool get owesMoney => khataBalance > Decimal.zero;
+
+  /// Credit still available, or null when no limit is set.
+  ///
+  /// Clamped at zero: a balance already over the limit (set retroactively, or
+  /// raised then lowered) has no available credit, not negative credit.
+  Decimal? get khataCreditAvailable {
+    final limit = khataCreditLimit;
+    if (limit == null) return null;
+    final remaining = limit - khataBalance;
+    return remaining < Decimal.zero ? Decimal.zero : remaining;
+  }
+
+  /// Whether charging [amount] to khata would breach the configured limit.
+  ///
+  /// Mirrors the server guard in `frontend/app/api/orders/[id]/pay/route.ts`.
+  /// This is an early warning for the cashier, not the authority — the server
+  /// re-checks, and an offline till may be working from a stale balance.
+  bool khataChargeWouldExceedLimit(Decimal amount) {
+    final limit = khataCreditLimit;
+    if (limit == null) return false;
+    return khataBalance + amount > limit;
+  }
 
   factory Customer.fromJson(Map<String, dynamic> json) => Customer(
         id: json.str('id'),
@@ -359,6 +390,12 @@ class Customer {
         email: json.strOrNull('email'),
         userId: json.strOrNull('user_id'),
         crmNote: json.strOrNull('crm_note'),
+        // `money()` would turn a missing limit into zero, i.e. "no credit
+        // allowed" — the opposite of "no limit configured". Read the raw key and
+        // only parse when it is actually present.
+        khataCreditLimit: json['khata_credit_limit'] == null
+            ? null
+            : json.money('khata_credit_limit'),
       );
 }
 

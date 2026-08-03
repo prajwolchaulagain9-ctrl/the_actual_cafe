@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RELEASE network policy: HTTPS only.
+
+  No cleartext exemptions. A production APK cannot send a customer's order,
+  a staff token, or a settled bill over plaintext HTTP, even if someone points
+  SWADLINK_HOST at an http:// URL by mistake — the request fails instead.
+
+  Local development is handled by src/debug/res/xml/network_security_config.xml,
+  which the manifest merger substitutes for debug builds only.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

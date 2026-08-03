@@ -1,0 +1,131 @@
+name: apps
+
+# Flutter CI for the desktop (billing) and mobile (waiter) apps.
+#
+# Runs analyze + test for every package in apps/. The two pure-Dart packages
+# (swadlink_core, swadlink_db) are the ones that carry the money logic, so their
+# failures matter most — but a broken UI package breaks both apps, so everything
+# is checked.
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', '.github/workflows/apps.yml']
+  pull_request:
+    paths: ['apps/**', '.github/workflows/apps.yml']
+
+# A new push to the same branch makes the previous run irrelevant.
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      # One red package should not hide the state of the other four.
+      fail-fast: false
+      matrix:
+        package:
+          - swadlink_core
+          - swadlink_db
+          - swadlink_ui
+          - swadlink_waiter
+          - swadlink_desktop
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the apps are developed against. A minor
+          # Flutter bump has broken analysis on this repo before; upgrading
+          # should be a deliberate commit, not a surprise on an unrelated PR.
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: apps/${{ matrix.package }}
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: apps/${{ matrix.package }}
+        # `--fatal-infos` deliberately omitted: info-level lints are advisory and
+        # blocking a bill-fixing PR on a doc-comment style nit helps nobody.
+        # Warnings and errors DO fail the build.
+        run: flutter analyze
+
+      - name: Test
+        working-directory: apps/${{ matrix.package }}
+        run: flutter test
+
+  # A separate, deliberately paranoid job. These are the invariants that are
+  # cheap to check and expensive to get wrong.
+  release-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No cleartext HTTP in a release build
+        run: |
+          # usesCleartextTraffic="true" in the main manifest applies to EVERY
+          # build type, release included. It was there for local development and
+          # was removed in favour of a debug-only network-security-config.
+          # If it comes back, staff tokens and customer orders ship in plaintext.
+          if grep -rn 'usesCleartextTraffic="true"' \
+               apps/*/android/app/src/main/AndroidManifest.xml; then
+            echo "::error::usesCleartextTraffic=\"true\" found in a MAIN manifest."
+            echo "It applies to release builds. Put cleartext exemptions in"
+            echo "src/debug/res/xml/network_security_config.xml instead."
+            exit 1
+          fi
+          echo "OK: no cleartext in any main manifest."
+
+      - name: Release network config forbids cleartext
+        run: |
+          config=apps/swadlink_waiter/android/app/src/main/res/xml/network_security_config.xml
+          if [ ! -f "$config" ]; then
+            echo "::error::$config is missing — the release build has no HTTPS-only policy."
+            exit 1
+          fi
+          if ! grep -q 'cleartextTrafficPermitted="false"' "$config"; then
+            echo "::error::The release network config does not forbid cleartext."
+            exit 1
+          fi
+          echo "OK: release build is HTTPS-only."
+
+      - name: No hardcoded dev host committed as a default
+        run: |
+          # SWADLINK_HOST is supplied per-build with --dart-define. A LAN IP
+          # baked in as the default would ship pointing at someone's laptop.
+          if grep -rn "defaultValue: 'http://192\.168\." apps/*/lib/; then
+            echo "::error::A LAN IP is committed as a SWADLINK_HOST default."
+            echo "Pass it at build time: --dart-define=SWADLINK_HOST=http://<ip>:3000"
+            exit 1
+          fi
+          echo "OK: no LAN IP baked in as a default."
+
+  build-windows:
+    # The desktop app is Windows-only (the system-driver transport is a direct
+    # Win32 spooler binding), so a release build has to be verified on Windows.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+
+      - name: Build release
+        working-directory: apps/swadlink_desktop
+        run: flutter build windows --release
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: swadlink-desktop-windows
+          path: apps/swadlink_desktop/build/windows/x64/runner/Release/
+          retention-days: 14

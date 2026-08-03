@@ -1,0 +1,14 @@
+-- Khata credit limits.
+--
+-- NULLABLE ON PURPOSE. NULL means "no limit configured"; 0.00 means "this
+-- customer may not buy on credit at all". If this column defaulted to 0 every
+-- existing customer would become cash-only the instant the migration ran, and
+-- a cafe would start refusing regulars mid-service with no warning.
+--
+-- Additive and non-destructive: adding a nullable column with no default
+-- rewrites no rows and drops no data. Safe to run on a live database, though
+-- it should still be run outside service hours.
+--
+-- Reverse with:
+--   ALTER TABLE `customers` DROP COLUMN `khata_credit_limit`;
+ALTER TABLE `customers` ADD COLUMN `khata_credit_limit` DECIMAL(10, 2) NULL;

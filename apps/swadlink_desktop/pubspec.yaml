@@ -1,0 +1,48 @@
+name: swadlink_desktop
+description: "SwadLink desktop POS and printer management for Windows."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Shared SwadLink packages (path — same monorepo)
+  swadlink_core:
+    path: ../swadlink_core
+  swadlink_ui:
+    path: ../swadlink_ui
+  # Durable outbox + offline mirrors. The till MUST keep billing through a
+  # network outage, so the queue has to survive process death.
+  swadlink_db:
+    path: ../swadlink_db
+
+  flutter_riverpod: ^2.6.1
+  connectivity_plus: ^6.1.1
+  path_provider: ^2.1.2
+  path: ^1.9.1
+  decimal: ^3.2.1
+
+  # Windows-only system-driver printing via RAW spooler path (OpenPrinter /
+  # StartDocPrinter / WritePrinter), NOT the rendering `printing` package —
+  # that one requires a PDF and rasterises, which is wrong for an 80mm
+  # ESC/POS receipt. `win32` exposes the primitives we need from dart:ffi.
+  win32: ^6.3.0
+
+  # `win32` re-exports `Arena`/`using`/`Allocator` from here, but printing.dart
+  # and system_driver.dart import them directly, so the dependency is direct.
+  ffi: ^2.2.0
+
+  # Printer profile persistence. Same key convention as the waiter app.
+  shared_preferences: ^2.3.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -17,6 +17,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cus
     const customer = await db.customer.findUnique({ where: { id: customerId } })
     if (!customer || customer.cafe_id !== user.cafe_id) return jsonError('NOT_FOUND', 'Customer not found.', 404)
 
+    // Same credit limit the POS settle path enforces. Without it here, a manual
+    // charge is a trivial bypass — and this is the route an owner uses to record
+    // exactly the kind of ad-hoc debt a limit exists to cap.
+    //
+    // NULL means no limit configured; 0.00 means no credit allowed. Not the same.
+    if (customer.khata_credit_limit !== null) {
+      const limit = Number(customer.khata_credit_limit)
+      const currentBalance = Number(customer.khata_balance) || 0
+      const projected = currentBalance + parsed.data.amount
+      if (projected > limit) {
+        const available = Math.max(0, limit - currentBalance)
+        return jsonError(
+          'KHATA_LIMIT_EXCEEDED',
+          `${customer.name ?? 'This customer'} would owe ${projected.toFixed(2)}, ` +
+            `over their ${limit.toFixed(2)} khata limit. ` +
+            `Available credit: ${available.toFixed(2)}.`,
+          400,
+        )
+      }
+    }
+
     const transaction = await db.khataTransaction.create({
       data: {
         customer_id: customerId,

@@ -301,4 +301,24 @@ class DriftMirrorStore {
       await wipeCustomers();
     });
   }
+
+  /// Fetches all reference data from the server and writes it to the mirror.
+  Future<void> refreshAll(core.ApiClient api) async {
+    final menu = core.MenuService(api);
+    final tables = core.TableService(api);
+    final cafe = core.CafeService(api);
+    final customers = core.CustomerService(api);
+
+    final cats = await menu.categories();
+    final items = await menu.items();
+    final tbls = await tables.list();
+    final settings = await cafe.settings();
+    final custs = await customers.list();
+
+    await upsertCategories(cats);
+    await upsertMenuItems(items);
+    await upsertTables(tbls);
+    await upsertCafeSettings(settings);
+    await upsertCustomers(custs);
+  }
 }

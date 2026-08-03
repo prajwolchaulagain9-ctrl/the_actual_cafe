@@ -47,8 +47,34 @@ class _SettleSheetState extends State<SettleSheet> {
   /// Khata charges a named customer's running tab, so it needs one.
   /// Mirrors the server's `KHATA_CUSTOMER_REQUIRED` guard — better to say so
   /// here than to let the cashier hand over food and then get a 400.
-  bool get _khataBlocked =>
+  bool get _khataNeedsCustomer =>
       _selected == PaymentMethod.khata && widget.customer == null;
+
+  /// Whether this khata charge would push the customer over their credit limit.
+  ///
+  /// Mirrors the server's `KHATA_LIMIT_EXCEEDED` guard. Same reasoning as the
+  /// customer check: refuse before the food leaves the counter, not after.
+  ///
+  /// A null limit means none is configured and this is always false — see
+  /// [Customer.khataChargeWouldExceedLimit].
+  bool get _khataOverLimit =>
+      _selected == PaymentMethod.khata &&
+      (widget.customer?.khataChargeWouldExceedLimit(widget.total) ?? false);
+
+  bool get _khataBlocked => _khataNeedsCustomer || _khataOverLimit;
+
+  /// Explains the credit-limit refusal in the terms a cashier needs: how much
+  /// room is left, so they know whether a part-payment would clear it.
+  String get _overLimitMessage {
+    final customer = widget.customer!;
+    final available = customer.khataCreditAvailable ?? Decimal.zero;
+    final limit = customer.khataCreditLimit ?? Decimal.zero;
+    return '${customer.displayName} owes '
+        '${Money.format(customer.khataBalance)} of a '
+        '${Money.format(limit)} khata limit. '
+        '${available == Decimal.zero ? 'No credit left' : 'Only ${Money.format(available)} left'} '
+        '— take another payment method, or collect on the balance first.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +130,7 @@ class _SettleSheetState extends State<SettleSheet> {
                 key: const ValueKey('settle-offline-warning')),
           ],
 
-          if (_khataBlocked) ...[
+          if (_khataNeedsCustomer) ...[
             const SizedBox(height: SwadSpacing.lg),
             _notice(
               context,
@@ -112,6 +138,35 @@ class _SettleSheetState extends State<SettleSheet> {
               c.crimson,
               c.crimsonLight,
               key: const ValueKey('settle-khata-blocked'),
+            ),
+          ],
+
+          if (_khataOverLimit) ...[
+            const SizedBox(height: SwadSpacing.lg),
+            _notice(
+              context,
+              _overLimitMessage,
+              c.crimson,
+              c.crimsonLight,
+              key: const ValueKey('settle-khata-over-limit'),
+            ),
+          ],
+
+          // A khata charge that fits the limit but is close to it. Not a
+          // refusal — the cashier just gets to see the tab filling up while
+          // the customer is still standing there.
+          if (_selected == PaymentMethod.khata &&
+              !_khataBlocked &&
+              widget.customer?.khataCreditAvailable != null) ...[
+            const SizedBox(height: SwadSpacing.lg),
+            _notice(
+              context,
+              'Khata after this bill: '
+              '${Money.format(widget.customer!.khataBalance + widget.total)} '
+              'of ${Money.format(widget.customer!.khataCreditLimit!)}.',
+              c.inkSoft,
+              c.paperDark,
+              key: const ValueKey('settle-khata-remaining'),
             ),
           ],
 

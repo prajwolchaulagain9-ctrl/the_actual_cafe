@@ -6,23 +6,32 @@
 name: swadlink
 
 # Only list packages that exist — melos bootstrap fails on a missing path.
-# swadlink_ui, swadlink_desktop and swadlink_waiter join this list in Phases 2-3.
 packages:
   - swadlink_core
   - swadlink_ui
   - swadlink_db
+  - swadlink_waiter
+  - swadlink_desktop
 
 command:
   bootstrap:
     runPubGetInParallel: true
 
 scripts:
+  # `dart analyze` cannot resolve `package:flutter`, so the Flutter packages must
+  # go through `flutter analyze`. Only swadlink_core is pure Dart.
+  #
+  # --fatal-infos is deliberately NOT set: info-level lints are advisory, and
+  # blocking a bill-fixing change on a doc-comment nit helps nobody. Warnings and
+  # errors still fail.
   analyze:
-    run: melos exec -- dart analyze --fatal-infos
+    run: melos exec --scope=swadlink_core -- dart analyze &&
+      melos exec --ignore=swadlink_core -- flutter analyze
     description: Static analysis across every package.
 
   test:
-    run: melos exec --dir-exists=test -- dart test
+    run: melos exec --scope=swadlink_core --dir-exists=test -- dart test &&
+      melos exec --ignore=swadlink_core --dir-exists=test -- flutter test
     description: Run all package tests.
 
   test:core:
