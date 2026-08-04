@@ -3,8 +3,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+// `pushOutboxEntry` moved from swadlink_waiter/providers.dart into
+// swadlink_core (src/offline/outbox_pusher.dart) so the desktop app shares one
+// copy — two implementations of the function that decides whether a settled
+// bill may be deleted would be two chances to lose a customer's money.
+// These tests still guard it, and now cover both apps.
 import 'package:swadlink_core/swadlink_core.dart';
-import 'package:swadlink_waiter/providers.dart';
 
 /// Tests for [pushOutboxEntry] — the function whose failure mode is a customer
 /// charged with no server record.

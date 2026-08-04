@@ -268,6 +268,7 @@ void main() {
 
     testWidgets('shows the running tab when the charge fits', (tester) async {
       // Not a refusal — the cashier just gets to watch the tab fill up.
+      // Rs 450 owed + Rs 100 bill = Rs 550 projected, against a Rs 2000 limit.
       await tester
           .pumpWidget(host(total: d('100.00'), cust: withLimit('2000.00')));
       await tester.tap(find.byKey(const ValueKey('settle-method-khata')));
@@ -275,8 +276,12 @@ void main() {
 
       expect(
           find.byKey(const ValueKey('settle-khata-remaining')), findsOneWidget);
-      expect(find.textContaining('550.00'), findsNothing); // not the refusal
+      // The projected balance AFTER this bill, not the balance before it — the
+      // number the cashier needs is where the tab lands, not where it started.
+      expect(find.textContaining('550.00'), findsWidgets);
       expect(find.textContaining('2000.00'), findsWidgets);
+      // And it must not be the refusal notice.
+      expect(find.byKey(const ValueKey('settle-khata-over-limit')), findsNothing);
     });
 
     testWidgets('no running-tab notice when no limit is configured',

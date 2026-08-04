@@ -390,12 +390,9 @@ class Customer {
         email: json.strOrNull('email'),
         userId: json.strOrNull('user_id'),
         crmNote: json.strOrNull('crm_note'),
-        // `money()` would turn a missing limit into zero, i.e. "no credit
-        // allowed" — the opposite of "no limit configured". Read the raw key and
-        // only parse when it is actually present.
-        khataCreditLimit: json['khata_credit_limit'] == null
-            ? null
-            : json.money('khata_credit_limit'),
+        // `moneyOrNull`, not `money`: the latter turns a missing key into zero,
+        // i.e. "no credit allowed" — the opposite of "no limit configured".
+        khataCreditLimit: json.moneyOrNull('khata_credit_limit'),
       );
 }
 
