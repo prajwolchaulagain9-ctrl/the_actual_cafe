@@ -32,14 +32,28 @@ class MoneyText extends StatelessWidget {
     final text = showCurrency
         ? '$currency ${Money.format(amount)}'
         : Money.format(amount);
+
+    // Money is set in the display face with tabular figures — see SwadType.money.
+    // Building the base style there rather than here means every amount in both
+    // apps shares one treatment, and a caller's `style` can still override size,
+    // colour or weight on top.
+    final size = style?.fontSize ?? (emphasise ? SwadType.moneyMedium : SwadType.body);
+    final weight = emphasise ? FontWeight.w700 : (style?.fontWeight ?? FontWeight.w600);
+
     return Text(
       text,
-      style: (style ?? const TextStyle()).copyWith(
-        fontWeight: emphasise ? FontWeight.bold : style?.fontWeight,
-        fontSize: emphasise ? (style?.fontSize ?? 20) : style?.fontSize,
+      style: SwadType.money(
+        size: size,
         color: style?.color ?? context.swad.ink,
-        // Tabular figures keep decimal points aligned down a list of prices.
-        fontFeatures: const [FontFeature.tabularFigures()],
+        weight: weight,
+      ).merge(
+        // Anything the caller set that is not size/weight/colour survives:
+        // decoration (a struck-through list price), height, and so on.
+        style?.copyWith(
+          fontSize: size,
+          fontWeight: weight,
+          color: style?.color ?? context.swad.ink,
+        ),
       ),
     );
   }
@@ -85,28 +99,25 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolved = _resolve();
-    final c = context.swad;
-    final (bg, fg) = switch (resolved.tone) {
-      StatusTone.success => (c.forestLight, c.forestDark),
-      StatusTone.warning => (c.turmericLight, c.turmeric),
-      StatusTone.danger => (c.crimsonLight, c.crimson),
-      StatusTone.info => (c.saffronLight, c.saffronDark),
-      StatusTone.neutral => (c.paperDark, c.inkSoft),
-    };
+    // Tone → colour lives in the theme (SwadColors.toneOf) so a pill, a banner
+    // and a KPI tile cannot drift into expressing the same state differently.
+    final tone = context.swad.toneOf(resolved.tone);
 
     return Container(
       padding: const EdgeInsets.symmetric(
           horizontal: SwadSpacing.md, vertical: SwadSpacing.xs),
       decoration: BoxDecoration(
-        color: bg,
+        color: tone.bg,
         borderRadius: BorderRadius.circular(SwadRadius.pill),
       ),
       child: Text(
         resolved.label,
         style: TextStyle(
-          color: fg,
-          fontSize: 11,
+          color: tone.fg,
+          fontSize: SwadType.overline,
           fontWeight: FontWeight.bold,
+          // Matches the web's .badge-pill: uppercase micro text is unreadable
+          // without tracking.
           letterSpacing: 0.5,
         ),
       ),
@@ -151,7 +162,9 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-enum StatusTone { success, warning, danger, info, neutral }
+// StatusTone is declared in the theme layer (swad_theme.dart) alongside
+// SwadColors.toneOf, which resolves it to colours. It is re-exported through
+// swadlink_ui.dart, so callers see it exactly as before.
 
 /// A quantity stepper sized for a POS.
 ///

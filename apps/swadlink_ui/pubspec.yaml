@@ -21,3 +21,25 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Bundled, not fetched at runtime: a till and a waiter handset both have to
+  # render a correct bill offline, and a font that arrives over the network is a
+  # font that is missing exactly when the connection is.
+  #
+  # These mirror the web app — Plus Jakarta Sans for UI, Fraunces for display and
+  # money (frontend/app/layout.tsx), Noto Sans Devanagari so Nepali item names
+  # render rather than falling back to tofu boxes. All three are OFL; the licence
+  # text ships beside each file.
+  #
+  # All three are variable fonts, so one file covers every weight. The `weight:`
+  # entries below name the instances the theme actually asks for.
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Variable.ttf
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-Variable.ttf
