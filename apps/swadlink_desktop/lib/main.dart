@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,9 +11,10 @@ import 'package:swadlink_ui/swadlink_ui.dart';
 
 import 'printing.dart';
 import 'providers.dart';
-import 'screens/admin_screen.dart';
+import 'screens/desktop_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/pos_screen_wrapper.dart';
+import 'screens/shift_summary_screen.dart';
 
 /// REST base, for display and tests. The authoritative providers are
 /// [apiBaseUrlProvider] and [socketOriginProvider] in providers.dart.
@@ -71,89 +73,37 @@ class _SwadlinkDesktopAppState extends ConsumerState<SwadlinkDesktopApp> {
       );
 }
 
-/// The till's three surfaces: POS, admin, printer config.
-class DesktopHome extends ConsumerStatefulWidget {
+/// The till's three surfaces: POS, today's shift, printer config.
+class DesktopHome extends ConsumerWidget {
   const DesktopHome({super.key});
 
   @override
-  ConsumerState<DesktopHome> createState() => _DesktopHomeState();
-}
-
-class _DesktopHomeState extends ConsumerState<DesktopHome> {
-  var _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final parked = ref.watch(outboxParkedCountProvider);
-
-    return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            labelType: NavigationRailLabelType.all,
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.point_of_sale),
-                label: Text('POS'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.insights),
-                label: Text('Admin'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.print),
-                label: Text('Printer'),
-              ),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) => DesktopShell(
+        surfaces: [
+          DesktopSurface(
+            label: 'Billing',
+            icon: Icons.point_of_sale_rounded,
+            shortcut: LogicalKeyboardKey.f1,
+            builder: (_) => const PosScreenWrapper(),
           ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: Column(
-              children: [
-                // Parked entries are money taken from customers that the server
-                // does not know about. This must never be buried in a log.
-                if (parked > 0) _parkedBanner(context, parked),
-                Expanded(
-                  child: switch (_index) {
-                    0 => const PosScreenWrapper(),
-                    1 => const AdminScreen(),
-                    _ => const PrinterConfigScreen(),
-                  },
-                ),
-              ],
-            ),
+          DesktopSurface(
+            label: 'Today',
+            icon: Icons.insights_rounded,
+            shortcut: LogicalKeyboardKey.f2,
+            builder: (_) => const ShiftSummaryScreen(),
+          ),
+          DesktopSurface(
+            label: 'Printer',
+            icon: Icons.print_rounded,
+            shortcut: LogicalKeyboardKey.f3,
+            builder: (_) => const PrinterConfigScreen(),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _parkedBanner(BuildContext context, int parked) {
-    final c = context.swad;
-    return Container(
-      width: double.infinity,
-      color: c.crimsonLight,
-      padding: const EdgeInsets.symmetric(
-          horizontal: SwadSpacing.lg, vertical: SwadSpacing.sm),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, size: 16, color: c.crimson),
-          const SizedBox(width: SwadSpacing.sm),
-          Expanded(
-            child: Text(
-              '$parked ${parked == 1 ? 'bill' : 'bills'} could not sync and '
-              'need attention. The money was taken but the server has no '
-              'record — do not clear this without reconciling.',
-              style: TextStyle(
-                  color: c.crimson, fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        onSignOut: () async {
+          await ref.read(apiClientProvider).clearSession();
+          ref.read(signedInProvider.notifier).state = false;
+        },
+      );
 }
 
 /// Configures this station's printer and proves the print pipeline end to end.
