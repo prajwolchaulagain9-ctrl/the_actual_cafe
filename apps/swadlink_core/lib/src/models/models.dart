@@ -333,6 +333,7 @@ class Customer {
     this.userId,
     this.crmNote,
     this.khataCreditLimit,
+    this.createdAt,
   });
 
   final String id;
@@ -345,6 +346,7 @@ class Customer {
   final String? email;
   final String? userId;
   final String? crmNote;
+  final DateTime? createdAt;
 
   /// Maximum khata this customer may owe at once.
   ///
@@ -393,6 +395,7 @@ class Customer {
         // `moneyOrNull`, not `money`: the latter turns a missing key into zero,
         // i.e. "no credit allowed" — the opposite of "no limit configured".
         khataCreditLimit: json.moneyOrNull('khata_credit_limit'),
+        createdAt: json.dateOrNull('created_at'),
       );
 }
 

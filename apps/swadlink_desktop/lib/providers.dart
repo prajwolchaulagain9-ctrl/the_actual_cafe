@@ -125,6 +125,8 @@ final cafeServiceProvider =
     Provider<CafeService>((ref) => CafeService(ref.watch(apiClientProvider)));
 final reportServiceProvider = Provider<ReportService>(
     (ref) => ReportService(ref.watch(apiClientProvider)));
+final adminServiceProvider =
+    Provider<AdminService>((ref) => AdminService(ref.watch(apiClientProvider)));
 
 final realtimeServiceProvider = Provider<RealtimeService>((ref) => RealtimeService(
       // Origin, not the /api/v1 base — see socketOriginProvider.

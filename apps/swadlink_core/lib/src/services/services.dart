@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/admin_models.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 
@@ -127,6 +128,30 @@ class MenuService {
   /// something runs out.
   Future<void> toggleAvailability(String itemId) =>
       _api.patchJson('/menu/items/$itemId/toggle');
+
+  // ── Admin CRUD ────────────────────────────────────────────────────────────
+
+  Future<MenuItem> createItem(Map<String, dynamic> payload) async =>
+      MenuItem.fromJson(await _api.postJson('/menu/items', body: payload));
+
+  Future<MenuItem> updateItem(String id, Map<String, dynamic> payload) async =>
+      MenuItem.fromJson(await _api.putJson('/menu/items/$id', body: payload));
+
+  Future<void> deleteItem(String id) => _api.delete('/menu/items/$id');
+
+  Future<MenuItem> setSpecial(String id,
+      {required bool isSpecial, String? note}) async =>
+      MenuItem.fromJson(await _api.patchJson('/menu/items/$id/special',
+          body: {'is_todays_special': isSpecial, if (note != null) 'special_note': note}));
+
+  Future<Category> createCategory(Map<String, dynamic> payload) async =>
+      Category.fromJson(await _api.postJson('/menu/categories', body: payload));
+
+  Future<Category> updateCategory(String id, Map<String, dynamic> payload) async =>
+      Category.fromJson(
+          await _api.putJson('/menu/categories/$id', body: payload));
+
+  Future<void> deleteCategory(String id) => _api.delete('/menu/categories/$id');
 }
 
 /// Orders: the core of both apps. Mirrors `orderService.ts`.
@@ -241,8 +266,31 @@ class TableService {
     return rows.map(CafeTable.fromJson).toList(growable: false);
   }
 
-  Future<void> assignStaff(String tableId, String staffId) =>
-      _api.patchJson('/tables/$tableId/assign-staff', body: {'staff_id': staffId});
+  Future<CafeTable> create({required String name, required int capacity, String? floor}) async =>
+      CafeTable.fromJson(await _api.postJson('/tables', body: {
+        'name': name,
+        'capacity': capacity,
+        if (floor != null && floor.isNotEmpty) 'floor': floor,
+      }));
+
+  Future<CafeTable> update(String id, {String? name, int? capacity, String? floor}) async =>
+      CafeTable.fromJson(await _api.putJson('/tables/$id', body: {
+        if (name != null) 'name': name,
+        if (capacity != null) 'capacity': capacity,
+        'floor': floor,
+      }));
+
+  Future<CafeTable> updateStatus(String id, TableStatus status) async =>
+      CafeTable.fromJson(await _api
+          .patchJson('/tables/$id/status', body: {'status': status.wire}));
+
+  Future<void> assignStaff(String tableId, String? staffId) =>
+      _api.patchJson('/tables/$tableId/assign-staff',
+          body: {'staff_id': staffId});
+
+  Future<String> regenerateQr(String tableId) async => (await _api
+          .postJson('/tables/$tableId/regenerate-qr'))['qr_token'] as String? ??
+      '';
 }
 
 /// Customer CRM. Mirrors `customerService.ts`.
@@ -268,6 +316,30 @@ class CafeService {
 
   Future<CafeSettings> profile() async =>
       CafeSettings.fromJson(await _api.getJson('/cafe/profile'));
+
+  /// Full profile for the admin surface: plan tier, address, email and logo.
+  Future<CafeProfileData> profileDetail() async =>
+      CafeProfileData.fromJson(await _api.getJson('/cafe/profile'));
+
+  /// Persists the editable fields. Only non-null values are sent.
+  Future<CafeProfileData> updateProfile({
+    String? name,
+    String? description,
+    String? address,
+    String? phone,
+    String? email,
+    String? vatNumber,
+    String? logoUrl,
+  }) async =>
+      CafeProfileData.fromJson(await _api.putJson('/cafe/profile', body: {
+        if (name != null) 'name': name,
+        if (description != null) 'description': description,
+        if (address != null) 'address': address,
+        if (phone != null) 'phone': phone,
+        if (email != null) 'email': email,
+        if (vatNumber != null) 'vat_number': vatNumber,
+        if (logoUrl != null) 'logo_url': logoUrl,
+      }));
 
   /// Branches in the brand, for the multi-cafe switcher that drives
   /// `X-Branch-Id`.
@@ -318,19 +390,52 @@ class ReportService {
   Future<Map<String, dynamic>> summary({DateTime? from, DateTime? to}) =>
       _api.getJson('/reports/summary', query: _range(from, to));
 
+  /// Dashboard KPI strip. Requires `can_view_analytics`; a 403 surfaces as
+  /// [ApiException] and the admin dashboard shows the restricted-access panel.
+  Future<AdminSummary> platformSummary({DateTime? from, DateTime? to}) async =>
+      AdminSummary.fromJson(
+          await _api.getJson('/reports/platform-summary', query: _range(from, to)));
+
   Future<List<Map<String, dynamic>>> topSellers({DateTime? from, DateTime? to}) =>
       _api.getList('/reports/top-sellers',
           envelopeKey: 'items', query: _range(from, to));
 
-  Future<List<Map<String, dynamic>>> dailyTrend({DateTime? from, DateTime? to}) =>
+  Future<List<Map<String, dynamic>>> dailyTrendRaw({DateTime? from, DateTime? to}) =>
       _api.getList('/reports/daily-trend',
           envelopeKey: 'days', query: _range(from, to));
+
+  Future<List<DailyTrendPoint>> dailyTrend({int days = 30, DateTime? from, DateTime? to}) async =>
+      (await _api.getList('/reports/daily-trend',
+              envelopeKey: 'days',
+              query: {'days': days, ..._range(from, to)}))
+          .map(DailyTrendPoint.fromJson)
+          .toList(growable: false);
+
+  Future<List<HourlyCount>> hourlyHeatmap({DateTime? from, DateTime? to}) async =>
+      (await _api.getList('/reports/hourly-heatmap', query: _range(from, to)))
+          .map(HourlyCount.fromJson)
+          .toList(growable: false);
+
+  Future<List<StaffReportRow>> staffReport({DateTime? from, DateTime? to}) async =>
+      (await _api.getList('/reports/staff', query: _range(from, to)))
+          .map(StaffReportRow.fromJson)
+          .toList(growable: false);
+
+  Future<List<PaymentReportRow>> paymentReport({DateTime? from, DateTime? to}) async =>
+      (await _api.getList('/reports/payments', query: _range(from, to)))
+          .map(PaymentReportRow.fromJson)
+          .toList(growable: false);
+
+  Future<List<ItemReportRow>> itemReport({DateTime? from, DateTime? to}) async =>
+      (await _api.getList('/reports/items', query: _range(from, to)))
+          .map(ItemReportRow.fromJson)
+          .toList(growable: false);
 
   Future<Map<String, dynamic>> payments({DateTime? from, DateTime? to}) =>
       _api.getJson('/reports/payments', query: _range(from, to));
 
   static Map<String, dynamic> _range(DateTime? from, DateTime? to) => {
-        if (from != null) 'from': from.toIso8601String(),
-        if (to != null) 'to': to.toIso8601String(),
+        if (from != null) 'date_from': from.toIso8601String(),
+        if (to != null) 'date_to': to.toIso8601String(),
       };
 }

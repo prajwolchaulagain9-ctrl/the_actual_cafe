@@ -1,4 +1,7 @@
+import 'package:decimal/decimal.dart';
+
 import '../api/api_client.dart';
+import '../models/admin_models.dart';
 import '../models/enums.dart';
 import '../models/json.dart';
 import 'services.dart';
@@ -196,8 +199,32 @@ class AdminService {
   const AdminService(this._api);
   final ApiClient _api;
 
-  Future<List<Map<String, dynamic>>> staff() =>
+  Future<List<Map<String, dynamic>>> staffRaw() =>
       _api.getList('/staff', envelopeKey: 'staff');
+
+  Future<List<StaffMember>> staff() async =>
+      (await _api.getList('/staff', envelopeKey: 'staff'))
+          .map(StaffMember.fromJson)
+          .toList(growable: false);
+
+  Future<StaffMember> createStaff({
+    required String username,
+    required String password,
+  }) async =>
+      StaffMember.fromJson((await _api.postJson('/staff', body: {
+        'username': username,
+        'password': password,
+      }))['staff'] as Map<String, dynamic>? ?? const {});
+
+  /// Sends `name`, `phone`, or `is_active`. Role changes go through the
+  /// server's single allowed transition and are deliberately not exposed here.
+  Future<StaffMember> updateStaff(String id,
+      {String? name, String? phone, bool? isActive}) async =>
+      StaffMember.fromJson(await _api.putJson('/staff/$id', body: {
+        if (name != null) 'name': name,
+        if (phone != null) 'phone': phone,
+        if (isActive != null) 'is_active': isActive,
+      }));
 
   Future<void> deactivateStaff(String id) =>
       _api.patchJson('/staff/$id/deactivate');
@@ -205,29 +232,84 @@ class AdminService {
   Future<void> resetStaffPassword(String id) =>
       _api.postJson('/staff/$id/reset-password');
 
-  Future<void> unlockStaff(String id) => _api.postJson('/staff/$id/unlock');
+  Future<void> unlockStaff(String id) => _api.patchJson('/staff/$id/unlock');
 
-  Future<List<Map<String, dynamic>>> inventory() =>
-      _api.getList('/inventory', envelopeKey: 'items');
+  Future<StaffMember> toggleStaffAnalytics(
+          String id, bool canViewAnalytics) async =>
+      StaffMember.fromJson(await _api
+          .patchJson('/staff/$id/analytics-permission', body: {
+        'can_view_analytics': canViewAnalytics,
+      }));
 
-  Future<void> adjustStock(String id, {required num delta}) =>
-      _api.patchJson('/inventory/$id/stock', body: {'delta': delta});
+  // ── Inventory ─────────────────────────────────────────────────────────────
+
+  Future<List<InventoryItem>> inventory() async =>
+      (await _api.getList('/inventory', envelopeKey: 'items'))
+          .map(InventoryItem.fromJson)
+          .toList(growable: false);
+
+  Future<InventoryItem> createInventory(Map<String, dynamic> payload) async =>
+      InventoryItem.fromJson(await _api.postJson('/inventory', body: payload));
+
+  Future<InventoryItem> updateInventory(
+          String id, Map<String, dynamic> payload) async =>
+      InventoryItem.fromJson(
+          await _api.putJson('/inventory/$id', body: payload));
+
+  Future<InventoryItem> setInventoryStock(String id, Decimal stock) async =>
+      InventoryItem.fromJson(await _api
+          .patchJson('/inventory/$id/stock', body: {'current_stock': stock.toString()}));
+
+  Future<List<RestockAlert>> restockAlerts() async =>
+      (await _api.getList('/reports/restock-alerts', envelopeKey: 'items'))
+          .map(RestockAlert.fromJson)
+          .toList(growable: false);
+
+  // ── Reviews ───────────────────────────────────────────────────────────────
+
+  Future<List<Review>> reviews({String? status}) async =>
+      (await _api.getList('/reviews', envelopeKey: 'reviews', query: {
+        if (status != null) 'status': status,
+      })).map(Review.fromJson).toList(growable: false);
+
+  Future<void> moderateReview(String id, String status) =>
+      _api.patchJson('/reviews/$id/moderation', body: {'status': status});
+
+  Future<void> replyToReview(String id, String reply) =>
+      _api.postJson('/reviews/$id/reply', body: {'reply': reply, 'owner_reply': reply});
+
+  // ── Coupons ───────────────────────────────────────────────────────────────
+
+  Future<List<Coupon>> coupons() async =>
+      (await _api.getList('/discounts', envelopeKey: 'discounts'))
+          .map(Coupon.fromJson)
+          .toList(growable: false);
+
+  Future<Coupon> createCoupon(Map<String, dynamic> payload) async =>
+      Coupon.fromJson(await _api.postJson('/discounts', body: payload));
+
+  Future<Coupon> updateCoupon(String id, Map<String, dynamic> payload) async =>
+      Coupon.fromJson(await _api.patchJson('/discounts/$id', body: payload));
+
+  Future<void> deleteCoupon(String id) => _api.delete('/discounts/$id');
+
+  // ── Loyalty ───────────────────────────────────────────────────────────────
+
+  Future<LoyaltyRule> loyaltyRule() => _api
+      .getJson('/loyalty/rules')
+      .then((r) => LoyaltyRule.fromJson(r));
+
+  Future<LoyaltyRule> updateLoyaltyRule(Map<String, dynamic> payload) => _api
+      .patchJson('/loyalty/rules', body: payload)
+      .then((r) => LoyaltyRule.fromJson(r));
+
+  // ── Misc ──────────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> expenses({DateTime? from, DateTime? to}) =>
       _api.getList('/expenses', envelopeKey: 'expenses', query: {
         if (from != null) 'from': from.toIso8601String(),
         if (to != null) 'to': to.toIso8601String(),
       });
-
-  Future<List<Map<String, dynamic>>> discounts() =>
-      _api.getList('/discounts', envelopeKey: 'discounts');
-
-  Future<List<Map<String, dynamic>>> reviews({String? status}) =>
-      _api.getList('/reviews',
-          envelopeKey: 'reviews', query: {if (status != null) 'status': status});
-
-  Future<void> replyToReview(String id, String reply) =>
-      _api.postJson('/reviews/$id/reply', body: {'reply': reply});
 
   Future<Map<String, dynamic>> dashboardOverview() =>
       _api.getJson('/cafe/dashboard-overview');

@@ -1,86 +1,171 @@
-import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 import 'package:swadlink_ui/swadlink_ui.dart';
 
 import '../providers.dart';
+import 'admin/admin_pages.dart';
 
-/// Signed-in user, needed to decide what the admin surface may show.
-final currentUserProvider = FutureProvider<AuthUser?>((ref) async {
+/// Signed-in user — decides what the admin surface may show.
+final adminUserProvider = FutureProvider<AuthUser?>((ref) async {
   try {
     return await ref.watch(authServiceProvider).me();
   } catch (_) {
-    // Offline or an expired session. Return null rather than throwing so the
-    // POS stays usable — a till must keep billing when /auth/me is unreachable.
+    // A till must keep working when /auth/me is unreachable; null hides
+    // nothing (the server still enforces) but keeps the shell stable.
     return null;
   }
 });
 
 final adminCapabilitiesProvider = Provider<AdminCapabilities>((ref) {
-  final user = ref.watch(currentUserProvider).valueOrNull;
-  // Default to the least-privileged role. Guessing upward would show controls a
-  // user cannot use, and every one of them 403s server-side anyway.
+  final user = ref.watch(adminUserProvider).valueOrNull;
+  // Default to the least-privileged role; the server 403s anything higher.
   return AdminCapabilities(user?.role ?? UserRole.waiter);
 });
 
-final todaysSummaryProvider = FutureProvider<Map<String, dynamic>>((ref) {
-  final now = DateTime.now();
-  return ref.watch(reportServiceProvider).summary(
-        from: DateTime(now.year, now.month, now.day),
-        to: now,
-      );
+/// The plan banner, used by every admin page header.
+final adminCafeProfileProvider = FutureProvider<CafeProfileData?>((ref) async {
+  try {
+    return await ref.watch(cafeServiceProvider).profileDetail();
+  } catch (_) {
+    return null;
+  }
 });
 
-final topSellersProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  final now = DateTime.now();
-  return ref.watch(reportServiceProvider).topSellers(
-        from: DateTime(now.year, now.month, now.day),
-        to: now,
-      );
-});
-
-/// The till's admin surface: today's numbers, menu availability, tables.
+/// The till's admin portal: a faithful desktop port of the web `/admin` area.
 ///
-/// Desktop-only by design — a manager reconciles a shift at the till, not on a
-/// waiter's phone. Read-mostly: the actions here are the ones a manager needs
-/// mid-service (flip an item to sold out), not full CRUD, which stays on the web
-/// app where a keyboard and a big screen make it safe.
-class AdminScreen extends ConsumerWidget {
+/// One destination per web route, grouped the same way, with the same copy and
+/// the same status semantics. Desktop-only by design — a manager reconciles a
+/// shift at the till. Read-mostly by policy: the actions exposed are the ones a
+/// manager needs mid-service; full account CRUD stays in the web app.
+class AdminScreen extends ConsumerStatefulWidget {
   const AdminScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _NavDestination {
+  const _NavDestination({
+    required this.icon,
+    required this.label,
+    required this.builder,
+    this.requiresRevenue = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final WidgetBuilder builder;
+
+  /// Mirrors the web guard: revenue pages are hidden from floor staff.
+  final bool requiresRevenue;
+}
+
+class _NavSection {
+  const _NavSection({required this.label, required this.items});
+  final String label;
+  final List<_NavDestination> items;
+}
+
+class _AdminScreenState extends ConsumerState<AdminScreen> {
+  var _selected = 0;
+
+  late final List<_NavSection> _sections = [
+    _NavSection(label: 'Operations', items: [
+      _NavDestination(
+        icon: Icons.point_of_sale_outlined,
+        label: 'Dashboard',
+        builder: (_) => const AdminDashboardPage(),
+        requiresRevenue: true,
+      ),
+      _NavDestination(
+        icon: Icons.restaurant_menu_outlined,
+        label: 'Menu',
+        builder: (_) => const AdminMenuPage(),
+      ),
+      _NavDestination(
+        icon: Icons.table_bar_outlined,
+        label: 'Tables & QR',
+        builder: (_) => const AdminTablesPage(),
+      ),
+      _NavDestination(
+        icon: Icons.inventory_2_outlined,
+        label: 'Inventory',
+        builder: (_) => const AdminInventoryPage(),
+      ),
+    ]),
+    _NavSection(label: 'Guests', items: [
+      _NavDestination(
+        icon: Icons.groups_outlined,
+        label: 'Customers',
+        builder: (_) => const AdminCustomersPage(),
+        requiresRevenue: true,
+      ),
+      _NavDestination(
+        icon: Icons.reviews_outlined,
+        label: 'Reviews',
+        builder: (_) => const AdminReviewsPage(),
+      ),
+      _NavDestination(
+        icon: Icons.redeem_outlined,
+        label: 'Loyalty',
+        builder: (_) => const AdminLoyaltyPage(),
+        requiresRevenue: true,
+      ),
+      _NavDestination(
+        icon: Icons.confirmation_number_outlined,
+        label: 'Coupons',
+        builder: (_) => const AdminCouponsPage(),
+      ),
+    ]),
+    _NavSection(label: 'Settings', items: [
+      _NavDestination(
+        icon: Icons.store_outlined,
+        label: 'Cafe Profile',
+        builder: (_) => const AdminCafeProfilePage(),
+      ),
+      _NavDestination(
+        icon: Icons.badge_outlined,
+        label: 'Staff',
+        builder: (_) => const AdminStaffPage(),
+      ),
+      _NavDestination(
+        icon: Icons.lock_outline,
+        label: 'Security',
+        builder: (_) => const AdminSecurityPage(),
+      ),
+    ]),
+  ];
+
+  List<_NavDestination> get _flat =>
+      [for (final s in _sections) ...s.items];
+
+  @override
+  Widget build(BuildContext context) {
     final caps = ref.watch(adminCapabilitiesProvider);
+    final profile = ref.watch(adminCafeProfileProvider);
     final online = ref.watch(connectivityStateProvider);
 
-    return DefaultTabController(
-      length: 3,
-      child: Column(
+    final visible = _flat.where((d) => !d.requiresRevenue || caps.canViewRevenue).toList();
+    final index = _selected.clamp(0, (visible.length - 1).clamp(0, 999));
+    final current = visible[index];
+
+    return Scaffold(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const TabBar(tabs: [
-            Tab(text: 'Today'),
-            Tab(text: 'Menu'),
-            Tab(text: 'Tables'),
-          ]),
-          if (!online)
-            Container(
-              width: double.infinity,
-              color: context.swad.turmericLight,
-              padding: const EdgeInsets.all(SwadSpacing.sm),
-              child: Text(
-                'Offline — reports need a connection. Menu and tables are '
-                'showing the last synced copy.',
-                style: TextStyle(fontSize: 12, color: context.swad.turmeric),
-              ),
-            ),
+          _Sidebar(
+            sections: _sections,
+            visible: visible,
+            selectedIndex: index,
+            onSelect: (i) => setState(() => _selected = i),
+          ),
+          const VerticalDivider(width: 1),
           Expanded(
-            child: TabBarView(
+            child: Column(
               children: [
-                _TodayTab(canViewRevenue: caps.canViewRevenue),
-                const _MenuTab(),
-                const _TablesTab(),
+                _TopBar(profile: profile.valueOrNull, online: online),
+                Expanded(child: current.builder(context)),
               ],
             ),
           ),
@@ -90,291 +175,170 @@ class AdminScreen extends ConsumerWidget {
   }
 }
 
-class _TodayTab extends ConsumerWidget {
-  const _TodayTab({required this.canViewRevenue});
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.sections,
+    required this.visible,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
 
-  /// Floor staff do not see money. Mirrors the server guard rather than
-  /// replacing it.
-  final bool canViewRevenue;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!canViewRevenue) {
-      return Center(
-        child: Text('Your role does not include revenue reporting.',
-            style: TextStyle(color: context.swad.inkSoft)),
-      );
-    }
-
-    final summary = ref.watch(todaysSummaryProvider);
-    final top = ref.watch(topSellersProvider);
-
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(todaysSummaryProvider);
-        ref.invalidate(topSellersProvider);
-        await ref.read(todaysSummaryProvider.future);
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(SwadSpacing.xl),
-        children: [
-          switch (summary) {
-            AsyncData(:final value) => _summaryCards(context, value),
-            AsyncError(:final error) => _errorCard(context, error),
-            _ => const Center(child: CircularProgressIndicator()),
-          },
-          const SizedBox(height: SwadSpacing.xxl),
-          Text('Top sellers today',
-              style: TextStyle(
-                  fontWeight: FontWeight.bold, color: context.swad.ink)),
-          const SizedBox(height: SwadSpacing.md),
-          switch (top) {
-            AsyncData(:final value) when value.isEmpty => Text('Nothing sold yet.',
-                style: TextStyle(color: context.swad.inkSoft)),
-            AsyncData(:final value) => Column(
-                children: [
-                  for (final row in value.take(10))
-                    ListTile(
-                      dense: true,
-                      title: Text(_str(row, 'name_en', fallback: _str(row, 'name'))),
-                      trailing: Text('${_num(row, 'quantity')} sold'),
-                    ),
-                ],
-              ),
-            AsyncError() => Text('Could not load top sellers.',
-                style: TextStyle(color: context.swad.crimson)),
-            _ => const Center(child: CircularProgressIndicator()),
-          },
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryCards(BuildContext context, Map<String, dynamic> s) {
-    // The report endpoint's exact key names are not pinned by a Dart model, so
-    // each value is read defensively — a renamed field must show a dash, not
-    // crash the manager's only view of the day.
-    final revenue = _decimal(s, ['total_revenue', 'revenue', 'gross']);
-    final orders = _num(s, 'total_orders', alt: 'orders');
-    final average = _decimal(s, ['average_order_value', 'avg_order_value']);
-
-    return Wrap(
-      spacing: SwadSpacing.lg,
-      runSpacing: SwadSpacing.lg,
-      children: [
-        _statCard(context, 'Revenue today',
-            revenue == null ? '—' : 'Rs ${Money.format(revenue)}'),
-        _statCard(context, 'Orders', orders?.toString() ?? '—'),
-        _statCard(context, 'Average bill',
-            average == null ? '—' : 'Rs ${Money.format(average)}'),
-      ],
-    );
-  }
-
-  Widget _statCard(BuildContext context, String label, String value) {
-    final c = context.swad;
-    return Container(
-      width: 200,
-      padding: const EdgeInsets.all(SwadSpacing.lg),
-      decoration: BoxDecoration(
-        color: c.paper,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(SwadRadius.lg),
-        boxShadow: SwadShadow.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: c.inkSoft)),
-          const SizedBox(height: SwadSpacing.sm),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.bold, color: c.ink)),
-        ],
-      ),
-    );
-  }
-
-  Widget _errorCard(BuildContext context, Object error) => Container(
-        padding: const EdgeInsets.all(SwadSpacing.lg),
-        decoration: BoxDecoration(
-          color: context.swad.crimsonLight,
-          borderRadius: BorderRadius.circular(SwadRadius.lg),
-        ),
-        child: Text('Could not load today\'s figures.\n$error',
-            style: TextStyle(color: context.swad.crimson, fontSize: 12)),
-      );
-}
-
-/// Menu availability — the one admin action needed mid-service.
-class _MenuTab extends ConsumerStatefulWidget {
-  const _MenuTab();
-
-  @override
-  ConsumerState<_MenuTab> createState() => _MenuTabState();
-}
-
-class _MenuTabState extends ConsumerState<_MenuTab> {
-  String _query = '';
-  final _pending = <String>{};
-
-  Future<void> _toggle(MenuItem item) async {
-    if (!ref.read(connectivityStateProvider)) {
-      // Availability is not queued deliberately: an offline toggle would let two
-      // tills disagree about what the kitchen can make, and the outbox has no
-      // entry kind for it. Better to refuse than to silently diverge.
-      _toast('Cannot change availability while offline.', isError: true);
-      return;
-    }
-    setState(() => _pending.add(item.id));
-    try {
-      await ref.read(menuServiceProvider).toggleAvailability(item.id);
-      ref.invalidate(menuItemsProvider);
-      _toast('${item.nameEn} is now '
-          '${item.isAvailable ? 'sold out' : 'available'}.');
-    } on ApiException catch (e) {
-      _toast(e.message, isError: true);
-    } finally {
-      if (mounted) setState(() => _pending.remove(item.id));
-    }
-  }
-
-  void _toast(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: isError ? context.swad.crimson : null,
-    ));
-  }
+  final List<_NavSection> sections;
+  final List<_NavDestination> visible;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(menuItemsProvider);
-    final q = _query.trim().toLowerCase();
+    final c = context.swad;
+    var flatIndex = 0;
+    // Build the flat index values that survive after filtering.
+    final visibleIndices = <int>[
+      for (var i = 0; i < _allFlat().length; i++)
+        if (visible.contains(_allFlat()[i])) i,
+    ];
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(SwadSpacing.md),
-          child: TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(
-              hintText: 'Search the menu',
-              prefixIcon: Icon(Icons.search, size: 18),
-              isDense: true,
+    return Container(
+      width: 230,
+      color: c.paperDark,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(
+            vertical: SwadSpacing.lg, horizontal: SwadSpacing.sm),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: SwadSpacing.md),
+            child: Text(
+              'ADMIN PORTAL',
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.5,
+                  color: c.inkSoft),
             ),
           ),
-        ),
-        Expanded(
-          child: switch (items) {
-            AsyncData(:final value) => ListView(
-                children: [
-                  for (final item in value.where((i) =>
-                      q.isEmpty ||
-                      i.nameEn.toLowerCase().contains(q) ||
-                      i.nameNe.contains(q)))
-                    SwitchListTile(
-                      key: ValueKey('admin-item-${item.id}'),
-                      value: item.isAvailable,
-                      onChanged: _pending.contains(item.id)
-                          ? null
-                          : (_) => _toggle(item),
-                      title: Text(item.nameEn),
-                      subtitle: Text('Rs ${Money.format(item.effectivePrice)}'),
-                      secondary: item.isAvailable
-                          ? null
-                          : const StatusPill(
-                              label: 'SOLD OUT', tone: StatusTone.danger),
-                    ),
-                ],
+          const SizedBox(height: SwadSpacing.md),
+          for (final section in sections)
+            if (section.items.any(visible.contains)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(SwadSpacing.md,
+                    SwadSpacing.md, SwadSpacing.md, SwadSpacing.xs),
+                child: Text(section.label.toUpperCase(),
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: c.inkSoft.withValues(alpha: 0.7))),
               ),
-            AsyncError(:final error) => Center(
-                child: Text('Could not load the menu.\n$error',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: context.swad.crimson)),
+              for (final item in section.items.where(visible.contains))
+                _buildTile(context, item, visibleIndices[flatIndex++]),
+            ],
+        ],
+      ),
+    );
+  }
+
+  List<_NavDestination> _allFlat() =>
+      [for (final s in sections) ...s.items];
+
+  Widget _buildTile(BuildContext context, _NavDestination item, int index) {
+    final c = context.swad;
+    final isActive = index == selectedIndex;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: isActive ? c.saffronLight : Colors.transparent,
+        borderRadius: BorderRadius.circular(SwadRadius.md),
+        child: InkWell(
+          onTap: () => onSelect(index),
+          borderRadius: BorderRadius.circular(SwadRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: SwadSpacing.md, vertical: SwadSpacing.sm),
+            child: Row(children: [
+              Icon(item.icon,
+                  size: 16,
+                  color: isActive ? c.saffronDark : c.inkSoft),
+              const SizedBox(width: SwadSpacing.sm),
+              Expanded(
+                child: Text(item.label,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            isActive ? FontWeight.bold : FontWeight.w500,
+                        color: isActive ? c.saffronDark : c.ink)),
               ),
-            _ => const Center(child: CircularProgressIndicator()),
-          },
+              if (isActive)
+                Container(
+                    width: 6,
+                    height: 6,
+                    decoration:
+                        BoxDecoration(color: c.saffron, shape: BoxShape.circle)),
+            ]),
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _TablesTab extends ConsumerWidget {
-  const _TablesTab();
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.profile, required this.online});
+  final CafeProfileData? profile;
+  final bool online;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tables = ref.watch(tablesProvider);
-
-    return switch (tables) {
-      AsyncData(:final value) => GridView.builder(
-          padding: const EdgeInsets.all(SwadSpacing.lg),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 180,
-            mainAxisExtent: 96,
-            crossAxisSpacing: SwadSpacing.md,
-            mainAxisSpacing: SwadSpacing.md,
+  Widget build(BuildContext context) {
+    final c = context.swad;
+    final days = profile?.daysRemaining;
+    final trial = (profile?.planTier ?? 'trial') == 'trial';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: SwadSpacing.xl, vertical: SwadSpacing.sm),
+          decoration: BoxDecoration(
+              color: c.paper, border: Border(bottom: BorderSide(color: c.border))),
+          child: Row(children: [
+            Icon(Icons.store_mall_directory_outlined, size: 18, color: c.saffron),
+            const SizedBox(width: SwadSpacing.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(profile?.name ?? 'Cafe',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(
+                  [
+                    if (profile?.planTier != null) profile!.planTier.toUpperCase(),
+                    if (days != null) '$days days ${days >= 0 ? "left" : "overdue"}',
+                  ].join(' · '),
+                  style: TextStyle(fontSize: 11, color: c.inkSoft),
+                ),
+              ]),
+            ),
+            StatusPill(
+              label: online ? 'ONLINE' : 'OFFLINE',
+              tone: online ? StatusTone.success : StatusTone.danger,
+            ),
+          ]),
+        ),
+        if (trial && days != null && days <= 7)
+          Container(
+            width: double.infinity,
+            color: days < 0 ? c.crimsonLight : c.turmericLight,
+            padding: const EdgeInsets.symmetric(
+                horizontal: SwadSpacing.xl, vertical: SwadSpacing.sm),
+            child: Text(
+              days < 0
+                  ? 'Your trial has expired. Contact Swad Link to reactivate.'
+                  : 'Trial ends in $days day${days == 1 ? '' : 's'} — contact Swad Link to extend.',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: days < 0 ? c.crimson : c.turmeric),
+            ),
           ),
-          itemCount: value.length,
-          itemBuilder: (_, i) {
-            final t = value[i];
-            return Container(
-              padding: const EdgeInsets.all(SwadSpacing.md),
-              decoration: BoxDecoration(
-                color: context.swad.paper,
-                border: Border.all(color: context.swad.border),
-                borderRadius: BorderRadius.circular(SwadRadius.lg),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(t.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  StatusPill.tableStatus(t.status),
-                ],
-              ),
-            );
-          },
-        ),
-      AsyncError(:final error) => Center(
-          child: Text('Could not load tables.\n$error',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.swad.crimson)),
-        ),
-      _ => const Center(child: CircularProgressIndicator()),
-    };
+      ],
+    );
   }
-}
-
-// ── Defensive readers for untyped report payloads ─────────────────────────────
-
-String _str(Map<String, dynamic> m, String key, {String fallback = ''}) {
-  final v = m[key];
-  return v is String && v.isNotEmpty ? v : fallback;
-}
-
-num? _num(Map<String, dynamic> m, String key, {String? alt}) {
-  final v = m[key] ?? (alt == null ? null : m[alt]);
-  if (v is num) return v;
-  if (v is String) return num.tryParse(v);
-  return null;
-}
-
-/// Reads a money value under any of [keys].
-///
-/// Goes through [Money.parse] rather than `double.parse` — a report figure that
-/// round-trips through binary floating point is exactly the bug the money layer
-/// exists to prevent. `Money.parse` returns zero for anything it cannot read, so
-/// an unparseable value is reported as Rs 0.00 rather than crashing the view;
-/// a MISSING key still returns null so the card shows a dash instead of
-/// claiming the cafe took nothing.
-Decimal? _decimal(Map<String, dynamic> m, List<String> keys) {
-  for (final key in keys) {
-    final v = m[key];
-    if (v != null) return Money.parse(v);
-  }
-  return null;
 }

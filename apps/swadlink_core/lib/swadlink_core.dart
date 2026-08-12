@@ -17,6 +17,7 @@ export 'src/money/amount_in_words.dart';
 // Domain models mirroring prisma/schema.prisma.
 export 'src/models/enums.dart';
 export 'src/models/models.dart';
+export 'src/models/admin_models.dart';
 export 'src/models/receipt.dart';
 export 'src/models/json.dart' show JsonMap;
 

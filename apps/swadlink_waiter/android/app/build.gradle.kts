@@ -12,6 +12,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications 18.x uses java.time APIs, which do not
+        // exist below API 26. Desugaring backports them so scheduled
+        // notifications work on the older Android phones a cafe actually has.
+        // Without this the build fails outright at :app:checkDebugAarMetadata.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -38,6 +43,13 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // Required by isCoreLibraryDesugaringEnabled above. Version 2.1.4+ is the
+    // minimum flutter_local_notifications 18.x accepts — an older one fails the
+    // same AAR metadata check that enabling desugaring was meant to fix.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

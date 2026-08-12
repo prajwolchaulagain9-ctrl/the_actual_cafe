@@ -3,9 +3,12 @@
 Android resolves a channel's sound by **resource name** at the moment the
 channel is created. Three things follow from that:
 
-1. The files must sit in this directory with these exact names.
-2. Lowercase letters, digits and underscores only — a capital letter or a hyphen
-   makes the resource fail to compile.
+1. The files must sit in `android/app/src/main/res/raw/` with these exact names.
+2. Lowercase letters, digits and underscores only — a capital letter, a hyphen,
+   or a dot makes the resource fail to compile. This document used to live in
+   `res/raw/` itself and broke the Android build for exactly that reason
+   (`README.md` has capitals and a dot), which is why it now lives here. Nothing
+   but sound files belongs in that directory.
 3. **Channels are immutable once created.** If the app runs without these files,
    Android registers the channels with the default sound and will keep using it
    even after you add the files. Fixing it then requires uninstalling the app
