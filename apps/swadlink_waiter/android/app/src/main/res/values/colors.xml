@@ -9,6 +9,6 @@
   follows the system theme the same way SwadTheme does.
 -->
 <resources>
-    <!-- --paper -->
+    <!-- The CSS var named "paper" in globals.css. -->
     <color name="swad_launch_bg">#FFFBF3</color>
 </resources>
