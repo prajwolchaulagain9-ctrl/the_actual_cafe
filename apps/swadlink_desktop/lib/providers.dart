@@ -99,7 +99,10 @@ final apiClientProvider = Provider<ApiClient>((ref) => ApiClient(
       tokenStore: ref.watch(tokenStoreProvider),
     ));
 
-final signedInProvider = StateProvider<bool>((ref) => false);
+final signedInProvider = StateProvider<bool>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return prefs.getString('accessToken') != null;
+});
 
 // ── Stores ───────────────────────────────────────────────────────────────────
 
@@ -127,6 +130,8 @@ final reportServiceProvider = Provider<ReportService>(
     (ref) => ReportService(ref.watch(apiClientProvider)));
 final adminServiceProvider =
     Provider<AdminService>((ref) => AdminService(ref.watch(apiClientProvider)));
+final staffServiceProvider =
+    Provider<StaffService>((ref) => StaffService(ref.watch(apiClientProvider)));
 
 final realtimeServiceProvider = Provider<RealtimeService>((ref) => RealtimeService(
       // Origin, not the /api/v1 base — see socketOriginProvider.
@@ -196,7 +201,26 @@ final billingServiceProvider = Provider<BillingService>((ref) {
   );
 });
 
-// ── Sync ─────────────────────────────────────────────────────────────────────
+// ── Active Orders ────────────────────────────────────────────────────────────
+
+/// Fetches all currently active (unbilled) orders so the cashier can settle
+/// tables opened by waiters.
+///
+/// We fetch a broad window (confirmed + preparing + ready + served) because a
+/// cashier at a till needs to see everything the kitchen is working on, not
+/// just one status bucket. The list is filtered client-side to exclude paid
+/// orders.
+final activeOrdersProvider = FutureProvider<List<Order>>((ref) async {
+  final svc = ref.watch(orderServiceProvider);
+  // Fetch recent orders across the active statuses. The server returns them
+  // newest-first; 50 is plenty for a single shift.
+  final orders = await svc.list(limit: 50);
+  return orders
+      .where((o) => !o.status.isTerminal && o.paymentStatus != PaymentStatus.paid)
+      .toList();
+});
+
+// ── Menu Data ─────────────────────────────────────────────────────────────────────
 
 /// Drains the outbox.
 ///
@@ -371,3 +395,21 @@ final cafeSettingsProvider = FutureProvider<CafeSettings?>((ref) async {
 // ── Cart ─────────────────────────────────────────────────────────────────────
 
 final cartProvider = StateProvider<Cart>((ref) => const Cart());
+
+// ── Customers ────────────────────────────────────────────────────────────────
+
+/// Customer search, for attaching one to a bill.
+///
+/// Server-only, with no mirror fallback: khata and loyalty both hinge on the
+/// balance being current, and a cached balance is exactly the figure that must
+/// not be trusted when deciding whether to extend credit. Offline, the picker
+/// says so rather than showing a stale tab.
+///
+/// autoDispose so a shift's worth of searches does not accumulate in memory.
+final customerSearchProvider =
+    FutureProvider.autoDispose.family<List<Customer>, String>((ref, query) async {
+  final trimmed = query.trim();
+  return ref.watch(customerServiceProvider).list(
+        search: trimmed.isEmpty ? null : trimmed,
+      );
+});

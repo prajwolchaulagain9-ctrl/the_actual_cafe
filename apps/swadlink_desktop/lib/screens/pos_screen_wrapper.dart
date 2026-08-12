@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 import 'package:swadlink_ui/swadlink_ui.dart';
 
 import '../providers.dart';
+import 'active_orders_sidebar.dart';
+import 'pos/desktop_pickers.dart';
+import 'pos/desktop_pos_panes.dart';
+import 'pos/desktop_settle_dialog.dart';
 
 /// The till's POS surface.
 ///
-/// Wraps the shared presentational [PosScreen] from swadlink_ui and owns the
-/// state, the settle flow and the printing. The order of operations in
-/// [_settle] is the most important thing in this file — see the comment there.
+/// Owns the cart state, the settle flow, the printing, and the keyboard map.
+/// The panes themselves are in `pos/desktop_pos_panes.dart`.
+///
+/// Three panes on a till: active orders, menu, cart. The orders rail folds away
+/// below [SwadSizing.threePaneBreakpoint] so a 1024-wide laptop still gets a
+/// usable menu and cart rather than three cramped columns.
+///
+/// The order of operations in [_settle] is the most important thing in this file
+/// — see the comment there.
 class PosScreenWrapper extends ConsumerStatefulWidget {
   const PosScreenWrapper({super.key});
 
@@ -29,6 +40,20 @@ class _PosScreenWrapperState extends ConsumerState<PosScreenWrapper> {
   /// would POST to `/orders/{localId}/pay` and 404 forever.
   var _openOrderIsQueued = false;
 
+  // Menu pane state. Held here rather than in the pane so the keyboard
+  // shortcuts, which belong to the screen, can drive it.
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _query = '';
+  String? _categoryId;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
@@ -40,40 +65,203 @@ class _PosScreenWrapperState extends ConsumerState<PosScreenWrapper> {
     // disk. Showing the POS before then would let a cashier settle a bill with
     // a sequence that restarts at 001 and duplicates a printed number.
     if (minter.isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     if (minter.hasError) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(SwadSpacing.xl),
-            child: Text(
-              'Cannot start billing: the bill-number sequence could not be '
-              'read from local storage.\n\n${minter.error}',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.swad.crimson),
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SwadEmptyState(
+            icon: Icons.report_problem_rounded,
+            title: 'Cannot start billing',
+            message: 'The bill-number sequence could not be read from local '
+                'storage, so this till cannot mint a bill number safely.\n\n'
+                '${minter.error}',
+            tone: StatusTone.danger,
+            action: OutlinedButton(
+              onPressed: () => ref.invalidate(minterFutureProvider),
+              child: const Text('Try again'),
             ),
           ),
         ),
       );
     }
 
-    return PosScreen(
-      categories: categories.valueOrNull ?? const [],
-      items: items.valueOrNull ?? const [],
-      cart: cart,
-      loading: items.isLoading && items.valueOrNull == null,
-      busy: _busy,
-      isOnline: ref.watch(connectivityStateProvider),
-      queuedCount: ref.watch(outboxPendingCountProvider),
-      isSyncing: ref.watch(syncingProvider),
-      onCartChanged: (next) => ref.read(cartProvider.notifier).state = next,
-      onSubmit: _submit,
-      onSettle: _openSettleSheet,
+    return CallbackShortcuts(
+      bindings: {
+        // A cashier's hands are on the keyboard and the cash drawer. Every one
+        // of these has a visible hint somewhere on screen.
+        const SingleActivator(LogicalKeyboardKey.slash): _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.escape): _clearSearch,
+        const SingleActivator(LogicalKeyboardKey.f4): _openSettleSheet,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true):
+            _openSettleSheet,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Column(
+          children: [
+            ConnectionBanner(
+              isOnline: ref.watch(connectivityStateProvider),
+              queuedCount: ref.watch(outboxPendingCountProvider),
+              isSyncing: ref.watch(syncingProvider),
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  // Folded away on a narrow window: three columns at 1024 wide
+                  // leaves the menu unusable, and the menu is the point.
+                  if (context.isExtraWide)
+                    ActiveOrdersSidebar(
+                      selectedOrderId: _openOrderId,
+                      onOrderSelected: (order) =>
+                          _loadOrder(order, items.valueOrNull ?? const []),
+                    ),
+                  Expanded(
+                    child: DesktopMenuPane(
+                      categories: categories.valueOrNull ?? const [],
+                      items: items.valueOrNull ?? const [],
+                      cart: cart,
+                      query: _query,
+                      categoryId: _categoryId,
+                      searchController: _searchController,
+                      searchFocus: _searchFocus,
+                      loading: items.isLoading && items.valueOrNull == null,
+                      onQueryChanged: (v) => setState(() => _query = v),
+                      onCategoryChanged: (id) =>
+                          setState(() => _categoryId = id),
+                      onItemTap: _add,
+                    ),
+                  ),
+                  SizedBox(
+                    width: SwadSizing.cartPaneWidth,
+                    child: DesktopCartPane(
+                      cart: cart,
+                      busy: _busy,
+                      orderSent: _openOrderId != null,
+                      onQuantityChanged: (line, qty) => _updateCart(
+                        cart.setQuantity(line.item.id, qty,
+                            instructions: line.instructions),
+                      ),
+                      onRemove: (line) => _updateCart(
+                        cart.remove(line.item.id,
+                            instructions: line.instructions),
+                      ),
+                      onClear: _clearCart,
+                      onOrderTypeChanged: (type) =>
+                          _updateCart(cart.withOrderType(type)),
+                      onPickTable: _pickTable,
+                      onPickCustomer: _pickCustomer,
+                      onSubmit: _submit,
+                      onSettle: _openSettleSheet,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
+
+  // ── Cart edits ─────────────────────────────────────────────────────────────
+
+  void _updateCart(Cart next) => ref.read(cartProvider.notifier).state = next;
+
+  void _add(MenuItem item) => _updateCart(ref.read(cartProvider).add(item));
+
+  void _focusSearch() => _searchFocus.requestFocus();
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+    _searchFocus.unfocus();
+  }
+
+  /// Clears the cart, and forgets any order it was attached to.
+  ///
+  /// Dropping [_openOrderId] matters: keeping it would attach the NEXT
+  /// customer's items to the previous customer's order.
+  Future<void> _clearCart() async {
+    final cart = ref.read(cartProvider);
+    // An order already sent to the kitchen is food being cooked. Clearing the
+    // cart does not cancel it, and a cashier must not discover that later.
+    if (_openOrderId != null && cart.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Clear this bill?'),
+          content: const Text(
+            'This order has already gone to the kitchen. Clearing the screen '
+            'does not cancel it — the food is still being made, and the bill '
+            'will need settling from the active orders list.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Keep it'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Clear screen'),
+            ),
+          ],
+        ),
+      );
+      if (!(confirmed ?? false)) return;
+    }
+
+    _updateCart(cart.clear());
+    setState(() {
+      _openOrderId = null;
+      _openOrderIsQueued = false;
+    });
+  }
+
+  /// Loads an existing server order into the POS cart for billing.
+  void _loadOrder(Order order, List<MenuItem> menu) {
+    final cart = Cart.fromOrder(order, menu);
+    _updateCart(cart);
+    setState(() {
+      _openOrderId = order.id;
+      _openOrderIsQueued = false; // server orders are never local-only
+    });
+  }
+
+  // ── Attachments ────────────────────────────────────────────────────────────
+
+  Future<void> _pickTable() async {
+    final cart = ref.read(cartProvider);
+    final picked = await showDialog<CafeTable>(
+      context: context,
+      builder: (_) => DesktopTablePicker(selectedTableId: cart.tableId),
+    );
+    if (picked == null) return; // dismissed, change nothing
+
+    final current = ref.read(cartProvider);
+    _updateCart(picked.id.isEmpty
+        // The "No table" sentinel, as distinct from dismissing the dialog.
+        ? current.withTable(null, null)
+        : current.withTable(picked.id, picked.name));
+  }
+
+  Future<void> _pickCustomer() async {
+    final cart = ref.read(cartProvider);
+    final picked = await showDialog<Customer>(
+      context: context,
+      builder: (_) => DesktopCustomerPicker(selected: cart.customer),
+    );
+    if (picked == null) return;
+
+    final current = ref.read(cartProvider);
+    _updateCart(
+        picked.id.isEmpty ? current.withCustomer(null) : current.withCustomer(picked));
+  }
+
+  // ── Kitchen ────────────────────────────────────────────────────────────────
 
   /// Sends the cart to the kitchen and prints a KOT.
   Future<void> _submit() async {
@@ -94,6 +282,8 @@ class _PosScreenWrapperState extends ConsumerState<PosScreenWrapper> {
       _toast(result.queued
           ? 'Order queued — it will reach the kitchen when the connection returns.'
           : 'Order sent to the kitchen.');
+      // A new ticket changes the active-orders rail.
+      ref.invalidate(activeOrdersProvider);
     } on ApiException catch (e) {
       _toast(e.message, isError: true);
     } finally {
@@ -101,24 +291,33 @@ class _PosScreenWrapperState extends ConsumerState<PosScreenWrapper> {
     }
   }
 
+  // ── Settle ─────────────────────────────────────────────────────────────────
+
   Future<void> _openSettleSheet() async {
+    if (_busy) return;
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) {
       _toast('Add at least one item.');
       return;
     }
+    // Settling a dine-in bill with no table would 400 server-side, and the
+    // cashier would learn that after taking the money.
+    final blocked = cart.blockedReason;
+    if (blocked != null) {
+      _toast(blocked);
+      return;
+    }
 
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => SettleSheet(
+      builder: (dialogContext) => DesktopSettleDialog(
         total: cart.grandTotal,
         isOnline: ref.read(connectivityStateProvider),
         customer: cart.customer,
+        tableName: cart.tableName,
         busy: _busy,
         onSettle: (method) {
-          Navigator.of(sheetContext).pop();
+          Navigator.of(dialogContext).pop();
           _settle(method);
         },
       ),
@@ -163,9 +362,11 @@ class _PosScreenWrapperState extends ConsumerState<PosScreenWrapper> {
       // 3. The sale is safe; release the cart so the next customer can be served
       // even if everything after this point fails.
       final settledCart = cart;
-      ref.read(cartProvider.notifier).state = const Cart();
+      _updateCart(const Cart());
       _openOrderId = null;
       _openOrderIsQueued = false;
+      // The settled ticket is no longer active.
+      ref.invalidate(activeOrdersProvider);
 
       if (!mounted) return;
       _announceSettlement(settled);
