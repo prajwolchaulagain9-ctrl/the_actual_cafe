@@ -22,6 +22,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    # The product mark, same file the web serves at /swadlink-logo.png.
+    - assets/brand/
+
   # Bundled, not fetched at runtime: a till and a waiter handset both have to
   # render a correct bill offline, and a font that arrives over the network is a
   # font that is missing exactly when the connection is.

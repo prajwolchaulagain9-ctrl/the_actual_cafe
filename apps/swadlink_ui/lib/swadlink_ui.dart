@@ -10,6 +10,8 @@ library swadlink_ui;
 
 export 'src/theme/swad_theme.dart';
 export 'src/widgets/widgets.dart';
+export 'src/widgets/primitives.dart';
+export 'src/widgets/brand.dart';
 
 // POS screens. Presentational only — state is owned by the host app, so these
 // can be driven by tests, by Riverpod, or by a preview harness.
