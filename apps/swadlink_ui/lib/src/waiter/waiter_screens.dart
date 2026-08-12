@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 
 import '../theme/swad_theme.dart';
+import '../widgets/primitives.dart';
 import '../widgets/widgets.dart';
 
 /// The floor view a waiter works from.
@@ -31,8 +32,6 @@ class TablesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.swad;
-
     if (loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -49,24 +48,37 @@ class TablesScreen extends StatelessWidget {
         ConnectionBanner(isOnline: isOnline, queuedCount: queuedCount),
         Expanded(
           child: tables.isEmpty
-              ? Center(
-                  child: Text('No tables set up yet',
-                      style: TextStyle(color: c.inkSoft)),
+              ? const SwadEmptyState(
+                  icon: Icons.table_restaurant_outlined,
+                  // Asserted verbatim by waiter_screens_test.dart.
+                  title: 'No tables set up yet',
+                  message: 'Ask a manager to add tables in the admin panel.',
                 )
               : ListView(
-                  padding: const EdgeInsets.all(SwadSpacing.md),
+                  padding: const EdgeInsets.fromLTRB(SwadSpacing.md,
+                      SwadSpacing.md, SwadSpacing.md, SwadSpacing.xxl),
                   children: [
                     for (final floor in floors) ...[
                       if (floors.length > 1)
                         Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: SwadSpacing.sm),
-                          child: Text(
-                            floor,
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: c.inkSoft),
+                          padding: const EdgeInsets.only(
+                              bottom: SwadSpacing.sm, top: SwadSpacing.xs),
+                          child: Row(
+                            children: [
+                              Icon(Icons.stairs_outlined,
+                                  size: 13, color: context.swad.inkSoft),
+                              const SizedBox(width: SwadSpacing.xs + 2),
+                              // Plain floor name: the test looks for it exactly.
+                              Text(
+                                floor,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: SwadType.overline,
+                                  letterSpacing: 1.1,
+                                  color: context.swad.inkSoft,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       GridView.builder(
@@ -74,15 +86,23 @@ class TablesScreen extends StatelessWidget {
                         physics: const NeverScrollableScrollPhysics(),
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 160,
-                          mainAxisExtent: 104,
-                          crossAxisSpacing: SwadSpacing.sm,
-                          mainAxisSpacing: SwadSpacing.sm,
+                          maxCrossAxisExtent: 172,
+                          // Taller than before: the tile now carries a status
+                          // band, and a squeezed pill was the first thing to
+                          // overflow on a small phone.
+                          mainAxisExtent: 118,
+                          crossAxisSpacing: SwadSpacing.sm + 2,
+                          mainAxisSpacing: SwadSpacing.sm + 2,
                         ),
                         itemCount: byFloor[floor]!.length,
-                        itemBuilder: (_, i) =>
-                            _tile(context, byFloor[floor]![i]),
+                        itemBuilder: (_, i) => _TableTile(
+                          table: byFloor[floor]![i],
+                          mine: myStaffId != null &&
+                              byFloor[floor]![i].assignedStaffId == myStaffId,
+                          onTap: () => onTableTap(byFloor[floor]![i]),
+                        ),
                       ),
+                      const SizedBox(height: SwadSpacing.md),
                     ],
                   ],
                 ),
@@ -90,62 +110,116 @@ class TablesScreen extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _tile(BuildContext context, CafeTable table) {
+/// One table on the floor plan.
+///
+/// The status band down the left edge is the point: a waiter crossing the room
+/// reads the colour before the words, and a band survives at a glance angle
+/// where a small pill does not.
+class _TableTile extends StatelessWidget {
+  const _TableTile({
+    required this.table,
+    required this.mine,
+    required this.onTap,
+  });
+
+  final CafeTable table;
+  final bool mine;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.swad;
-    final mine = myStaffId != null && table.assignedStaffId == myStaffId;
 
-    final (bg, border) = switch (table.status) {
-      TableStatus.available => (c.forestLight, c.forest),
-      TableStatus.occupied => (c.turmericLight, c.turmeric),
-      TableStatus.reserved => (c.saffronLight, c.saffron),
-      TableStatus.cleaning => (c.paperDark, c.border),
-      _ => (c.paperDark, c.border),
+    final tone = switch (table.status) {
+      TableStatus.available => StatusTone.success,
+      TableStatus.occupied => StatusTone.warning,
+      TableStatus.reserved => StatusTone.info,
+      _ => StatusTone.neutral,
     };
+    final resolved = c.toneOf(tone);
 
     return Material(
-      color: bg,
+      color: resolved.bg,
       borderRadius: BorderRadius.circular(SwadRadius.lg),
       child: InkWell(
         key: ValueKey('table-${table.id}'),
-        onTap: () => onTableTap(table),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(SwadRadius.lg),
         child: Container(
-          padding: const EdgeInsets.all(SwadSpacing.md),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(SwadRadius.lg),
-            border: Border.all(color: border, width: mine ? 2 : 1),
+            border: Border.all(
+              color: mine ? c.saffron : resolved.border.withValues(alpha: 0.45),
+              width: mine ? 2 : 1,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      table.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: c.ink),
-                    ),
+              // The status band.
+              Container(width: 5, color: resolved.border),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(SwadSpacing.md - 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              table.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 18,
+                                color: c.ink,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          // Icons.person is asserted by the test as the
+                          // "my section" marker.
+                          if (mine)
+                            Icon(Icons.person, size: 14, color: c.saffronDark),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Icon(Icons.people_outline, size: 13, color: c.inkSoft),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${table.capacity}',
+                            style: TextStyle(
+                                fontSize: SwadType.caption, color: c.inkSoft),
+                          ),
+                          if (table.assignedStaffName != null && !mine) ...[
+                            Text(' · ',
+                                style: TextStyle(
+                                    fontSize: SwadType.caption,
+                                    color: c.inkSoft)),
+                            Flexible(
+                              child: Text(
+                                table.assignedStaffName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: SwadType.overline,
+                                    color: c.inkSoft),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      StatusPill.tableStatus(table.status),
+                    ],
                   ),
-                  if (mine)
-                    Icon(Icons.person, size: 14, color: c.saffronDark),
-                ],
+                ),
               ),
-              Row(
-                children: [
-                  Icon(Icons.people_outline, size: 13, color: c.inkSoft),
-                  const SizedBox(width: 4),
-                  Text('${table.capacity}',
-                      style: TextStyle(fontSize: 12, color: c.inkSoft)),
-                ],
-              ),
-              StatusPill.tableStatus(table.status),
             ],
           ),
         ),
@@ -176,19 +250,13 @@ class NotificationInbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.swad;
-
     if (notifications.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.notifications_none, size: 40, color: c.inkSoft),
-            const SizedBox(height: SwadSpacing.sm),
-            Text('Nothing needs attention',
-                style: TextStyle(color: c.inkSoft)),
-          ],
-        ),
+      return const SwadEmptyState(
+        icon: Icons.notifications_none_rounded,
+        // Asserted verbatim by waiter_screens_test.dart.
+        title: 'Nothing needs attention',
+        message: 'Calls from tables and kitchen updates land here.',
+        tone: StatusTone.success,
       );
     }
 
@@ -203,9 +271,10 @@ class NotificationInbox extends StatelessWidget {
       });
 
     return ListView.separated(
-      padding: const EdgeInsets.all(SwadSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+          SwadSpacing.md, SwadSpacing.md, SwadSpacing.md, SwadSpacing.xxl),
       itemCount: sorted.length,
-      separatorBuilder: (_, __) => const SizedBox(height: SwadSpacing.sm),
+      separatorBuilder: (context, index) => const SizedBox(height: SwadSpacing.sm),
       itemBuilder: (_, i) => _row(context, sorted[i]),
     );
   }
@@ -214,23 +283,56 @@ class NotificationInbox extends StatelessWidget {
     final c = context.swad;
     final urgent = n.isUrgent && n.needsAcknowledgement;
     final busy = busyId == n.id;
+    final handled = !n.needsAcknowledgement;
+
+    final tone = urgent
+        ? StatusTone.danger
+        : (handled ? StatusTone.neutral : StatusTone.info);
+    final resolved = c.toneOf(tone);
+    final borderColor =
+        urgent ? c.crimson : (handled ? c.border : resolved.border);
 
     return Container(
       key: ValueKey('notification-${n.id}'),
       padding: const EdgeInsets.all(SwadSpacing.md),
       decoration: BoxDecoration(
-        color: urgent ? c.crimsonLight : c.paperDark,
-        borderRadius: BorderRadius.circular(SwadRadius.md),
-        border: Border.all(color: urgent ? c.crimson : c.border),
+        // A handled alert recedes to the plain surface; anything still needing a
+        // waiter keeps its tint. The list is read under pressure, and the eye
+        // has to land on the row that still wants something.
+        color: handled ? c.paper : resolved.bg,
+        borderRadius: BorderRadius.circular(SwadRadius.lg),
+        border: Border(
+          top: BorderSide(color: borderColor),
+          right: BorderSide(color: borderColor),
+          bottom: BorderSide(color: borderColor),
+          // A thick left edge rather than a child band: a Row with
+          // crossAxisAlignment.stretch inside a ListView has unbounded height
+          // and renders nothing at all. A border needs no height to resolve.
+          left: BorderSide(
+            color: handled ? c.border : resolved.border,
+            width: urgent ? 5 : 4,
+          ),
+        ),
       ),
       child: Row(
         children: [
-          Icon(
-            urgent ? Icons.priority_high : Icons.notifications,
-            size: 18,
-            color: urgent ? c.crimson : c.inkSoft,
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: handled ? c.paperDark : resolved.bg,
+              borderRadius: BorderRadius.circular(SwadRadius.sm),
+            ),
+            child: Icon(
+              // Icons.priority_high marks an urgent alert; the test looks for
+              // it by name.
+              urgent ? Icons.priority_high : Icons.notifications,
+              size: 17,
+              color: handled ? c.inkSoft : resolved.fg,
+            ),
           ),
-          const SizedBox(width: SwadSpacing.md),
+          const SizedBox(width: SwadSpacing.md - 2),
           Expanded(
             child: GestureDetector(
               onTap: onTap == null ? null : () => onTap!(n),
@@ -240,13 +342,23 @@ class NotificationInbox extends StatelessWidget {
                   Text(
                     n.title,
                     style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13, color: c.ink),
+                      fontWeight: FontWeight.w700,
+                      fontSize: SwadType.bodySmall,
+                      color: c.ink,
+                    ),
                   ),
-                  Text(n.message,
-                      style: TextStyle(fontSize: 12, color: c.inkSoft)),
+                  const SizedBox(height: 1),
+                  Text(
+                    n.message,
+                    style: TextStyle(
+                      fontSize: SwadType.caption,
+                      color: c.inkSoft,
+                      height: 1.4,
+                    ),
+                  ),
                   if (n.escalated)
                     const Padding(
-                      padding: EdgeInsets.only(top: SwadSpacing.xs),
+                      padding: EdgeInsets.only(top: SwadSpacing.xs + 2),
                       child: StatusPill(
                           label: 'ESCALATED', tone: StatusTone.danger),
                     ),
@@ -254,13 +366,18 @@ class NotificationInbox extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: SwadSpacing.sm),
           if (n.needsAcknowledgement)
             FilledButton(
               key: ValueKey('ack-${n.id}'),
               onPressed: busy ? null : () => onAcknowledge(n),
               style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: SwadSpacing.md),
+                backgroundColor: urgent ? c.crimson : null,
+                // Comfortably past the 48dp minimum: this is tapped in a hurry,
+                // often one-handed.
+                minimumSize: const Size(0, SwadSizing.minTouchTarget),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: SwadSpacing.lg),
               ),
               child: busy
                   ? const SizedBox(
@@ -270,7 +387,8 @@ class NotificationInbox extends StatelessWidget {
                   : const Text('Got it'),
             )
           else
-            Icon(Icons.check_circle, size: 18, color: c.forest),
+            // Icons.check_circle is the test's marker for a handled row.
+            Icon(Icons.check_circle, size: 20, color: c.forest),
         ],
       ),
     );
