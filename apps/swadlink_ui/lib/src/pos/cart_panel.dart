@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 
 import '../theme/swad_theme.dart';
+import '../widgets/primitives.dart';
 import '../widgets/widgets.dart';
 
 /// The cart panel: lines, totals, and the actions that commit a sale.
@@ -72,44 +73,69 @@ class CartPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  cart.orderType == OrderType.dineIn
-                      ? (cart.tableName ?? 'No table')
-                      : 'Takeaway',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 16, color: c.ink),
+                Row(
+                  children: [
+                    Icon(
+                      cart.orderType == OrderType.dineIn
+                          ? Icons.table_restaurant_rounded
+                          : Icons.shopping_bag_outlined,
+                      size: 15,
+                      color: c.inkSoft,
+                    ),
+                    const SizedBox(width: SwadSpacing.sm - 2),
+                    Flexible(
+                      child: Text(
+                        cart.orderType == OrderType.dineIn
+                            ? (cart.tableName ?? 'No table')
+                            : 'Takeaway',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: SwadType.subtitle + 1,
+                          color: c.ink,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (cart.customer != null)
-                  Text(
-                    cart.customer!.displayName,
-                    style: TextStyle(fontSize: 12, color: c.inkSoft),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 21),
+                    child: Text(
+                      cart.customer!.displayName,
+                      style: TextStyle(
+                          fontSize: SwadType.caption, color: c.inkSoft),
+                    ),
                   ),
               ],
             ),
           ),
           if (cart.isNotEmpty)
-            TextButton(
+            TextButton.icon(
               onPressed: busy ? null : onClear,
-              child: Text('Clear', style: TextStyle(color: c.crimson)),
+              icon: Icon(Icons.delete_outline_rounded,
+                  size: 15, color: c.crimson),
+              label: Text('Clear', style: TextStyle(color: c.crimson)),
+              style: TextButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: SwadSpacing.sm),
+                minimumSize: const Size(0, 36),
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _empty(BuildContext context) {
-    final c = context.swad;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.shopping_cart_outlined, size: 40, color: c.inkSoft),
-          const SizedBox(height: SwadSpacing.sm),
-          Text('Tap items to add', style: TextStyle(color: c.inkSoft)),
-        ],
-      ),
-    );
-  }
+  Widget _empty(BuildContext context) => const SwadEmptyState(
+        icon: Icons.shopping_cart_outlined,
+        // Asserted verbatim by pos_screen_test.dart.
+        title: 'Tap items to add',
+        message: 'Everything you add shows up here.',
+        compact: true,
+      );
 
   Widget _line(BuildContext context, CartLine line) {
     final c = context.swad;
@@ -195,11 +221,19 @@ class CartPanel extends StatelessWidget {
             children: [
               Text('Total',
                   style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 16, color: c.ink)),
+                      fontWeight: FontWeight.w700,
+                      fontSize: SwadType.subtitle + 1,
+                      color: c.ink)),
+              // One Text, not a 'Rs ' + figure pair: the amount has to be
+              // selectable and readable as a single string, and pos_screen_test
+              // asserts it that way.
               MoneyText(
                 cart.grandTotal,
                 emphasise: true,
-                style: TextStyle(fontSize: 22, color: c.saffronDark),
+                style: TextStyle(
+                  fontSize: SwadType.moneyLarge - 2,
+                  color: c.saffronDark,
+                ),
               ),
             ],
           ),
@@ -213,31 +247,42 @@ class CartPanel extends StatelessWidget {
               child: Text(
                 blocked,
                 key: const ValueKey('cart-blocked-reason'),
-                style: TextStyle(fontSize: 12, color: c.crimson),
+                style: TextStyle(
+                  fontSize: SwadType.caption,
+                  color: c.crimson,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
 
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  key: const ValueKey('cart-send-to-kitchen'),
-                  onPressed: (busy || !cart.canSubmit) ? null : onSubmit,
-                  child: const Text('Send to kitchen'),
+                child: SizedBox(
+                  height: SwadSizing.posButtonHeight - 6,
+                  child: OutlinedButton(
+                    key: const ValueKey('cart-send-to-kitchen'),
+                    onPressed: (busy || !cart.canSubmit) ? null : onSubmit,
+                    child: const Text('Send to kitchen'),
+                  ),
                 ),
               ),
               const SizedBox(width: SwadSpacing.sm),
               Expanded(
-                child: FilledButton(
-                  key: const ValueKey('cart-settle'),
-                  onPressed: (busy || !cart.canSubmit) ? null : onSettle,
-                  child: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Bill & pay'),
+                child: SizedBox(
+                  height: SwadSizing.posButtonHeight - 6,
+                  child: FilledButton(
+                    key: const ValueKey('cart-settle'),
+                    onPressed: (busy || !cart.canSubmit) ? null : onSettle,
+                    child: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Bill & pay'),
+                  ),
                 ),
               ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 
 import '../theme/swad_theme.dart';
+import '../widgets/primitives.dart';
 import '../widgets/widgets.dart';
 import 'cart_panel.dart';
 
@@ -88,11 +89,19 @@ class _PosScreenState extends State<PosScreen> {
           ? FloatingActionButton.extended(
               key: const ValueKey('pos-view-cart'),
               onPressed: () => setState(() => _showCartOnNarrow = true),
-              backgroundColor: context.swad.saffron,
+              backgroundColor: context.swad.forest,
               foregroundColor: Colors.white,
-              icon: const Icon(Icons.shopping_cart),
-              label: Text('${widget.cart.itemCount} · '
-                  '${Money.format(widget.cart.grandTotal)}'),
+              // Forest, not saffron: this is the confirm-and-proceed action, and
+              // the web POS uses the same green for its floating cart bar.
+              icon: const Icon(Icons.shopping_cart_rounded, size: 18),
+              label: Text(
+                '${widget.cart.itemCount} · '
+                'Rs ${Money.format(widget.cart.grandTotal)}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: SwadType.tabular,
+                ),
+              ),
             )
           : null,
     );
@@ -152,37 +161,54 @@ class _PosScreenState extends State<PosScreen> {
         ],
       );
 
-  Widget _searchBar(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(SwadSpacing.md),
-        child: TextField(
-          key: const ValueKey('pos-search'),
-          onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
-            hintText: 'Search the menu',
-            prefixIcon: Icon(Icons.search, size: 18),
-            isDense: true,
-          ),
+  Widget _searchBar(BuildContext context) {
+    final c = context.swad;
+    return Container(
+      color: c.paper,
+      padding: const EdgeInsets.fromLTRB(
+          SwadSpacing.md, SwadSpacing.md, SwadSpacing.md, SwadSpacing.sm),
+      child: TextField(
+        key: const ValueKey('pos-search'),
+        onChanged: (v) => setState(() => _query = v),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search the menu',
+          prefixIcon: Icon(Icons.search_rounded, size: 18, color: c.inkSoft),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+              horizontal: SwadSpacing.md, vertical: SwadSpacing.md),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _categoryRail(BuildContext context) {
-    return SizedBox(
-      height: 44,
+    final c = context.swad;
+    return Container(
+      height: 50,
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: SwadSpacing.md),
         children: [
-          _chip(context, label: 'All', selected: _categoryId == null,
+          _chip(context,
+              label: 'All',
+              selected: _categoryId == null,
               onTap: () => setState(() => _categoryId = null)),
           for (final cat in widget.categories)
             _chip(context,
                 label: cat.nameEn,
                 selected: _categoryId == cat.id,
                 onTap: () => setState(() => _categoryId = cat.id)),
-        ].map((w) => Padding(
-              padding: const EdgeInsets.only(right: SwadSpacing.sm),
-              child: Center(child: w),
-            )).toList(),
+        ]
+            .map((w) => Padding(
+                  padding: const EdgeInsets.only(right: SwadSpacing.sm),
+                  child: Center(child: w),
+                ))
+            .toList(),
       ),
     );
   }
@@ -195,20 +221,24 @@ class _PosScreenState extends State<PosScreen> {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(SwadRadius.pill),
-      child: Container(
+      child: AnimatedContainer(
+        duration: context.motion(SwadMotion.fast),
+        curve: SwadMotion.standard,
         padding: const EdgeInsets.symmetric(
-            horizontal: SwadSpacing.lg, vertical: SwadSpacing.sm),
+            horizontal: SwadSpacing.lg, vertical: SwadSpacing.sm + 1),
         decoration: BoxDecoration(
-          color: selected ? c.saffron : c.paperDark,
+          // Ink for the active category, matching the till and the web POS.
+          // Saffron is reserved for "in the cart", so the two never compete.
+          color: selected ? c.ink : c.paperDark,
           borderRadius: BorderRadius.circular(SwadRadius.pill),
-          border: Border.all(color: selected ? c.saffron : c.border),
+          border: Border.all(color: selected ? c.ink : c.border),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : c.ink,
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
+            color: selected ? c.paper : c.ink,
+            fontWeight: FontWeight.w700,
+            fontSize: SwadType.caption,
           ),
         ),
       ),
@@ -218,20 +248,30 @@ class _PosScreenState extends State<PosScreen> {
   Widget _grid(BuildContext context) {
     final items = _visible;
     if (items.isEmpty) {
-      return Center(
-        child: Text(
-          _query.isEmpty ? 'No items in this category' : 'No matches',
-          style: TextStyle(color: context.swad.inkSoft),
-        ),
+      return SwadEmptyState(
+        icon: _query.isEmpty
+            ? Icons.restaurant_menu_rounded
+            : Icons.search_off_rounded,
+        // Both titles are asserted verbatim by pos_screen_test.dart.
+        title: _query.isEmpty ? 'No items in this category' : 'No matches',
+        message: _query.isEmpty
+            ? 'Try another category.'
+            : 'Nothing matches "$_query". Try a shorter word, or search in '
+                'Nepali.',
+        compact: true,
       );
     }
     return GridView.builder(
-      padding: const EdgeInsets.all(SwadSpacing.md),
+      padding: const EdgeInsets.fromLTRB(SwadSpacing.md, SwadSpacing.md,
+          SwadSpacing.md,
+          // Clears the cart FAB, which would otherwise sit on top of the last
+          // row of items — exactly the row a waiter is reaching for.
+          SwadSpacing.xxxl + SwadSpacing.lg),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 220,
         mainAxisExtent: 118,
-        crossAxisSpacing: SwadSpacing.sm,
-        mainAxisSpacing: SwadSpacing.sm,
+        crossAxisSpacing: SwadSpacing.sm + 2,
+        mainAxisSpacing: SwadSpacing.sm + 2,
       ),
       itemCount: items.length,
       itemBuilder: (_, i) {
