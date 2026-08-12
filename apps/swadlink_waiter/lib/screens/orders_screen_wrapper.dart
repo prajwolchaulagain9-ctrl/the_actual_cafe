@@ -5,6 +5,7 @@ import 'package:swadlink_ui/swadlink_ui.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 import '../providers.dart';
 import '../sync/connectivity_watcher.dart';
+import 'waiter_shell.dart';
 
 /// Menu, network-first with an offline-mirror fallback.
 ///
@@ -93,11 +94,20 @@ class _OrdersScreenWrapperState extends ConsumerState<OrdersScreenWrapper> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Order Details'),
+        title: const Text('New order'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back to tables',
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          // The reason this exists: this screen is pushed above the bottom bar,
+          // so without a bell here a waiter mid-order cannot see that another
+          // table is calling — and call-waiter alerts bypass Do Not Disturb
+          // precisely because they will not wait.
+          WaiterAlertBell(),
+          SizedBox(width: SwadSpacing.xs),
+        ],
       ),
       body: menuAsync.when(
         data: (data) {

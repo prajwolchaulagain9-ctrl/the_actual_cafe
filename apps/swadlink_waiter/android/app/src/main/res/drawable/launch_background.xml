@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+<!--
+  The launch window, shown while Firebase and SQLite initialise before the first
+  Flutter frame. That is a real wait on a cheap handset, and it used to be a bare
+  white rectangle with no sign of which app was starting.
 
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
+  Brand cream rather than @android:color/white so it matches the login screen
+  that follows, instead of flashing white and then repainting.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/swad_launch_bg" />
+
+    <item>
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+            android:src="@drawable/swadlink_launch_logo" />
+    </item>
 </layer-list>

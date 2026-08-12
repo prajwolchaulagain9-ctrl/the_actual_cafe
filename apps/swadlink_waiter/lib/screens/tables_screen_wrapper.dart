@@ -5,6 +5,7 @@ import 'package:swadlink_ui/swadlink_ui.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 import '../providers.dart';
 import '../sync/connectivity_watcher.dart';
+import 'waiter_shell.dart';
 
 /// Tables, served from the network when possible and from the offline mirror
 /// when not.
@@ -34,31 +35,29 @@ class TablesScreenWrapper extends ConsumerWidget {
     final tablesAsync = ref.watch(tablesFutureProvider);
     final isOnline = ref.watch(connectivityStateProvider);
     final queuedCount = ref.watch(outboxPendingCountProvider);
-    
-    // We can fetch staff ID from the token store if we kept it,
-    // for now we'll just omit myStaffId.
+    // Marks this waiter's own section. Null until /auth/me resolves, which
+    // TablesScreen already treats as "mark nothing".
+    final myStaffId = ref.watch(currentUserProvider).valueOrNull?.staffId;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tables'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await ref.read(authServiceProvider).logout();
-              ref.read(authStateProvider.notifier).state = false;
-            },
-          )
-        ],
-      ),
-      body: TablesScreen(
-        tables: tablesAsync.valueOrNull ?? [],
-        loading: tablesAsync.isLoading,
-        isOnline: isOnline,
-        queuedCount: queuedCount,
-        onTableTap: (table) {
-          context.go('/tables/${table.id}/order');
-        },
+      // The bell and sign-out move into the shared header; alerts now also have
+      // a permanent home in the bottom bar.
+      appBar: const WaiterHeader(title: 'Tables'),
+      body: RefreshIndicator(
+        // Pull to refresh: a waiter watching for a table to free up should not
+        // have to hunt for a button.
+        onRefresh: () async => ref.invalidate(tablesFutureProvider),
+        child: TablesScreen(
+          tables: tablesAsync.valueOrNull ?? [],
+          loading: tablesAsync.isLoading && tablesAsync.valueOrNull == null,
+          isOnline: isOnline,
+          queuedCount: queuedCount,
+          myStaffId: myStaffId,
+          // push, not go: the order screen is a step forward, and `pop` after
+          // submitting has to land back here. The previous mix of `go` here and
+          // `pop` there left the back stack inconsistent.
+          onTableTap: (table) => context.push('/tables/${table.id}/order'),
+        ),
       ),
     );
   }

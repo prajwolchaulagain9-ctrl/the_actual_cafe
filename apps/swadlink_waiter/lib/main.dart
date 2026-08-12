@@ -43,10 +43,7 @@ void main() async {
     ],
   );
 
-  // Initialize auth state
-  final tokenStore = container.read(tokenStoreProvider);
-  final hasToken = (await tokenStore.readAccessToken()) != null;
-  container.read(authStateProvider.notifier).state = hasToken;
+
 
   // Start background sync & connectivity watchers
   container.read(connectivityWatcherProvider).start();

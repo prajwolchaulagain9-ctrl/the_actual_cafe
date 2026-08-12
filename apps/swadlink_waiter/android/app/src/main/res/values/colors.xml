@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Brand colours for the Android window itself, kept in sync with SwadColors in
+  apps/swadlink_ui/lib/src/theme/swad_theme.dart (which mirrors the web's
+  globals.css). This is the only place the palette is duplicated outside Dart,
+  because the OS paints the launch window before any Dart runs.
+
+  The night variant lives in values-night/colors.xml, so the launch screen
+  follows the system theme the same way SwadTheme does.
+-->
+<resources>
+    <!-- --paper -->
+    <color name="swad_launch_bg">#FFFBF3</color>
+</resources>

@@ -13,7 +13,8 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 });
 
 final authStateProvider = StateProvider<bool>((ref) {
-  return false;
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return prefs.getString('accessToken') != null;
 });
 
 // Provides the sqlite database File (must be overridden in main)
@@ -108,6 +109,25 @@ final driftMirrorStoreProvider = Provider<DriftMirrorStore>((ref) {
 // Services
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(ref.watch(apiClientProvider));
+});
+
+/// Who is signed in.
+///
+/// The app's whole notion of identity used to be `authStateProvider`, a bool —
+/// so no screen could say whose shift it was, and `TablesScreen.myStaffId` (which
+/// marks a waiter's own section) could never be filled in.
+///
+/// Watches [authStateProvider] so signing out drops the cached user rather than
+/// leaving the previous waiter's name in the header. Failure resolves to null:
+/// an unreachable /auth/me must not block a waiter who is already authenticated
+/// and needs to work offline.
+final currentUserProvider = FutureProvider<AuthUser?>((ref) async {
+  if (!ref.watch(authStateProvider)) return null;
+  try {
+    return await ref.watch(authServiceProvider).me();
+  } catch (_) {
+    return null;
+  }
 });
 
 final orderServiceProvider = Provider<OrderService>((ref) {

@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="?android:colorBackground" />
+<!--
+  The v21+ launch window — the one actually used on every device this ships to.
+  Shown while Firebase and SQLite initialise before the first Flutter frame,
+  which is a real wait on a cheap handset and used to be a bare rectangle with no
+  sign of which app was starting.
 
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
+  @color/swad_launch_bg rather than ?android:colorBackground: the platform colour
+  is the OS grey/white, so the launch screen flashed and then repainted to brand
+  cream. The colour resolves per night mode via values-night/colors.xml, so this
+  stays theme-aware.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/swad_launch_bg" />
+
+    <item>
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+            android:src="@drawable/swadlink_launch_logo" />
+    </item>
 </layer-list>

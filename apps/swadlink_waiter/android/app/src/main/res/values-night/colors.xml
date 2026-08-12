@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Night-mode launch background. Mirrors `.dark { --paper }` in globals.css and
+  SwadColors.dark.paper, so a handset in dark mode does not flash a cream screen
+  before the dark login paints.
+-->
+<resources>
+    <color name="swad_launch_bg">#1A130C</color>
+</resources>
