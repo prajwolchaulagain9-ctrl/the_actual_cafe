@@ -12,18 +12,28 @@ import '../providers.dart';
 /// The waiter inbox is pressured: urgent escalations must surface fast. 30 s is
 /// a reasonable balance between freshness and battery on a handset in a busy
 /// service. Realtime pushes (FCM) will interrupt between polls when available.
-final notificationsProvider =
-    FutureProvider.autoDispose<List<AppNotification>>((ref) async {
-  // Extend keepAlive while the screen is open; the 30-s timeout restarts.
-  final link = ref.keepAlive();
-  Future.delayed(const Duration(seconds: 30), link.close);
+final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
+  (ref) async {
+    // Extend keepAlive while the screen is open; the 30-s timeout restarts.
+    final link = ref.keepAlive();
+    Future.delayed(const Duration(seconds: 30), link.close);
 
-  try {
-    return await ref.watch(notificationServiceProvider).list();
-  } catch (_) {
-    // Offline or server error: show empty rather than a crash screen.
-    return const [];
-  }
+    try {
+      return await ref.watch(notificationServiceProvider).list();
+    } catch (_) {
+      // Offline or server error: show empty rather than a crash screen.
+      return const [];
+    }
+  },
+);
+
+final realtimeAlertRefreshProvider = Provider.autoDispose<void>((ref) {
+  final realtime = ref.watch(realtimeServiceProvider);
+  final subscription = realtime.notificationEvents.listen((_) {
+    ref.invalidate(notificationsProvider);
+    ref.invalidate(unreadNotificationCountProvider);
+  });
+  ref.onDispose(subscription.cancel);
 });
 
 /// The id currently being acknowledged — drives the per-row busy indicator
@@ -39,6 +49,7 @@ class NotificationsScreenWrapper extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(realtimeAlertRefreshProvider);
     final notificationsAsync = ref.watch(notificationsProvider);
     final busyId = ref.watch(_busyIdProvider);
 
@@ -77,7 +88,8 @@ class NotificationsScreenWrapper extends ConsumerWidget {
         error: (_, _) => SwadEmptyState(
           icon: Icons.cloud_off_rounded,
           title: 'Could not load alerts',
-          message: 'This needs a connection. Urgent alerts still arrive as '
+          message:
+              'This needs a connection. Urgent alerts still arrive as '
               'phone notifications.',
           tone: StatusTone.danger,
           action: OutlinedButton(
@@ -124,7 +136,9 @@ final unreadNotificationCountProvider = FutureProvider<int>((ref) async {
   final link = ref.keepAlive();
   Future.delayed(const Duration(minutes: 1), link.close);
   try {
-    final list = await ref.read(notificationServiceProvider).list(unreadOnly: true);
+    final list = await ref
+        .read(notificationServiceProvider)
+        .list(unreadOnly: true);
     return list.where((n) => n.needsAcknowledgement).length;
   } catch (_) {
     return 0;

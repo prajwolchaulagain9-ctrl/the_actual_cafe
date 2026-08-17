@@ -11,10 +11,12 @@ export interface StaffMember {
   failed_login_attempts: number;
   locked_until: string | null;
   created_at: string;
+  /** Only present when an account-creation response explicitly includes it. */
+  password?: string | null;
 }
 
 export interface StaffCreate {
-  username: string;
+  name: string;
   role: string;
   password: string;
 }
@@ -22,6 +24,8 @@ export interface StaffCreate {
 export interface StaffCreateResponse {
   staff: StaffMember;
   setup_link?: string;
+  /** Never returned for existing staff; may be returned once by account creation. */
+  password?: string | null;
 }
 
 export interface StaffShiftOrder {

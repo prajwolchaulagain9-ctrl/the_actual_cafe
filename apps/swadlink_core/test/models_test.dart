@@ -84,7 +84,8 @@ void main() {
 
     test('line subtotals reconcile against the order total', () {
       final order = Order.fromJson(payload);
-      final sum = order.items.fold(Decimal.zero, (Decimal a, i) => a + i.subtotal);
+      final sum =
+          order.items.fold(Decimal.zero, (Decimal a, i) => a + i.subtotal);
       expect(sum, order.grandTotal);
     });
 
@@ -105,7 +106,8 @@ void main() {
       expect(order.tableLabel, 'Takeaway');
     });
 
-    test('an unnumbered bill falls back to a short id, as the web app does', () {
+    test('an unnumbered bill falls back to a short id, as the web app does',
+        () {
       final order = Order.fromJson({...payload, 'bill_number': null});
       expect(order.displayBillNumber, 'DEF01CA8');
     });
@@ -127,14 +129,20 @@ void main() {
     test('malformed items are skipped, not fatal', () {
       final order = Order.fromJson({
         ...payload,
-        'items': ['not-an-object', 42, null, {'id': 'ok', 'quantity': 1}],
+        'items': [
+          'not-an-object',
+          42,
+          null,
+          {'id': 'ok', 'quantity': 1}
+        ],
       });
       expect(order.items.length, 1);
       expect(order.items.first.id, 'ok');
     });
 
     test('carries the offline idempotency key when present', () {
-      final order = Order.fromJson({...payload, 'client_order_id': 'dev-D1-99'});
+      final order =
+          Order.fromJson({...payload, 'client_order_id': 'dev-D1-99'});
       expect(order.clientOrderId, 'dev-D1-99');
     });
   });
@@ -173,7 +181,10 @@ void main() {
     test('is_available defaults to true when the field is absent', () {
       // Omitting the field must not silently hide the whole menu.
       final item = MenuItem.fromJson({
-        'id': 'mi3', 'category_id': 'c1', 'name_en': 'X', 'name_ne': 'X',
+        'id': 'mi3',
+        'category_id': 'c1',
+        'name_en': 'X',
+        'name_ne': 'X',
         'price': '10',
       });
       expect(item.isAvailable, isTrue);
@@ -181,8 +192,13 @@ void main() {
 
     test('tinyint 0/1 decodes as a bool', () {
       final item = MenuItem.fromJson({
-        'id': 'mi4', 'category_id': 'c1', 'name_en': 'X', 'name_ne': 'X',
-        'price': '10', 'is_available': 0, 'is_featured': 1,
+        'id': 'mi4',
+        'category_id': 'c1',
+        'name_en': 'X',
+        'name_ne': 'X',
+        'price': '10',
+        'is_available': 0,
+        'is_featured': 1,
       });
       expect(item.isAvailable, isFalse);
       expect(item.isFeatured, isTrue);
@@ -206,7 +222,9 @@ void main() {
 
     test('a 0% cafe charges no VAT', () {
       final s = CafeSettings.fromJson({
-        'cafe_id': 'c1', 'cafe_name': 'Small Tea Shop', 'vat_percentage': '0.00',
+        'cafe_id': 'c1',
+        'cafe_name': 'Small Tea Shop',
+        'vat_percentage': '0.00',
       });
       expect(s.chargesVat, isFalse);
     });
@@ -222,7 +240,10 @@ void main() {
   group('AuthUser.fromJson', () {
     test('parses the login response user object', () {
       final u = AuthUser.fromJson({
-        'id': 'u1', 'name': 'Saroj', 'role': 'cashier', 'cafe_id': 'c1',
+        'id': 'u1',
+        'name': 'Saroj',
+        'role': 'cashier',
+        'cafe_id': 'c1',
       });
       expect(u.role, UserRole.cashier);
       expect(u.role.isStaff, isTrue);
@@ -231,7 +252,9 @@ void main() {
 
     test('surfaces the forced password change flag', () {
       final u = AuthUser.fromJson({
-        'id': 'u1', 'name': 'New Staff', 'role': 'waiter',
+        'id': 'u1',
+        'name': 'New Staff',
+        'role': 'waiter',
         'force_password_change': true,
       });
       expect(u.forcePasswordChange, isTrue);
@@ -254,19 +277,39 @@ void main() {
 
     test('an acknowledged alert no longer needs action', () {
       final n = AppNotification.fromJson({
-        'id': 'n2', 'event_type': 'order:ready', 'title': 'Ready',
-        'message': 'Order ready', 'status': 'acknowledged',
+        'id': 'n2',
+        'event_type': 'order:ready',
+        'title': 'Ready',
+        'message': 'Order ready',
+        'status': 'acknowledged',
         'created_at': '2026-07-31T10:00:00.000Z',
       });
       expect(n.isUrgent, isFalse);
       expect(n.needsAcknowledgement, isFalse);
+    });
+
+    test('parses who handled an acknowledged alert', () {
+      final n = AppNotification.fromJson({
+        'id': 'n3',
+        'event_type': 'call_waiter',
+        'title': 'Handled',
+        'message': 'Table call handled',
+        'status': 'acknowledged',
+        'created_at': '2026-07-31T10:00:00.000Z',
+        'acknowledged_by_user': {'id': 'u7', 'name': 'Maya'},
+      });
+      expect(n.acknowledgedByUserId, 'u7');
+      expect(n.acknowledgedByName, 'Maya');
     });
   });
 
   group('CafeTable.fromJson', () {
     test('parses status and assigned staff', () {
       final t = CafeTable.fromJson({
-        'id': 't1', 'name': 'T-7', 'capacity': 4, 'status': 'occupied',
+        'id': 't1',
+        'name': 'T-7',
+        'capacity': 4,
+        'status': 'occupied',
         'qr_token': 'abc123',
         'assigned_staff': {'id': 'w1', 'name': 'Sita'},
         'assigned_staff_id': 'w1',
@@ -280,9 +323,13 @@ void main() {
   group('Customer.fromJson', () {
     test('tracks an outstanding khata balance', () {
       final c = Customer.fromJson({
-        'id': 'cu1', 'phone': '9800000000', 'name': 'Ram',
-        'khata_balance': '450.50', 'loyalty_points': 120,
-        'total_visits': 7, 'total_spent': '5400.00',
+        'id': 'cu1',
+        'phone': '9800000000',
+        'name': 'Ram',
+        'khata_balance': '450.50',
+        'loyalty_points': 120,
+        'total_visits': 7,
+        'total_spent': '5400.00',
       });
       expect(c.khataBalance, d('450.50'));
       expect(c.owesMoney, isTrue);

@@ -111,6 +111,25 @@ final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(ref.watch(apiClientProvider));
 });
 
+final cafeServiceProvider = Provider<CafeService>((ref) => CafeService(ref.watch(apiClientProvider)));
+
+/// A cafe must be selected before staff credentials are accepted.  This is kept
+/// separately from the session so changing a code never logs out existing phones.
+final selectedCafeCodeProvider = StateProvider<String?>((ref) =>
+    ref.watch(sharedPreferencesProvider).getString('selectedCafeCode'));
+
+final deviceIdProvider = Provider<String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final existing = prefs.getString('mobileDeviceId');
+  if (existing != null) return existing;
+  final generated = 'waiter-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+  unawaited(prefs.setString('mobileDeviceId', generated));
+  return generated;
+});
+
+final notificationPermissionProvider = StateProvider<bool?>((ref) => null);
+final pendingNotificationRouteProvider = StateProvider<String?>((ref) => null);
+
 /// Who is signed in.
 ///
 /// The app's whole notion of identity used to be `authStateProvider`, a bool —

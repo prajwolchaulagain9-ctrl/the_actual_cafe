@@ -1,5 +1,6 @@
 import webpush from 'web-push'
 import { db } from '@/lib/db'
+import crypto from 'crypto'
 
 // Server-side Web Push helper. Fire-and-forget by design: push delivery must
 // never fail the HTTP request that triggered it. All errors are swallowed and
@@ -64,30 +65,38 @@ async function deliver(subscriptions: SubscriptionRow[], payload: PushPayload) {
 
 // ─── FCM (native apps) ──────────────────────────────────────────────────────
 //
-// Delivered via the HTTP v1 API. Kept deliberately dependency-free: pulling in
-// firebase-admin for one POST would add a large dependency and a service-account
-// lifecycle to a codebase that currently has neither.
-//
-// Without FCM_SERVER_KEY configured this is a no-op, so the web app and the
-// existing web-push path are entirely unaffected.
+// Delivered via the FCM HTTP v1 API using a service-account JSON value in
+// FIREBASE_SERVICE_ACCOUNT_JSON. Keeping token minting here avoids a heavy
+// firebase-admin dependency while still using Google's supported API.
 
 type FcmRow = { token: string; platform: string }
 
 async function deliverFcm(rows: FcmRow[], payload: PushPayload) {
-  const serverKey = process.env.FCM_SERVER_KEY
-  if (!serverKey || rows.length === 0) return
+  const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+  if (!rawServiceAccount || rows.length === 0) return
+  let serviceAccount: { client_email: string; private_key: string; project_id: string }
+  try { serviceAccount = JSON.parse(rawServiceAccount) } catch { console.warn('[push] invalid Firebase service account JSON'); return }
+  const now = Math.floor(Date.now() / 1000)
+  const b64 = (value: string | Buffer) => Buffer.from(value).toString('base64url')
+  const assertionHeader = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+  const assertionPayload = b64(JSON.stringify({ iss: serviceAccount.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }))
+  const assertion = `${assertionHeader}.${assertionPayload}.${b64(crypto.sign('RSA-SHA256', Buffer.from(`${assertionHeader}.${assertionPayload}`), serviceAccount.private_key))}`
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }) }).catch(() => null)
+  const oauth = tokenResponse?.ok ? await tokenResponse.json() as { access_token?: string } : null
+  if (!oauth?.access_token) { console.warn('[push] could not obtain FCM access token'); return }
 
   await Promise.allSettled(
     rows.map(async (row) => {
       try {
-        const res = await fetch('https://fcm.googleapis.com/fcm/send', {
+        const res = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
           method: 'POST',
           headers: {
-            Authorization: `key=${serverKey}`,
+            Authorization: `Bearer ${oauth.access_token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            to: row.token,
+            message: {
+            token: row.token,
             // `data` rather than `notification`: a data-only message is handed
             // to the app even in the background, which is what lets it choose
             // the channel (and therefore the sound) rather than letting the OS
@@ -105,6 +114,7 @@ async function deliverFcm(rows: FcmRow[], payload: PushPayload) {
               headers: { 'apns-priority': '10' },
               payload: { aps: { 'content-available': 1 } },
             },
+            },
           }),
         })
 
@@ -113,14 +123,8 @@ async function deliverFcm(rows: FcmRow[], payload: PushPayload) {
           return
         }
 
-        // FCM answers 200 with a per-token error for a dead registration, so
-        // the body has to be inspected to prune. Otherwise the table fills with
-        // tokens for uninstalled apps and every send slows down.
-        const json = (await res.json().catch(() => null)) as
-          | { failure?: number; results?: Array<{ error?: string }> }
-          | null
-        const error = json?.results?.[0]?.error
-        if (error === 'NotRegistered' || error === 'InvalidRegistration') {
+        const json = await res.json().catch(() => null) as { error?: { status?: string } } | null
+        if (json?.error?.status === 'UNREGISTERED' || json?.error?.status === 'INVALID_ARGUMENT') {
           await db.fcmToken.deleteMany({ where: { token: row.token } }).catch(() => undefined)
         }
       } catch (err) {
@@ -152,10 +156,10 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload): 
 
 export async function sendPushToRoleInCafe(
   cafeId: string,
-  roles: ('waiter' | 'kitchen_staff')[],
+  roles: ('staff' | 'waiter' | 'kitchen_staff')[],
   payload: PushPayload
 ): Promise<void> {
-  const where = { user: { cafe_id: cafeId, role: { in: roles }, is_active: true } }
+  const where = { user: { cafe_id: cafeId, role: { in: roles }, is_active: true, is_available: true } }
   await Promise.allSettled([
     (async () => {
       if (!ensureVapid()) return

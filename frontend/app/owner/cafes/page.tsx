@@ -10,6 +10,7 @@ import {
 
   CheckCircle2,
   ArrowRight,
+  Copy,
 
 
   Loader2,
@@ -19,6 +20,7 @@ import {
   MapPin,
 
   Phone,
+  RefreshCw,
 
   Save,
 
@@ -30,7 +32,13 @@ import {
 
   getCafeProfile,
 
+  getWaiterCode,
+
+  regenerateWaiterCode,
+
   updateCafeProfile,
+
+  updateWaiterCode,
 
   type CafeProfile,
 
@@ -298,6 +306,14 @@ export default function OwnerCafeProfilePage() {
 
   const [saved, setSaved] = useState(false);
 
+  const [waiterCode, setWaiterCode] = useState('');
+
+  const [codeDraft, setCodeDraft] = useState('');
+
+  const [codeMessage, setCodeMessage] = useState('');
+
+  const [codeBusy, setCodeBusy] = useState(false);
+
 
 
   const [form, setForm] = useState<CafeProfilePayload>({
@@ -352,7 +368,44 @@ export default function OwnerCafeProfilePage() {
 
       .finally(() => setLoading(false));
 
+    getWaiterCode()
+      .then(({ code }) => {
+        setWaiterCode(code);
+        setCodeDraft(code);
+      })
+      .catch(() => setCodeMessage('Could not load the waiter café code.'));
+
   }, []);
+
+  const saveWaiterCode = async () => {
+    setCodeBusy(true);
+    setCodeMessage('');
+    try {
+      const result = await updateWaiterCode(codeDraft);
+      setWaiterCode(result.code);
+      setCodeDraft(result.code);
+      setCodeMessage('Café code saved. Existing signed-in devices remain active.');
+    } catch {
+      setCodeMessage('Use 3–32 letters, numbers, or hyphens. The code must be unique.');
+    } finally {
+      setCodeBusy(false);
+    }
+  };
+
+  const regenerateCode = async () => {
+    setCodeBusy(true);
+    setCodeMessage('');
+    try {
+      const result = await regenerateWaiterCode();
+      setWaiterCode(result.code);
+      setCodeDraft(result.code);
+      setCodeMessage('New café code generated. The previous code can no longer set up new devices.');
+    } catch {
+      setCodeMessage('Could not regenerate the café code. Please try again.');
+    } finally {
+      setCodeBusy(false);
+    }
+  };
 
 
 
@@ -444,6 +497,78 @@ export default function OwnerCafeProfilePage() {
           {/* Left column: form cards */}
 
           <div className="space-y-5">
+
+            <section className="bg-paper rounded-2xl border border-border shadow-card overflow-hidden">
+              <div className="p-5 border-b border-border flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-ink text-sm">Waiter app café code</h2>
+                  <p className="text-ink-soft text-xs mt-1">Give this code to floor staff before they sign in to SwadLink Waiter.</p>
+                </div>
+                <span className="rounded-full bg-forest-light px-2.5 py-1 text-xs font-semibold text-forest">Owner controlled</span>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div>
+                  <Label>Café code</Label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      aria-label="Waiter café code"
+                      value={codeDraft}
+                      onChange={(event) => setCodeDraft(event.target.value)}
+                      placeholder="e.g. mountain-brew"
+                      minLength={3}
+                      maxLength={32}
+                      className="h-11 flex-1 px-3 rounded-xl border border-border focus:border-saffron outline-none bg-paper text-ink font-mono text-sm transition-colors"
+                    />
+                    <button
+                      type="button"
+                      disabled={codeBusy || !codeDraft.trim()}
+                      onClick={saveWaiterCode}
+                      className="h-11 rounded-xl bg-saffron px-4 text-sm font-semibold text-white hover:bg-saffron-dark disabled:opacity-50"
+                    >
+                      Save code
+                    </button>
+                    <button
+                      type="button"
+                      disabled={codeBusy}
+                      onClick={regenerateCode}
+                      className="h-11 rounded-xl border border-border px-4 text-sm font-semibold text-ink hover:bg-paper-dark disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    >
+                      <RefreshCw size={15} className={codeBusy ? 'animate-spin' : ''} /> Regenerate
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!waiterCode}
+                      onClick={async () => {
+                        await navigator.clipboard?.writeText(waiterCode);
+                        setCodeMessage('Café code copied.');
+                      }}
+                      className="h-11 rounded-xl border border-border px-4 text-sm font-semibold text-ink hover:bg-paper-dark disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    >
+                      <Copy size={15} /> Copy
+                    </button>
+                  </div>
+                  <p className="text-xs text-ink-soft mt-2">3–32 letters, numbers, or hyphens. Codes are unique across SwadLink.</p>
+                  {codeMessage && <p role="status" className="text-sm text-ink-soft mt-2">{codeMessage}</p>}
+                </div>
+
+                <div className="rounded-2xl border border-border bg-paper-dark p-5 print:border-2 print:border-black">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-soft">Staff onboarding card</p>
+                  <h3 className="font-fraunces text-xl font-bold text-ink mt-2">{form.name || 'Your café'}</h3>
+                  <p className="text-sm text-ink-soft mt-1">Open SwadLink Waiter and enter this café code:</p>
+                  <p className="font-mono text-2xl font-bold tracking-wider text-forest mt-3">{waiterCode || 'Loading...'}</p>
+                  <p className="text-xs text-ink-soft mt-2">Staff then sign in using their Staff ID and password.</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="text-sm font-semibold text-saffron hover:text-saffron-dark"
+                >
+                  Download / print onboarding card
+                </button>
+              </div>
+            </section>
 
 
 

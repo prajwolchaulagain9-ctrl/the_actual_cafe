@@ -70,6 +70,9 @@ class _SwadlinkDesktopAppState extends ConsumerState<SwadlinkDesktopApp> {
         title: 'SwadLink Billing',
         theme: SwadTheme.light(),
         darkTheme: SwadTheme.dark(),
+        // Always use the warm light palette — ignore system dark mode.
+        // The reference palette is a warm light scheme (cream/wheat/terracotta).
+        themeMode: ThemeMode.light,
         home: ref.watch(signedInProvider)
             ? const DesktopHome()
             : const LoginScreen(),

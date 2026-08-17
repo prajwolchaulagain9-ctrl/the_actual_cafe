@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       message: 'OAuth sign-in complete.',
-      user: { id: user.id, name: user.name, role: user.role, cafe_id: user.cafe_id },
+      user: { id: user.id, name: user.name, role: user.role, cafe_id: user.cafe_id, phone: user.phone },
     })
 
     const isProduction = process.env.NODE_ENV === 'production'

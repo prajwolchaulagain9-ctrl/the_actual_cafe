@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swadlink_core/swadlink_core.dart';
 import 'package:swadlink_ui/swadlink_ui.dart';
 
 import '../providers.dart';
@@ -18,16 +21,68 @@ import 'notifications_screen_wrapper.dart';
 /// A bottom bar makes both destinations reachable from either. The order screen
 /// is still pushed on top (it owns unsaved cart state that a shell swap would
 /// discard) and carries its own badged bell — see [WaiterAlertBell].
-class WaiterShell extends ConsumerWidget {
+class WaiterShell extends ConsumerStatefulWidget {
   const WaiterShell({super.key, required this.child});
 
   final Widget child;
 
-  /// The shell's two destinations, in bar order.
+  @override
+  ConsumerState<WaiterShell> createState() => _WaiterShellState();
+}
+
+class _WaiterShellState extends ConsumerState<WaiterShell> {
+  StreamSubscription<RealtimeEvent>? _alertSubscription;
+
+  /// Five primary operational destinations, in bar order.
   static const _destinations = [
-    (path: '/tables', label: 'Tables', icon: Icons.table_restaurant_rounded),
-    (path: '/notifications', label: 'Alerts', icon: Icons.notifications_rounded),
+    (path: '/pos', label: 'POS', icon: Icons.add_shopping_cart_rounded),
+    (path: '/home', label: 'Home', icon: Icons.home_rounded),
+    (path: '/orders', label: 'Orders', icon: Icons.receipt_long_rounded),
+    (path: '/alerts', label: 'Alerts', icon: Icons.notifications_rounded),
+    (path: '/account', label: 'Account', icon: Icons.person_rounded),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final realtime = ref.read(realtimeServiceProvider);
+    _alertSubscription = realtime.notificationEvents.listen(_showAlertBanner);
+    realtime.connect();
+  }
+
+  void _showAlertBanner(RealtimeEvent event) {
+    ref.invalidate(notificationsProvider);
+    ref.invalidate(unreadNotificationCountProvider);
+    if (!mounted || event.name == 'notification:acknowledged') return;
+    final title = event.data['title']?.toString() ?? 'New operational alert';
+    final message = event.data['message']?.toString();
+    final route = event.orderId != null
+        ? '/orders'
+        : event.name.contains('call_waiter')
+        ? '/alerts'
+        : '/home';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            message == null || message.isEmpty ? title : '$title\n$message',
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () => context.go(route),
+          ),
+        ),
+      );
+  }
+
+  @override
+  void dispose() {
+    _alertSubscription?.cancel();
+    ref.read(realtimeServiceProvider).disconnect();
+    super.dispose();
+  }
 
   int _indexFor(String location) {
     // startsWith, not ==: /tables/:id/order still belongs to Tables if the
@@ -39,14 +94,22 @@ class WaiterShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.swad;
     final location = GoRouterState.of(context).uri.path;
     final index = _indexFor(location);
     final unread = ref.watch(unreadNotificationCountProvider).valueOrNull ?? 0;
+    ref.listen<String?>(pendingNotificationRouteProvider, (_, route) {
+      if (route != null && route != location) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) context.go(route);
+          ref.read(pendingNotificationRouteProvider.notifier).state = null;
+        });
+      }
+    });
 
     return Scaffold(
-      body: child,
+      body: widget.child,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: c.border)),
@@ -62,12 +125,12 @@ class WaiterShell extends ConsumerWidget {
           destinations: [
             for (final (i, dest) in _destinations.indexed)
               NavigationDestination(
-                icon: dest.path == '/notifications'
+                icon: dest.path == '/alerts'
                     ? _WithBadge(count: unread, child: Icon(dest.icon))
                     : Icon(dest.icon),
                 label: dest.label,
                 tooltip: dest.label,
-                selectedIcon: dest.path == '/notifications'
+                selectedIcon: dest.path == '/alerts'
                     ? _WithBadge(count: unread, child: Icon(dest.icon))
                     : Icon(dest.icon),
                 // Silences the analyzer's unused-variable warning on `i` while
@@ -103,7 +166,7 @@ class WaiterAlertBell extends ConsumerWidget {
       ),
       // push, so returning lands back on the order in progress rather than
       // resetting to the floor view and losing the cart.
-      onPressed: () => context.push('/notifications'),
+      onPressed: () => context.push('/alerts'),
     );
   }
 }
@@ -223,9 +286,13 @@ class WaiterHeader extends ConsumerWidget implements PreferredSizeWidget {
                       ),
                     if (!online) ...[
                       if (user != null)
-                        Text(' · ',
-                            style: TextStyle(
-                                fontSize: SwadType.overline, color: c.inkSoft)),
+                        Text(
+                          ' · ',
+                          style: TextStyle(
+                            fontSize: SwadType.overline,
+                            color: c.inkSoft,
+                          ),
+                        ),
                       Icon(Icons.wifi_off_rounded, size: 11, color: c.crimson),
                       const SizedBox(width: 3),
                       Text(
@@ -238,11 +305,18 @@ class WaiterHeader extends ConsumerWidget implements PreferredSizeWidget {
                       ),
                     ] else if (queued > 0) ...[
                       if (user != null)
-                        Text(' · ',
-                            style: TextStyle(
-                                fontSize: SwadType.overline, color: c.inkSoft)),
-                      Icon(Icons.cloud_upload_rounded,
-                          size: 11, color: c.turmeric),
+                        Text(
+                          ' · ',
+                          style: TextStyle(
+                            fontSize: SwadType.overline,
+                            color: c.inkSoft,
+                          ),
+                        ),
+                      Icon(
+                        Icons.cloud_upload_rounded,
+                        size: 11,
+                        color: c.turmeric,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         '$queued syncing',
@@ -292,10 +366,10 @@ class _SignOutButton extends ConsumerWidget {
             content: Text(
               queued > 0
                   ? 'There ${queued == 1 ? 'is' : 'are'} still $queued '
-                      '${queued == 1 ? 'order' : 'orders'} waiting to reach the '
-                      'kitchen. They are saved on this phone and will send when '
-                      'the connection returns — but nobody will be watching '
-                      'until someone signs in again.'
+                        '${queued == 1 ? 'order' : 'orders'} waiting to reach the '
+                        'kitchen. They are saved on this phone and will send when '
+                        'the connection returns — but nobody will be watching '
+                        'until someone signs in again.'
                   : 'You will need your staff ID and PIN to sign back in.',
             ),
             actions: [

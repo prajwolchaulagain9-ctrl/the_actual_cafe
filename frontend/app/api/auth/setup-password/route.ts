@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser, jsonError, handleError } from '@/lib/api-utils'
 import { db } from '@/lib/db'
-import { hashPassword, enforcePasswordPolicy, rememberPassword, signAccessToken, signRefreshToken, hashToken } from '@/lib/auth'
+import { hashPassword, enforcePasswordPolicy, rememberPassword, signAccessToken, signRefreshToken, hashToken, getTokenFromHeader, verifyToken } from '@/lib/auth'
 import { redis } from '@/lib/redis'
 import { writeAuditLog } from '@/lib/audit'
 import { z } from 'zod'
@@ -70,12 +70,23 @@ export async function POST(req: NextRequest) {
     })
     await rememberPassword(user.id, password_hash)
 
+    const bearerToken = getTokenFromHeader(req.headers.get('authorization'))
+    const verified = bearerToken ? await verifyToken(bearerToken).catch(() => null) : null
+    const deviceId = typeof verified?.device_id === 'string' ? verified.device_id : null
     const isCustomer = user.role === 'customer'
-    const payload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: false }
+    const payload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: false, ...(deviceId ? { device_id: deviceId } : {}) }
     const accessToken = await signAccessToken(payload, isCustomer)
     const refreshToken = await signRefreshToken(payload)
     const csrfToken = crypto.randomBytes(32).toString('hex')
-    await redis.set(`refresh:${user.id}`, hashToken(refreshToken), 'EX', 7 * 24 * 60 * 60)
+    const refreshHash = hashToken(refreshToken)
+    if (deviceId) {
+      await db.deviceSession.updateMany({
+        where: { user_id: user.id, device_id: deviceId, revoked_at: null },
+        data: { refresh_hash: refreshHash, last_seen_at: new Date() },
+      })
+    } else {
+      await redis.set(`refresh:${user.id}`, refreshHash, 'EX', 7 * 24 * 60 * 60)
+    }
 
     await writeAuditLog({
       request: req, action: 'auth.setup_password', status: 'success',
@@ -83,7 +94,11 @@ export async function POST(req: NextRequest) {
       resource_type: 'user', resource_id: user.id,
     })
 
-    const res = NextResponse.json({ message: 'Password set successfully.' })
+    const res = NextResponse.json({
+      message: 'Password set successfully.',
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    })
     const isProduction = process.env.NODE_ENV === 'production'
     res.cookies.set('access_token', accessToken, { httpOnly: true, secure: isProduction, sameSite: 'lax', path: '/', maxAge: isCustomer ? 60 * 60 : 30 * 60 })
     res.cookies.set('refresh_token', refreshToken, { httpOnly: true, secure: isProduction, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 60 * 60 })

@@ -152,6 +152,23 @@ export interface CafeListItem {
   created_at: string;
 }
 
+export interface WaiterCodeResponse { code: string; cafe: { id: string; name: string; logo_url: string | null } }
+
+export async function getWaiterCode(): Promise<WaiterCodeResponse> {
+  const res = await api.get('/cafe/waiter-code');
+  return res.data;
+}
+
+export async function updateWaiterCode(code: string): Promise<WaiterCodeResponse> {
+  const res = await api.patch('/cafe/waiter-code', { code });
+  return res.data;
+}
+
+export async function regenerateWaiterCode(): Promise<{ code: string }> {
+  const res = await api.post('/cafe/waiter-code');
+  return res.data;
+}
+
 export interface PlatformCafeBranch {
   id: string;
   name: string;

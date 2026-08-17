@@ -2,13 +2,16 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, jsonSuccess, handleError } from '@/lib/api-utils'
 import { isStaff } from '@/lib/order-utils'
+import { dispatchDueWaiterCalls } from '@/lib/notification-repeat'
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
+    if (user.cafe_id && isStaff(user.role)) await dispatchDueWaiterCalls(user.cafe_id)
     const { searchParams } = new URL(req.url)
     const status = searchParams.get('status')
-    const limit = Math.min(100, parseInt(searchParams.get('limit') ?? '50'))
+    const limit = Math.min(200, parseInt(searchParams.get('limit') ?? '100'))
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
 
     const conditions: Record<string, unknown>[] = []
 
@@ -36,14 +39,14 @@ export async function GET(req: NextRequest) {
       conditions.push({ recipient_role: 'customer' })
     }
 
-    const where: Record<string, unknown> = { OR: conditions }
+    const where: Record<string, unknown> = { OR: conditions, created_at: { gte: since } }
     if (status) where.status = status
 
     const notifications = await db.notification.findMany({
       where,
       orderBy: { created_at: 'desc' },
       take: limit,
-      include: { order: { select: { id: true, bill_number: true, table_id: true } } },
+      include: { order: { select: { id: true, bill_number: true, table_id: true } }, acknowledged_by_user: { select: { id: true, name: true } } },
     })
     return jsonSuccess(notifications)
   } catch (e) {

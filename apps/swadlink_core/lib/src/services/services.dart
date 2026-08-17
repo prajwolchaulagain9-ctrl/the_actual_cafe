@@ -33,10 +33,18 @@ class AuthService {
   Future<AuthUser> staffLogin({
     required String staffId,
     required String password,
+    String? cafeCode,
+    String? deviceId,
+    String? deviceLabel,
+    String? platform,
   }) async {
     final res = await _api.postJson('/auth/staff-login', body: {
       'staff_id': staffId,
       'password': password,
+      if (cafeCode != null) 'cafe_code': cafeCode,
+      if (deviceId != null) 'device_id': deviceId,
+      if (deviceLabel != null) 'device_label': deviceLabel,
+      if (platform != null) 'platform': platform,
     });
     await _adopt(res);
     final user = res['user'];
@@ -51,7 +59,8 @@ class AuthService {
     }
   }
 
-  Future<AuthUser> me() async => AuthUser.fromJson(await _api.getJson('/auth/me'));
+  Future<AuthUser> me() async =>
+      AuthUser.fromJson(await _api.getJson('/auth/me'));
 
   /// A short-lived JWT for the socket handshake. The socket server derives room
   /// membership from this token alone (Phase 0.1), so it must carry `cafe_id`.
@@ -79,6 +88,32 @@ class AuthService {
         'current_password': currentPassword,
         'new_password': newPassword,
       });
+
+  Future<void> setupPassword({required String newPassword}) async {
+    final res = await _api.postJson(
+      '/auth/setup-password',
+      body: {'new_password': newPassword},
+    );
+    await _adopt(res);
+  }
+
+  Future<void> registerDevice(
+          {required String token,
+          required String deviceId,
+          String platform = 'android',
+          String? label}) =>
+      _api.postJson('/push/fcm', body: {
+        'token': token,
+        'device_id': deviceId,
+        'platform': platform,
+        if (label != null) 'device_label': label
+      });
+
+  Future<Map<String, dynamic>> availability() =>
+      _api.getJson('/staff/availability');
+  Future<Map<String, dynamic>> setAvailability(bool available) =>
+      _api.patchJson('/staff/availability', body: {'available': available});
+  Future<void> sendTestAlert() => _api.postJson('/push/test-alert');
 }
 
 /// One line being sent to the server when creating an order.
@@ -110,14 +145,17 @@ class MenuService {
   final ApiClient _api;
 
   Future<List<Category>> categories() async {
-    final rows = await _api.getList('/menu/categories', envelopeKey: 'categories');
+    final rows =
+        await _api.getList('/menu/categories', envelopeKey: 'categories');
     final list = rows.map(Category.fromJson).toList()
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     return list;
   }
 
-  Future<List<MenuItem>> items({String? categoryId, bool? availableOnly}) async {
-    final rows = await _api.getList('/menu/items', envelopeKey: 'items', query: {
+  Future<List<MenuItem>> items(
+      {String? categoryId, bool? availableOnly}) async {
+    final rows =
+        await _api.getList('/menu/items', envelopeKey: 'items', query: {
       if (categoryId != null) 'category_id': categoryId,
       if (availableOnly == true) 'available': 'true',
     });
@@ -140,14 +178,17 @@ class MenuService {
   Future<void> deleteItem(String id) => _api.delete('/menu/items/$id');
 
   Future<MenuItem> setSpecial(String id,
-      {required bool isSpecial, String? note}) async =>
-      MenuItem.fromJson(await _api.patchJson('/menu/items/$id/special',
-          body: {'is_todays_special': isSpecial, if (note != null) 'special_note': note}));
+          {required bool isSpecial, String? note}) async =>
+      MenuItem.fromJson(await _api.patchJson('/menu/items/$id/special', body: {
+        'is_todays_special': isSpecial,
+        if (note != null) 'special_note': note
+      }));
 
   Future<Category> createCategory(Map<String, dynamic> payload) async =>
       Category.fromJson(await _api.postJson('/menu/categories', body: payload));
 
-  Future<Category> updateCategory(String id, Map<String, dynamic> payload) async =>
+  Future<Category> updateCategory(
+          String id, Map<String, dynamic> payload) async =>
       Category.fromJson(
           await _api.putJson('/menu/categories/$id', body: payload));
 
@@ -162,12 +203,16 @@ class OrderService {
   Future<List<Order>> list({
     OrderStatus? status,
     String? tableId,
+    String? dateFrom,
+    String? dateTo,
     int page = 1,
     int limit = 20,
   }) async {
     final rows = await _api.getList('/orders', envelopeKey: 'orders', query: {
       if (status != null) 'status': status.wire,
       if (tableId != null) 'table_id': tableId,
+      if (dateFrom != null) 'date_from': dateFrom,
+      if (dateTo != null) 'date_to': dateTo,
       'page': page,
       'limit': limit,
     });
@@ -234,7 +279,8 @@ class OrderService {
 
   Future<Order> updateStatus(String orderId, OrderStatus status) async =>
       Order.fromJson(
-        await _api.patchJson('/orders/$orderId/status', body: {'status': status.wire}),
+        await _api.patchJson('/orders/$orderId/status',
+            body: {'status': status.wire}),
       );
 
   Future<void> updateItemStatus(
@@ -254,6 +300,19 @@ class OrderService {
       _api.postJson('/orders/$orderId/call-waiter', body: {
         if (guestSessionId != null) 'guest_session_id': guestSessionId,
       });
+
+  Future<Order> append(String orderId,
+          {required List<NewOrderLine> items, String? kitchenNotes}) async =>
+      Order.fromJson(await _api.postJson('/orders/$orderId/append', body: {
+        'items': items.map((i) => i.toJson()).toList(),
+        if (kitchenNotes != null) 'kitchen_notes': kitchenNotes
+      }));
+
+  Future<Order> claim(String orderId) async =>
+      Order.fromJson(await _api.postJson('/orders/$orderId/claim'));
+  Future<Order> cancel(String orderId, {required String reason}) async =>
+      Order.fromJson(await _api
+          .postJson('/orders/$orderId/cancel', body: {'reason': reason}));
 }
 
 /// Tables and their live status. Mirrors `tableService.ts`.
@@ -266,14 +325,16 @@ class TableService {
     return rows.map(CafeTable.fromJson).toList(growable: false);
   }
 
-  Future<CafeTable> create({required String name, required int capacity, String? floor}) async =>
+  Future<CafeTable> create(
+          {required String name, required int capacity, String? floor}) async =>
       CafeTable.fromJson(await _api.postJson('/tables', body: {
         'name': name,
         'capacity': capacity,
         if (floor != null && floor.isNotEmpty) 'floor': floor,
       }));
 
-  Future<CafeTable> update(String id, {String? name, int? capacity, String? floor}) async =>
+  Future<CafeTable> update(String id,
+          {String? name, int? capacity, String? floor}) async =>
       CafeTable.fromJson(await _api.putJson('/tables/$id', body: {
         if (name != null) 'name': name,
         if (capacity != null) 'capacity': capacity,
@@ -284,12 +345,12 @@ class TableService {
       CafeTable.fromJson(await _api
           .patchJson('/tables/$id/status', body: {'status': status.wire}));
 
-  Future<void> assignStaff(String tableId, String? staffId) =>
-      _api.patchJson('/tables/$tableId/assign-staff',
-          body: {'staff_id': staffId});
+  Future<void> assignStaff(String tableId, String? staffId) => _api
+      .patchJson('/tables/$tableId/assign-staff', body: {'staff_id': staffId});
 
-  Future<String> regenerateQr(String tableId) async => (await _api
-          .postJson('/tables/$tableId/regenerate-qr'))['qr_token'] as String? ??
+  Future<String> regenerateQr(String tableId) async =>
+      (await _api.postJson('/tables/$tableId/regenerate-qr'))['qr_token']
+          as String? ??
       '';
 }
 
@@ -299,10 +360,25 @@ class CustomerService {
   final ApiClient _api;
 
   Future<List<Customer>> list({String? search}) async {
-    final rows = await _api.getList('/customers', envelopeKey: 'customers', query: {
+    final rows =
+        await _api.getList('/customers', envelopeKey: 'customers', query: {
       if (search != null && search.isNotEmpty) 'search': search,
     });
     return rows.map(Customer.fromJson).toList(growable: false);
+  }
+
+  /// Creates a new customer record on the server.
+  Future<Customer> create({
+    required String phone,
+    String? name,
+    String? email,
+  }) async {
+    final res = await _api.postJson('/customers', body: {
+      'phone': phone,
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+    });
+    return Customer.fromJson(res);
   }
 }
 
@@ -345,6 +421,11 @@ class CafeService {
   /// `X-Branch-Id`.
   Future<List<Map<String, dynamic>>> branches() =>
       _api.getList('/cafe/branches', envelopeKey: 'branches');
+
+  /// Safe public lookup used before a waiter authenticates a shared handset.
+  Future<Map<String, dynamic>> resolveWaiterCode(String code) =>
+      _api.getJson('/cafe/waiter-code/resolve',
+          query: {'code': code.trim().toLowerCase()});
 }
 
 /// Staff alerts. Mirrors `notificationService.ts`.
@@ -393,40 +474,46 @@ class ReportService {
   /// Dashboard KPI strip. Requires `can_view_analytics`; a 403 surfaces as
   /// [ApiException] and the admin dashboard shows the restricted-access panel.
   Future<AdminSummary> platformSummary({DateTime? from, DateTime? to}) async =>
-      AdminSummary.fromJson(
-          await _api.getJson('/reports/platform-summary', query: _range(from, to)));
+      AdminSummary.fromJson(await _api.getJson('/reports/platform-summary',
+          query: _range(from, to)));
 
-  Future<List<Map<String, dynamic>>> topSellers({DateTime? from, DateTime? to}) =>
+  Future<List<Map<String, dynamic>>> topSellers(
+          {DateTime? from, DateTime? to}) =>
       _api.getList('/reports/top-sellers',
           envelopeKey: 'items', query: _range(from, to));
 
-  Future<List<Map<String, dynamic>>> dailyTrendRaw({DateTime? from, DateTime? to}) =>
+  Future<List<Map<String, dynamic>>> dailyTrendRaw(
+          {DateTime? from, DateTime? to}) =>
       _api.getList('/reports/daily-trend',
           envelopeKey: 'days', query: _range(from, to));
 
-  Future<List<DailyTrendPoint>> dailyTrend({int days = 30, DateTime? from, DateTime? to}) async =>
+  Future<List<DailyTrendPoint>> dailyTrend(
+          {int days = 30, DateTime? from, DateTime? to}) async =>
       (await _api.getList('/reports/daily-trend',
-              envelopeKey: 'days',
-              query: {'days': days, ..._range(from, to)}))
+              envelopeKey: 'days', query: {'days': days, ..._range(from, to)}))
           .map(DailyTrendPoint.fromJson)
           .toList(growable: false);
 
-  Future<List<HourlyCount>> hourlyHeatmap({DateTime? from, DateTime? to}) async =>
+  Future<List<HourlyCount>> hourlyHeatmap(
+          {DateTime? from, DateTime? to}) async =>
       (await _api.getList('/reports/hourly-heatmap', query: _range(from, to)))
           .map(HourlyCount.fromJson)
           .toList(growable: false);
 
-  Future<List<StaffReportRow>> staffReport({DateTime? from, DateTime? to}) async =>
+  Future<List<StaffReportRow>> staffReport(
+          {DateTime? from, DateTime? to}) async =>
       (await _api.getList('/reports/staff', query: _range(from, to)))
           .map(StaffReportRow.fromJson)
           .toList(growable: false);
 
-  Future<List<PaymentReportRow>> paymentReport({DateTime? from, DateTime? to}) async =>
+  Future<List<PaymentReportRow>> paymentReport(
+          {DateTime? from, DateTime? to}) async =>
       (await _api.getList('/reports/payments', query: _range(from, to)))
           .map(PaymentReportRow.fromJson)
           .toList(growable: false);
 
-  Future<List<ItemReportRow>> itemReport({DateTime? from, DateTime? to}) async =>
+  Future<List<ItemReportRow>> itemReport(
+          {DateTime? from, DateTime? to}) async =>
       (await _api.getList('/reports/items', query: _range(from, to)))
           .map(ItemReportRow.fromJson)
           .toList(growable: false);
@@ -438,4 +525,24 @@ class ReportService {
         if (from != null) 'date_from': from.toIso8601String(),
         if (to != null) 'date_to': to.toIso8601String(),
       };
+}
+
+/// Billing-station helpers. Mirrors the routes under `/staff/` that the web
+/// `/staff/dashboard` page uses, so the desktop app shows the same daily
+/// picture without running a separate admin portal.
+///
+/// The guard on the server is [requireStaff], which covers all cashier-grade
+/// and above roles — exactly what logs into the till.
+class StaffService {
+  const StaffService(this._api);
+  final ApiClient _api;
+
+  /// Today's shift snapshot: order counts, revenue totals, the last few bills,
+  /// and any handoff notes. Mirrors `/api/staff/shift-summary`.
+  ///
+  /// This is a read-only summary: the till may display it but must not
+  /// derive business decisions (e.g. shift open/close) from it — the backend
+  /// has no shift concept in the schema; the window is always a calendar day.
+  Future<ShiftSummary> shiftSummary() async =>
+      ShiftSummary.fromJson(await _api.getJson('/staff/shift-summary'));
 }

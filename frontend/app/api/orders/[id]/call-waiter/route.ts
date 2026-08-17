@@ -18,24 +18,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return jsonError('RATE_LIMITED', 'Please wait before calling again.', 429)
     }
 
-    await db.notification.create({
+    const notification = await db.notification.create({
       data: {
         order_id: order.id,
         event_type: 'call_waiter',
         title: 'Waiter Requested',
         message: `Table ${order.table?.name ?? 'unknown'} is requesting a waiter`,
-        recipient_role: 'waiter',
+        recipient_role: 'staff',
+        delivery_attempts: 1,
+        last_delivery_attempt_at: new Date(),
       },
     })
 
     emitToStaff(order.cafe_id, 'notification:call_waiter', {
+      id: notification.id,
       order_id: order.id,
       table_id: order.table_id,
       table_name: order.table?.name,
     })
 
     // OS-level push for waiters — fire-and-forget.
-    sendPushToRoleInCafe(order.cafe_id, ['waiter'], {
+    sendPushToRoleInCafe(order.cafe_id, ['waiter', 'staff'], {
       title: 'Waiter requested',
       body: `Table ${order.table?.name ?? 'unknown'} is calling`,
       url: '/staff/orders',

@@ -18,6 +18,7 @@ const CreateOrderSchema = z.object({
   notes: z.string().max(500).optional(),
   kitchen_notes: z.string().max(500).optional(),
   customer_phone: z.string().max(20).optional(),
+  customer_name: z.string().max(100).optional(),
   guest_session_id: z.string().optional(),
   discount_code: z.string().optional(),
   loyalty_points_to_redeem: z.number().int().min(0).optional(),
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     const parsed = CreateOrderSchema.safeParse(body)
     if (!parsed.success) return jsonError('VALIDATION_ERROR', parsed.error.message, 422)
 
-    const { table_id, order_type, items, notes, kitchen_notes, customer_phone, guest_session_id, discount_code, client_order_id } = parsed.data
+    const { table_id, order_type, items, notes, kitchen_notes, customer_phone, customer_name, guest_session_id, discount_code, client_order_id } = parsed.data
 
     // Idempotent replay: a queued offline order that already landed returns the
     // original instead of creating a duplicate. Checked before any side effect
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
           discount_code: discountId ? discount_code : null,
           vat_amount: vatAmount,
           grand_total: grandTotal,
-          notes,
+          notes: customer_name ? [notes, `Customer: ${customer_name}`].filter(Boolean).join('\n') : notes,
           kitchen_notes,
           items: { create: orderItems },
         },
@@ -213,7 +214,7 @@ export async function POST(req: NextRequest) {
     // OS-level push for floor staff — fire-and-forget, must never fail the request.
     const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
     const orderLabel = `${order.table?.name ?? 'Takeaway'} — ${itemCount} item${itemCount === 1 ? '' : 's'}`
-    sendPushToRoleInCafe(cafeId, ['waiter'], {
+    if (!user || !isStaff(user.role)) sendPushToRoleInCafe(cafeId, ['waiter', 'staff'], {
       title: 'New order',
       body: orderLabel,
       url: '/staff/orders',

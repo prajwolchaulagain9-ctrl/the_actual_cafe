@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
         brand_id: cafe.brand_id,
         name,
         slug,
+        waiter_access_code: `cafe-${crypto.randomBytes(5).toString('hex')}`,
         admin_login_token: crypto.randomBytes(32).toString('hex'),
         plan_tier: cafe.plan_tier,
         plan_expires_at: cafe.plan_expires_at,

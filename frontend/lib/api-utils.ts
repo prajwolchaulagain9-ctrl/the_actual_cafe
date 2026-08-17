@@ -37,6 +37,19 @@ export async function getCurrentUser(request: Request) {
       const blacklisted = await redis.get(`blacklist:${jti}`)
       if (blacklisted) return null
     }
+    const deviceId = typeof payload.device_id === 'string' ? payload.device_id : null
+    if (deviceId) {
+      const deviceSession = await db.deviceSession.findUnique({
+        where: {
+          user_id_device_id: {
+            user_id: payload.sub as string,
+            device_id: deviceId,
+          },
+        },
+        select: { revoked_at: true },
+      })
+      if (!deviceSession || deviceSession.revoked_at) return null
+    }
     const user = await db.user.findUnique({ where: { id: payload.sub as string } })
     if (!user || !user.is_active) return null
     return user

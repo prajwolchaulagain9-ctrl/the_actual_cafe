@@ -64,13 +64,16 @@ export default function StaffManagement() {
   const [pending, setPending] = useState<ConfirmAction | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
+  const [knownPasswords, setKnownPasswords] = useState<Record<string, string>>({});
 
   const notify = (msg: string, type: ToastType) => setToast({ msg, type });
 
-  const [form, setForm] = useState({ username: '', role: 'waiter', password: '' });
+  const [form, setForm] = useState({ name: '', role: 'waiter', password: '' });
   const [setupLink, setSetupLink] = useState<string | null>(null);
 
   const isOwner = user?.role === 'CAFE_OWNER' || user?.role === 'BRANCH_ADMIN' || user?.role === 'PLATFORM_ADMIN';
+  const canViewStaffPasswords = user?.role === 'CAFE_OWNER';
   const canAssignBranchAdmin = user?.role === 'CAFE_OWNER' || user?.role === 'PLATFORM_ADMIN';
 
   const loadStaff = async () => {
@@ -92,10 +95,16 @@ export default function StaffManagement() {
     setError(null);
     setSetupLink(null);
     try {
-      await createStaff({
-        username: form.username, role: form.role, password: form.password,
+      const response = await createStaff({
+        name: form.name, role: form.role, password: form.password,
       });
-      setForm({ username: '', role: 'waiter', password: '' });
+      const createdStaff = response.staff;
+      const password = response.password || createdStaff.password || form.password;
+      if (createdStaff?.id && password) {
+        setKnownPasswords(current => ({ ...current, [createdStaff.id]: password }));
+        setVisiblePasswords(current => ({ ...current, [createdStaff.id]: true }));
+      }
+      setForm({ name: '', role: 'waiter', password: '' });
       setShowForm(false);
       notify('Staff account created successfully.', 'success');
       await loadStaff();
@@ -246,11 +255,11 @@ export default function StaffManagement() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-ink-soft">Username *</label>
+              <label className="text-xs font-semibold text-ink-soft">Full Name *</label>
               <input
-                value={form.username}
-                onChange={e => setForm({ ...form, username: e.target.value })}
-                placeholder="e.g. sita123"
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder="e.g. Sita Sharma"
                 className="h-11 px-3 rounded-xl border border-border outline-none focus:border-saffron text-sm bg-paper"
                 required
               />
@@ -320,6 +329,8 @@ export default function StaffManagement() {
             const isSelf = staff.id === user?.id;
             const isPlatformAdmin = staff.role === 'platform_admin';
             const canEdit = isOwner && !isSelf && !isPlatformAdmin;
+            const knownPassword = knownPasswords[staff.id] || staff.password || null;
+            const isPasswordVisible = !!visiblePasswords[staff.id];
 
             return (
               <div key={staff.id} className="group bg-paper rounded-2xl border border-border shadow-sm p-4 hover:border-saffron/30 hover:shadow-md transition-all">
@@ -341,6 +352,28 @@ export default function StaffManagement() {
                       {staff.staff_id && <span className="flex items-center gap-1 text-xs text-ink-soft"><User size={11} />{staff.staff_id}</span>}
                       {staff.phone && <span className="flex items-center gap-1 text-xs text-ink-soft"><Phone size={11} />{staff.phone}</span>}
                     </div>
+                    {canViewStaffPasswords && <div className="flex items-center gap-1.5 mt-2 text-xs">
+                      <Key size={11} className="text-ink-soft" />
+                      <span className="text-ink-soft">Password:</span>
+                      {knownPassword ? (
+                        <>
+                          <span className="font-mono text-ink tracking-wider">
+                            {isPasswordVisible ? knownPassword : '••••••••'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setVisiblePasswords(current => ({ ...current, [staff.id]: !isPasswordVisible }))}
+                            title={isPasswordVisible ? 'Hide password' : 'Show password'}
+                            aria-label={isPasswordVisible ? `Hide ${staff.name}'s password` : `Show ${staff.name}'s password`}
+                            className="p-1 rounded-md text-ink-soft hover:text-saffron hover:bg-saffron/10 transition-colors"
+                          >
+                            {isPasswordVisible ? <EyeOff size={13} /> : <Eye size={13} />}
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-ink-soft/70 italic">Not available — use reset link</span>
+                      )}
+                    </div>}
                   </div>
 
                   {/* Role badge / selector */}

@@ -253,12 +253,77 @@ class DesktopCustomerPicker extends ConsumerStatefulWidget {
 class _DesktopCustomerPickerState
     extends ConsumerState<DesktopCustomerPicker> {
   final _search = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  
   var _query = '';
+  var _isCreatingNew = false;
+  var _submitting = false;
+  String? _formError;
+  Customer? _duplicateCustomer;
 
   @override
   void dispose() {
     _search.dispose();
+    _phoneController.dispose();
+    _nameController.dispose();
+    _emailController.dispose();
     super.dispose();
+  }
+
+  void _checkDuplicatePhone(String phoneStr) async {
+    final trimmed = phoneStr.trim();
+    if (trimmed.length < 7) {
+      if (_duplicateCustomer != null) {
+        setState(() => _duplicateCustomer = null);
+      }
+      return;
+    }
+    try {
+      final list = await ref.read(customerServiceProvider).list(search: trimmed);
+      final exactMatch = list.where((c) => c.phone.replaceAll(RegExp(r'\s+'), '') == trimmed.replaceAll(RegExp(r'\s+'), '')).firstOrNull;
+      if (mounted) {
+        setState(() => _duplicateCustomer = exactMatch);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleCreateCustomer() async {
+    final phone = _phoneController.text.trim();
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+
+    if (phone.isEmpty) {
+      setState(() => _formError = 'Phone number is required.');
+      return;
+    }
+
+    if (_duplicateCustomer != null) {
+      Navigator.of(context).pop(_duplicateCustomer);
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _formError = null;
+    });
+
+    try {
+      final newCustomer = await ref.read(customerServiceProvider).create(
+            phone: phone,
+            name: name.isNotEmpty ? name : null,
+            email: email.isNotEmpty ? email : null,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop(newCustomer);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _formError = 'Failed to create customer: ${e.toString().replaceAll('ApiException: ', '')}';
+      });
+    }
   }
 
   @override
@@ -267,9 +332,11 @@ class _DesktopCustomerPickerState
     final results = ref.watch(customerSearchProvider(_query));
 
     return _PickerFrame(
-      title: 'Attach customer',
-      subtitle: 'Needed for khata (credit) and loyalty points.',
-      width: 520,
+      title: _isCreatingNew ? 'Create new customer' : 'Attach customer',
+      subtitle: _isCreatingNew
+          ? 'Enter customer details. Phone number is required for identification.'
+          : 'Needed for khata (credit) and loyalty points.',
+      width: 540,
       trailing: widget.selected == null
           ? null
           : TextButton.icon(
@@ -282,57 +349,236 @@ class _DesktopCustomerPickerState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            key: const ValueKey('customer-search'),
-            controller: _search,
-            autofocus: true,
-            onChanged: (v) => setState(() => _query = v),
-            decoration: InputDecoration(
-              hintText: 'Search by name or phone',
-              prefixIcon:
-                  Icon(Icons.search_rounded, size: 18, color: c.inkSoft),
-              isDense: true,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: SwadSegmented<bool>(
+                  segments: const [
+                    (value: false, label: 'Search existing', icon: Icons.search_rounded),
+                    (value: true, label: '+ Add new', icon: Icons.person_add_rounded),
+                  ],
+                  value: _isCreatingNew,
+                  onChanged: (val) {
+                    setState(() {
+                      _isCreatingNew = val;
+                      _formError = null;
+                    });
+                  },
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: SwadSpacing.md),
-          SizedBox(
-            height: 320,
-            child: results.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => SwadEmptyState(
-                icon: Icons.cloud_off_rounded,
-                title: 'Cannot search customers',
-                message: 'This needs a connection. Take payment by another '
-                    'method, or settle without a customer.',
-                tone: StatusTone.danger,
-                compact: true,
+
+          if (!_isCreatingNew) ...[
+            TextField(
+              key: const ValueKey('customer-search'),
+              controller: _search,
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Search by name or phone',
+                prefixIcon:
+                    Icon(Icons.search_rounded, size: 18, color: c.inkSoft),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+                isDense: true,
               ),
-              data: (customers) {
-                if (customers.isEmpty) {
-                  return SwadEmptyState(
-                    icon: Icons.person_search_outlined,
-                    title: _query.isEmpty
-                        ? 'No customers yet'
-                        : 'No match for "$_query"',
-                    message: _query.isEmpty
-                        ? 'Customers are added when they first pay by phone.'
-                        : 'Check the spelling, or try the phone number.',
-                    compact: true,
-                  );
-                }
-                return ListView.separated(
-                  itemCount: customers.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: SwadSpacing.xs + 2),
-                  itemBuilder: (_, i) => _CustomerRow(
-                    customer: customers[i],
-                    selected: customers[i].id == widget.selected?.id,
-                    onTap: () => Navigator.of(context).pop(customers[i]),
-                  ),
-                );
-              },
             ),
-          ),
+            const SizedBox(height: SwadSpacing.md),
+            SizedBox(
+              height: 320,
+              child: results.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => SwadEmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Cannot search customers',
+                  message: 'This needs a connection. Take payment by another '
+                      'method, or settle without a customer.',
+                  tone: StatusTone.danger,
+                  compact: true,
+                ),
+                data: (customers) {
+                  if (customers.isEmpty) {
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SwadEmptyState(
+                          icon: Icons.person_search_outlined,
+                          title: _query.isEmpty
+                              ? 'No customers found'
+                              : 'No customer matching "$_query"',
+                          message: 'Create a new customer record to attach to this bill.',
+                          compact: true,
+                        ),
+                        const SizedBox(height: SwadSpacing.md),
+                        FilledButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _isCreatingNew = true;
+                              _phoneController.text = _query;
+                              _checkDuplicatePhone(_query);
+                            });
+                          },
+                          icon: const Icon(Icons.person_add_rounded, size: 16),
+                          label: Text(_query.isNotEmpty ? 'Add "$_query" as new customer' : 'Add New Customer'),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: ListView.separated(
+                          itemCount: customers.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: SwadSpacing.xs + 2),
+                          itemBuilder: (_, i) => _CustomerRow(
+                            customer: customers[i],
+                            selected: customers[i].id == widget.selected?.id,
+                            onTap: () => Navigator.of(context).pop(customers[i]),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ] else ...[
+            AnimatedContainer(
+              duration: context.motion(SwadMotion.fast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const ValueKey('new-customer-phone'),
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    autofocus: true,
+                    onChanged: _checkDuplicatePhone,
+                    decoration: InputDecoration(
+                      labelText: 'Phone Number *',
+                      hintText: 'e.g. 9841234567',
+                      prefixIcon: Icon(Icons.phone_rounded, size: 18, color: c.inkSoft),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: SwadSpacing.md),
+                  TextField(
+                    key: const ValueKey('new-customer-name'),
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Full Name (Optional)',
+                      hintText: 'e.g. Ram Shrestha',
+                      prefixIcon: Icon(Icons.person_rounded, size: 18, color: c.inkSoft),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: SwadSpacing.md),
+                  TextField(
+                    key: const ValueKey('new-customer-email'),
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: 'Email Address (Optional)',
+                      hintText: 'e.g. customer@example.com',
+                      prefixIcon: Icon(Icons.email_rounded, size: 18, color: c.inkSoft),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: SwadSpacing.md),
+
+                  if (_duplicateCustomer != null)
+                    Container(
+                      padding: const EdgeInsets.all(SwadSpacing.md),
+                      decoration: BoxDecoration(
+                        color: c.turmericLight,
+                        borderRadius: BorderRadius.circular(SwadRadius.md),
+                        border: Border.all(color: c.turmeric.withValues(alpha: 0.5)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded, size: 18, color: c.turmeric),
+                              const SizedBox(width: SwadSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  'Existing customer found!',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: SwadType.bodySmall,
+                                    color: c.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'A customer with phone ${_duplicateCustomer!.phone} is already registered as "${_duplicateCustomer!.displayName}". Select existing to avoid duplicates.',
+                            style: TextStyle(fontSize: SwadType.caption, color: c.inkSoft),
+                          ),
+                          const SizedBox(height: SwadSpacing.sm),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.saffron,
+                              minimumSize: const Size(0, 36),
+                            ),
+                            onPressed: () => Navigator.of(context).pop(_duplicateCustomer),
+                            icon: const Icon(Icons.check_circle_rounded, size: 16),
+                            label: Text('Select ${_duplicateCustomer!.displayName}'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  if (_formError != null) ...[
+                    const SizedBox(height: SwadSpacing.sm),
+                    Text(
+                      _formError!,
+                      style: TextStyle(color: c.crimson, fontSize: SwadType.caption, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+
+                  const SizedBox(height: SwadSpacing.lg),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: _submitting ? null : () => setState(() => _isCreatingNew = false),
+                        child: const Text('Back to Search'),
+                      ),
+                      const SizedBox(width: SwadSpacing.sm),
+                      FilledButton.icon(
+                        key: const ValueKey('submit-create-customer'),
+                        onPressed: (_submitting || _duplicateCustomer != null) ? null : _handleCreateCustomer,
+                        icon: _submitting
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.person_add_rounded, size: 16),
+                        label: const Text('Create & Select'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

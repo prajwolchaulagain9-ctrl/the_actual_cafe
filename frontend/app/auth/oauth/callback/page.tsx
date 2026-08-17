@@ -50,10 +50,26 @@ function OAuthCallbackContent() {
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
+          let user;
           if (ticket && attempt === 0) {
-            await completeOAuthSignIn(ticket);
+            // Exchange the ticket for session cookies. The response already
+            // contains the user object, so we don't need a separate getMe()
+            // call (which would race against the browser applying the new cookies).
+            const result = await completeOAuthSignIn(ticket);
+            if (result.user) {
+              user = await getMe().catch(() => null);
+              if (!user) {
+                // cookies applied but getMe returned null — wait a tick and retry
+                await wait(300);
+                user = await getMe();
+              }
+            } else {
+              user = await getMe();
+            }
+          } else {
+            await wait(attempt * 400);
+            user = await getMe();
           }
-          const user = await getMe();
           if (!active) return;
           const role = user.role.toUpperCase() as AppRole;
           setUser({ id: user.id, name: user.name, email: user.email, role });
@@ -75,6 +91,10 @@ function OAuthCallbackContent() {
           return;
         } catch (err) {
           lastError = err as AuthCheckError;
+          // Ticket exchange failed (e.g. CONFLICT). No session cookies were set,
+          // so retrying getMe() would only surface a misleading 401 — surface the
+          // real error instead of masking it with the getMe() retries below.
+          if (ticket && attempt === 0) break;
           await wait(500);
         }
       }

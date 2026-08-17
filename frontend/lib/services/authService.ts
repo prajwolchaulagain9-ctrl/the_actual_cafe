@@ -54,7 +54,7 @@ export async function registerCustomer(payload: CustomerRegisterRequest): Promis
   return res.data;
 }
 
-export async function completeOAuthSignIn(ticket: string): Promise<{ message: string }> {
+export async function completeOAuthSignIn(ticket: string): Promise<{ message: string; user?: { id: string; name: string; role: string; cafe_id: string | null; phone?: string | null } }> {
   const res = await api.post('/auth/oauth/complete', { ticket });
   return res.data;
 }

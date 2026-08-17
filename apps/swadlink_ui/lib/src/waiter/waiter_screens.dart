@@ -190,7 +190,8 @@ class _TableTile extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Icon(Icons.people_outline, size: 13, color: c.inkSoft),
+                          Icon(Icons.people_outline,
+                              size: 13, color: c.inkSoft),
                           const SizedBox(width: 4),
                           Text(
                             '${table.capacity}',
@@ -274,7 +275,8 @@ class NotificationInbox extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
           SwadSpacing.md, SwadSpacing.md, SwadSpacing.md, SwadSpacing.xxl),
       itemCount: sorted.length,
-      separatorBuilder: (context, index) => const SizedBox(height: SwadSpacing.sm),
+      separatorBuilder: (context, index) =>
+          const SizedBox(height: SwadSpacing.sm),
       itemBuilder: (_, i) => _row(context, sorted[i]),
     );
   }
@@ -362,6 +364,18 @@ class NotificationInbox extends StatelessWidget {
                       child: StatusPill(
                           label: 'ESCALATED', tone: StatusTone.danger),
                     ),
+                  if (handled && n.acknowledgedByName != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: SwadSpacing.xs + 2),
+                      child: Text(
+                        'Handled by ${n.acknowledgedByName}',
+                        style: TextStyle(
+                          fontSize: SwadType.caption,
+                          color: c.forest,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -376,8 +390,7 @@ class NotificationInbox extends StatelessWidget {
                 // Comfortably past the 48dp minimum: this is tapped in a hurry,
                 // often one-handed.
                 minimumSize: const Size(0, SwadSizing.minTouchTarget),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: SwadSpacing.lg),
+                padding: const EdgeInsets.symmetric(horizontal: SwadSpacing.lg),
               ),
               child: busy
                   ? const SizedBox(
@@ -418,7 +431,8 @@ class KitchenScreen extends StatelessWidget {
     if (loading) return const Center(child: CircularProgressIndicator());
 
     // Oldest first: the ticket that has waited longest is the one to cook next.
-    final queue = [...orders]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final queue = [...orders]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
     return Column(
       children: [
@@ -471,7 +485,9 @@ class KitchenScreen extends StatelessWidget {
                   child: Text(
                     order.tableLabel,
                     style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 18, color: c.ink),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: c.ink),
                   ),
                 ),
                 StatusPill.orderStatus(order.status),

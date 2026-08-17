@@ -11,16 +11,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const notification = await db.notification.findUnique({ where: { id } })
     if (!notification) return jsonError('NOT_FOUND', 'Notification not found.', 404)
 
-    await db.notification.update({
+    const updated = await db.notification.update({
       where: { id },
-      data: { status: 'acknowledged', acknowledged_at: new Date(), read_at: notification.read_at ?? new Date() },
+      data: { status: 'acknowledged', acknowledged_at: new Date(), acknowledged_by_user_id: user.id, read_at: notification.read_at ?? new Date() },
+      include: { acknowledged_by_user: { select: { id: true, name: true } } },
     })
 
     if (user.cafe_id) {
       emitToStaff(user.cafe_id, 'notification:acknowledged', { id, acknowledged_by: user.id, event_type: notification.event_type })
     }
 
-    return jsonSuccess({ success: true })
+    return jsonSuccess(updated)
   } catch (e) {
     return handleError(e)
   }

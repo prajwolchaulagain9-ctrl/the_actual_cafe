@@ -15,7 +15,13 @@ const SOFT_LOCK_MINUTES = 15
 const StaffLoginSchema = z.object({
   staff_id: z.string(),
   password: z.string(),
-  cafe_id: z.string(),
+  // The web portal sends cafe_id; the mobile waiter app does not, so it is
+  // optional and the staff row's own cafe_id is used when omitted.
+  cafe_id: z.string().optional(),
+  cafe_code: z.string().optional(),
+  device_id: z.string().min(8).max(128).optional(),
+  device_label: z.string().max(100).optional(),
+  platform: z.string().max(20).optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -27,14 +33,30 @@ export async function POST(req: NextRequest) {
     const parsed = StaffLoginSchema.safeParse(body)
     if (!parsed.success) return jsonError('VALIDATION_ERROR', 'Invalid input.', 422)
 
-    const { staff_id, password, cafe_id } = parsed.data
+    const { staff_id, password, cafe_id, cafe_code, device_id, device_label, platform } = parsed.data
+    const normalizedCode = cafe_code?.trim().toLowerCase()
+    const selectedCafe = normalizedCode
+      ? await db.cafe.findUnique({ where: { waiter_access_code: normalizedCode }, select: { id: true, is_active: true } })
+      : null
+    if (normalizedCode && (!selectedCafe || !selectedCafe.is_active)) {
+      await timingSafeVerify(password, null)
+      return jsonError('CAFE_NOT_FOUND', 'Cafe code not found.', 404)
+    }
     const user = await db.user.findFirst({
-      where: { staff_id: staff_id.toUpperCase(), cafe_id, is_active: true },
+      where: {
+        staff_id: staff_id.toUpperCase(),
+        ...(selectedCafe ? { cafe_id: selectedCafe.id } : cafe_id ? { cafe_id } : {}),
+        is_active: true,
+      },
     })
 
     if (!user) {
       await timingSafeVerify(password, null)
       return jsonError('INVALID_CREDENTIALS', 'Invalid staff ID or password.', 401)
+    }
+
+    if (user.role !== 'waiter' && user.role !== 'staff') {
+      return jsonError('ROLE_NOT_ALLOWED', 'This account cannot use the waiter app.', 403)
     }
 
     if (user.locked_until && user.locked_until > new Date()) {
@@ -63,11 +85,20 @@ export async function POST(req: NextRequest) {
       return jsonError('INVALID_CREDENTIALS', 'Invalid staff ID or password.', 401)
     }
 
-    const payload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: user.force_password_change }
+    const payload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: user.force_password_change, ...(device_id ? { device_id } : {}) }
     const accessToken = await signAccessToken(payload)
     const refreshToken = await signRefreshToken(payload)
     const csrfToken = crypto.randomBytes(32).toString('hex')
-    await redis.set(`refresh:${user.id}`, hashToken(refreshToken), 'EX', 7 * 24 * 60 * 60)
+    const refreshHash = hashToken(refreshToken)
+    if (device_id) {
+      await db.deviceSession.upsert({
+        where: { user_id_device_id: { user_id: user.id, device_id } },
+        create: { user_id: user.id, device_id, label: device_label ?? null, platform: platform ?? null, refresh_hash: refreshHash },
+        update: { label: device_label ?? null, platform: platform ?? null, refresh_hash: refreshHash, revoked_at: null, last_seen_at: new Date() },
+      })
+    } else {
+      await redis.set(`refresh:${user.id}`, refreshHash, 'EX', 7 * 24 * 60 * 60)
+    }
 
     await db.user.update({
       where: { id: user.id },
@@ -84,7 +115,8 @@ export async function POST(req: NextRequest) {
       access_token: accessToken,
       refresh_token: refreshToken,
       force_password_change: user.force_password_change,
-      user: { id: user.id, name: user.name, role: user.role, cafe_id: user.cafe_id, staff_id: user.staff_id },
+      user: { id: user.id, name: user.name, role: user.role, cafe_id: user.cafe_id, staff_id: user.staff_id, force_password_change: user.force_password_change },
+      device_id: device_id ?? null,
     })
 
     const isProduction = process.env.NODE_ENV === 'production'

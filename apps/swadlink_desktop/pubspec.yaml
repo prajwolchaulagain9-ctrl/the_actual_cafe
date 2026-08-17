@@ -39,6 +39,10 @@ dependencies:
   # Printer profile persistence. Same key convention as the waiter app.
   shared_preferences: ^2.3.4
 
+  # Ships the prebuilt sqlite3.dll for Windows so drift can open databases.
+  # Without this, the app crashes at startup with "Failed to load sqlite3.dll".
+  sqlite3_flutter_libs: ^0.5.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

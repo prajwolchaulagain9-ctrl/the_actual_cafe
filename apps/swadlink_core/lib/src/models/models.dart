@@ -145,7 +145,8 @@ class Order {
   /// Falls back to a short id when the bill has not been numbered yet, matching
   /// the web app's behaviour in `billPrint.ts`.
   String get displayBillNumber =>
-      billNumber ?? (id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase());
+      billNumber ??
+      (id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase());
 
   factory Order.fromJson(Map<String, dynamic> json) {
     final table = json.mapOrNull('table');
@@ -171,8 +172,10 @@ class Order {
       waiterName: waiter?.strOrNull('name'),
       customerUserId: json.strOrNull('customer_user_id'),
       customerName: customer?.strOrNull('name'),
-      customerPhone: json.strOrNull('customer_phone') ?? customer?.strOrNull('phone'),
-      paymentMethod: PaymentMethod.fromWireOrNull(json.strOrNull('payment_method')),
+      customerPhone:
+          json.strOrNull('customer_phone') ?? customer?.strOrNull('phone'),
+      paymentMethod:
+          PaymentMethod.fromWireOrNull(json.strOrNull('payment_method')),
       billNumber: json.strOrNull('bill_number'),
       notes: json.strOrNull('notes'),
       kitchenNotes: json.strOrNull('kitchen_notes'),
@@ -516,6 +519,8 @@ class AppNotification {
     this.escalated = false,
     this.readAt,
     this.acknowledgedAt,
+    this.acknowledgedByUserId,
+    this.acknowledgedByName,
   });
 
   final String id;
@@ -530,28 +535,151 @@ class AppNotification {
   final bool escalated;
   final DateTime? readAt;
   final DateTime? acknowledgedAt;
+  final String? acknowledgedByUserId;
+  final String? acknowledgedByName;
 
-  bool get needsAcknowledgement =>
-      status != NotificationStatus.acknowledged;
+  bool get needsAcknowledgement => status != NotificationStatus.acknowledged;
 
   /// Call-waiter alerts are the loudest class and bypass Do Not Disturb on
   /// mobile; see the notification-channel taxonomy in the Phase 3 plan.
   bool get isUrgent => eventType.contains('call_waiter');
 
-  factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final acknowledgedBy = json.mapOrNull('acknowledged_by_user');
+    return AppNotification(
+      id: json.str('id'),
+      eventType: json.str('event_type'),
+      title: json.str('title'),
+      message: json.str('message'),
+      status: NotificationStatus.fromWire(json.strOrNull('status')),
+      createdAt: json.date('created_at'),
+      orderId: json.strOrNull('order_id'),
+      recipientRole: json['recipient_role'] == null
+          ? null
+          : NotificationRecipientRole.fromWire(
+              json.strOrNull('recipient_role')),
+      recipientUserId: json.strOrNull('recipient_user_id'),
+      escalated: json.boolVal('escalated'),
+      readAt: json.dateOrNull('read_at'),
+      acknowledgedAt: json.dateOrNull('acknowledged_at'),
+      acknowledgedByUserId: json.strOrNull('acknowledged_by_user_id') ??
+          acknowledgedBy?.strOrNull('id'),
+      acknowledgedByName: acknowledgedBy?.strOrNull('name'),
+    );
+  }
+}
+
+/// One row in the till's bill list. Mirrors an entry of `latest_orders` from
+/// `/staff/shift-summary`.
+///
+/// Deliberately thinner than [Order]: the shift endpoint returns a projection,
+/// not the full order with items, and parsing it as an [Order] would fabricate
+/// empty item lists that look like real data.
+class ShiftOrderRow {
+  const ShiftOrderRow({
+    required this.id,
+    required this.createdAt,
+    required this.grandTotal,
+    required this.status,
+    required this.paymentStatus,
+    required this.itemCount,
+  });
+
+  final String id;
+  final DateTime createdAt;
+  final Decimal grandTotal;
+  final OrderStatus status;
+  final PaymentStatus paymentStatus;
+  final int itemCount;
+
+  bool get isPaid => paymentStatus == PaymentStatus.paid;
+
+  factory ShiftOrderRow.fromJson(Map<String, dynamic> json) => ShiftOrderRow(
         id: json.str('id'),
-        eventType: json.str('event_type'),
-        title: json.str('title'),
-        message: json.str('message'),
-        status: NotificationStatus.fromWire(json.strOrNull('status')),
         createdAt: json.date('created_at'),
-        orderId: json.strOrNull('order_id'),
-        recipientRole: json['recipient_role'] == null
-            ? null
-            : NotificationRecipientRole.fromWire(json.strOrNull('recipient_role')),
-        recipientUserId: json.strOrNull('recipient_user_id'),
-        escalated: json.boolVal('escalated'),
-        readAt: json.dateOrNull('read_at'),
-        acknowledgedAt: json.dateOrNull('acknowledged_at'),
+        grandTotal: json.money('grand_total'),
+        status: OrderStatus.fromWire(json.strOrNull('status')),
+        paymentStatus: PaymentStatus.fromWire(json.strOrNull('payment_status')),
+        itemCount: json.intVal('item_count'),
+      );
+}
+
+/// A shift handoff note. Mirrors an entry of `notes` from
+/// `/staff/shift-summary`, which reads them from `handoff_note` notifications.
+class HandoffNote {
+  const HandoffNote({
+    required this.note,
+    required this.createdAt,
+    this.actorName,
+    this.actorRole,
+  });
+
+  final String note;
+  final DateTime createdAt;
+  final String? actorName;
+  final String? actorRole;
+
+  factory HandoffNote.fromJson(Map<String, dynamic> json) => HandoffNote(
+        note: json.str('note'),
+        createdAt: json.date('created_at'),
+        actorName: json.strOrNull('actor_name'),
+        actorRole: json.strOrNull('actor_role'),
+      );
+}
+
+/// The current shift as the server sees it. Mirrors `/staff/shift-summary`,
+/// which is what the web `/staff/dashboard` renders.
+///
+/// The window is the server's calendar day, not a cashier-opened shift: there
+/// is no shift-open/close concept in the schema, so this must not be presented
+/// as a till reconciliation.
+class ShiftSummary {
+  const ShiftSummary({
+    required this.todayOrders,
+    required this.completedOrders,
+    required this.pendingOrders,
+    required this.readyOrders,
+    required this.preparingOrders,
+    required this.todayRevenue,
+    required this.averageTicket,
+    required this.latestOrders,
+    required this.notes,
+  });
+
+  final int todayOrders;
+  final int completedOrders;
+  final int pendingOrders;
+  final int readyOrders;
+  final int preparingOrders;
+  final Decimal todayRevenue;
+  final Decimal averageTicket;
+  final List<ShiftOrderRow> latestOrders;
+  final List<HandoffNote> notes;
+
+  /// The empty shift, used before the first fetch and when the station is
+  /// offline. Zeroes are honest here: the server is the only authority on the
+  /// day's totals, and a stale figure on screen is worse than none.
+  static final empty = ShiftSummary(
+    todayOrders: 0,
+    completedOrders: 0,
+    pendingOrders: 0,
+    readyOrders: 0,
+    preparingOrders: 0,
+    todayRevenue: Decimal.zero,
+    averageTicket: Decimal.zero,
+    latestOrders: const [],
+    notes: const [],
+  );
+
+  factory ShiftSummary.fromJson(Map<String, dynamic> json) => ShiftSummary(
+        todayOrders: json.intVal('today_orders'),
+        completedOrders: json.intVal('completed_orders'),
+        pendingOrders: json.intVal('pending_orders'),
+        readyOrders: json.intVal('ready_orders'),
+        preparingOrders: json.intVal('preparing_orders'),
+        todayRevenue: json.money('today_revenue'),
+        averageTicket: json.money('average_ticket'),
+        latestOrders: json.listOf('latest_orders', ShiftOrderRow.fromJson),
+        notes: json.listOf('notes', HandoffNote.fromJson),
       );
 }

@@ -39,6 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         brand_id: brand.id,
         name: request.cafe_name,
         slug: `${brandSlug}-${uniqueSuffix}-1`,
+        waiter_access_code: `cafe-${crypto.randomBytes(5).toString('hex')}`,
         admin_login_token: crypto.randomBytes(32).toString('hex'),
         plan_tier: planTier,
         plan_expires_at: trialExpiresAt(),

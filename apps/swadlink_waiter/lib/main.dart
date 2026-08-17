@@ -54,6 +54,7 @@ void main() async {
   } catch (e) {
     debugPrint('FCM init failed: $e');
   }
+  container.listen<bool>(authStateProvider, (_, signedIn) { if (signedIn) registerFcmDevice(container); });
 
   runApp(
     UncontrolledProviderScope(
@@ -73,8 +74,9 @@ class WaiterApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'SwadLink Waiter',
       theme: SwadTheme.light(),
-      darkTheme: SwadTheme.dark(),
-      themeMode: ThemeMode.system,
+      // This is an operational console; always use the proven light palette so
+      // contrast and ticket colours do not change with a handset setting.
+      themeMode: ThemeMode.light,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
     );

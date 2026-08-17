@@ -22,12 +22,17 @@ class PosScreen extends StatefulWidget {
     required this.cart,
     required this.onCartChanged,
     required this.onSubmit,
-    required this.onSettle,
+    this.onSettle,
+    this.submitLabel = 'Send to kitchen',
     this.isOnline = true,
     this.queuedCount = 0,
     this.isSyncing = false,
     this.busy = false,
     this.loading = false,
+    this.favouriteIds = const <String>{},
+    this.recentIds = const <String>[],
+    this.onToggleFavourite,
+    this.onItemSelected,
   });
 
   final List<Category> categories;
@@ -35,12 +40,17 @@ class PosScreen extends StatefulWidget {
   final Cart cart;
   final ValueChanged<Cart> onCartChanged;
   final VoidCallback onSubmit;
-  final VoidCallback onSettle;
+  final VoidCallback? onSettle;
+  final String submitLabel;
   final bool isOnline;
   final int queuedCount;
   final bool isSyncing;
   final bool busy;
   final bool loading;
+  final Set<String> favouriteIds;
+  final List<String> recentIds;
+  final ValueChanged<String>? onToggleFavourite;
+  final ValueChanged<String>? onItemSelected;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -49,11 +59,14 @@ class PosScreen extends StatefulWidget {
 class _PosScreenState extends State<PosScreen> {
   String? _categoryId;
   String _query = '';
+  String? _quickFilter;
   var _showCartOnNarrow = false;
 
   List<MenuItem> get _visible {
     final q = _query.trim().toLowerCase();
     return widget.items.where((i) {
+      if (_quickFilter == 'favourites' && !widget.favouriteIds.contains(i.id)) return false;
+      if (_quickFilter == 'recent' && !widget.recentIds.contains(i.id)) return false;
       if (_categoryId != null && i.categoryId != _categoryId) return false;
       if (q.isEmpty) return true;
       // Match both scripts: staff search in whichever they type fastest.
@@ -61,8 +74,10 @@ class _PosScreenState extends State<PosScreen> {
     }).toList();
   }
 
-  void _add(MenuItem item) =>
-      widget.onCartChanged(widget.cart.add(item));
+  void _add(MenuItem item) {
+    widget.onItemSelected?.call(item.id);
+    widget.onCartChanged(widget.cart.add(item));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +171,7 @@ class _PosScreenState extends State<PosScreen> {
               onClear: () => widget.onCartChanged(widget.cart.clear()),
               onSubmit: widget.onSubmit,
               onSettle: widget.onSettle,
+              submitLabel: widget.submitLabel,
             ),
           ),
         ],
@@ -203,6 +219,10 @@ class _PosScreenState extends State<PosScreen> {
                 label: cat.nameEn,
                 selected: _categoryId == cat.id,
                 onTap: () => setState(() => _categoryId = cat.id)),
+          if (widget.onToggleFavourite != null)
+            _chip(context, label: 'Favourites', selected: _quickFilter == 'favourites', onTap: () => setState(() => _quickFilter = _quickFilter == 'favourites' ? null : 'favourites')),
+          if (widget.onToggleFavourite != null)
+            _chip(context, label: 'Recent', selected: _quickFilter == 'recent', onTap: () => setState(() => _quickFilter = _quickFilter == 'recent' ? null : 'recent')),
         ]
             .map((w) => Padding(
                   padding: const EdgeInsets.only(right: SwadSpacing.sm),
@@ -276,12 +296,10 @@ class _PosScreenState extends State<PosScreen> {
       itemCount: items.length,
       itemBuilder: (_, i) {
         final item = items[i];
-        return MenuItemTile(
-          key: ValueKey('pos-item-${item.id}'),
-          item: item,
-          quantityInCart: widget.cart.quantityOf(item.id),
-          onTap: () => _add(item),
-        );
+        return Stack(children: [
+          Positioned.fill(child: MenuItemTile(key: ValueKey('pos-item-${item.id}'), item: item, quantityInCart: widget.cart.quantityOf(item.id), onTap: () => _add(item))),
+          if (widget.onToggleFavourite != null) Positioned(top: 2, right: 2, child: IconButton(tooltip: widget.favouriteIds.contains(item.id) ? 'Remove favourite' : 'Add favourite', visualDensity: VisualDensity.compact, icon: Icon(widget.favouriteIds.contains(item.id) ? Icons.star_rounded : Icons.star_border_rounded, color: widget.favouriteIds.contains(item.id) ? context.swad.turmeric : context.swad.inkSoft), onPressed: () => widget.onToggleFavourite!(item.id))),
+        ]);
       },
     );
   }

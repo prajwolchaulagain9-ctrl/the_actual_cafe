@@ -76,3 +76,4 @@ Phase 1 of the Flutter plan. **Written but not yet executed** — no Dart SDK wa
 available on the machine where this was authored, so `dart pub get`,
 `dart analyze` and `dart test` have never run against it. Expect to fix
 compile errors on the first run; the test suite is the specification.
+

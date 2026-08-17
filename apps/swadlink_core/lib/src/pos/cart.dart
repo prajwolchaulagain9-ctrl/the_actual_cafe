@@ -47,6 +47,8 @@ class Cart {
     this.tableId,
     this.tableName,
     this.customer,
+    this.customerName,
+    this.customerPhone,
     this.notes,
     this.kitchenNotes,
     this.discountCode,
@@ -58,6 +60,8 @@ class Cart {
   final String? tableId;
   final String? tableName;
   final Customer? customer;
+  final String? customerName;
+  final String? customerPhone;
   final String? notes;
   final String? kitchenNotes;
   final String? discountCode;
@@ -65,6 +69,46 @@ class Cart {
   /// A discount validated by the server. Never computed locally: coupon limits
   /// and usage counts live server-side.
   final Decimal? discountAmount;
+
+  /// Rebuilds a cart state from a server order.
+  ///
+  /// The [menu] is required because a [CartLine] needs a full [MenuItem], whereas
+  /// the [Order] only guarantees [OrderItem]s with IDs and snapshotted prices.
+  factory Cart.fromOrder(Order order, List<MenuItem> menu) {
+    final lines = <CartLine>[];
+    for (final oi in order.items) {
+      final item = menu.where((m) => m.id == oi.menuItemId).firstOrNull;
+      if (item != null) {
+        lines.add(CartLine(
+          item: item,
+          quantity: oi.quantity,
+          instructions: oi.specialInstructions,
+        ));
+      }
+    }
+
+    return Cart(
+      lines: lines,
+      orderType: order.orderType,
+      tableId: order.tableId,
+      tableName: order.tableName,
+      customer: order.customerPhone != null
+          ? Customer(
+              id: order.customerUserId ?? '',
+              phone: order.customerPhone!,
+              name: order.customerName,
+              loyaltyPoints: 0,
+              khataBalance: Decimal.zero,
+              totalVisits: 0,
+              totalSpent: Decimal.zero,
+            )
+          : null,
+      notes: order.notes,
+      kitchenNotes: order.kitchenNotes,
+      // We don't restore discountCode/discountAmount here because the POS is
+      // taking over the cart and may apply a different discount before settle.
+    );
+  }
 
   bool get isEmpty => lines.isEmpty;
   bool get isNotEmpty => lines.isNotEmpty;
@@ -142,7 +186,9 @@ class Cart {
       return Cart(
         lines: lines,
         orderType: type,
-        customer: customer,
+      customer: customer,
+      customerName: customerName,
+      customerPhone: customerPhone,
         notes: notes,
         kitchenNotes: kitchenNotes,
         discountCode: discountCode,
@@ -156,6 +202,7 @@ class Cart {
       _copy(tableId: id, tableName: name, clearTable: id == null);
 
   Cart withCustomer(Customer? c) => _copy(customer: c, clearCustomer: c == null);
+  Cart withTakeawayCustomer({String? name, String? phone}) => _copy(customerName: name, customerPhone: phone);
 
   Cart withNotes({String? notes, String? kitchenNotes}) =>
       _copy(notes: notes, kitchenNotes: kitchenNotes);
@@ -192,7 +239,9 @@ class Cart {
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
         if (kitchenNotes != null && kitchenNotes!.isNotEmpty)
           'kitchen_notes': kitchenNotes,
-        if (customer?.phone.isNotEmpty ?? false) 'customer_phone': customer!.phone,
+        if (customerPhone?.isNotEmpty ?? false) 'customer_phone': customerPhone,
+        if (customerName?.isNotEmpty ?? false) 'customer_name': customerName,
+        if (customerPhone == null && (customer?.phone.isNotEmpty ?? false)) 'customer_phone': customer!.phone,
         if (discountCode != null && discountCode!.isNotEmpty)
           'discount_code': discountCode,
       };
@@ -203,6 +252,8 @@ class Cart {
     String? tableId,
     String? tableName,
     Customer? customer,
+    String? customerName,
+    String? customerPhone,
     String? notes,
     String? kitchenNotes,
     String? discountCode,
@@ -217,6 +268,8 @@ class Cart {
         tableId: clearTable ? null : (tableId ?? this.tableId),
         tableName: clearTable ? null : (tableName ?? this.tableName),
         customer: clearCustomer ? null : (customer ?? this.customer),
+        customerName: customerName ?? this.customerName,
+        customerPhone: customerPhone ?? this.customerPhone,
         notes: notes ?? this.notes,
         kitchenNotes: kitchenNotes ?? this.kitchenNotes,
         discountCode: clearDiscount ? null : (discountCode ?? this.discountCode),

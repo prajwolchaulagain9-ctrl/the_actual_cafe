@@ -35,6 +35,26 @@ ResponseBody _json(String body, int status) => ResponseBody.fromString(
     );
 
 void main() {
+  test('forced password setup adopts the rotated mobile token pair', () async {
+    final store = InMemoryTokenStore();
+    await store.writeTokens(
+        accessToken: 'old-access', refreshToken: 'old-refresh');
+    final dio = Dio();
+    dio.httpClientAdapter = _FakeAdapter((options) async {
+      expect(options.path, '/auth/setup-password');
+      return _json(
+        '{"access_token":"new-access","refresh_token":"new-refresh"}',
+        200,
+      );
+    });
+    final api = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+
+    await AuthService(api).setupPassword(newPassword: 'Stronger-pass-42');
+
+    expect(await store.readAccessToken(), 'new-access');
+    expect(await store.readRefreshToken(), 'new-refresh');
+  });
+
   group('base URL normalisation', () {
     // next.config.mjs rewrites /api/v1/:path* -> /api/:path*, so the client must
     // target /api/v1 exactly like the web app does.
@@ -128,11 +148,15 @@ void main() {
           return _json('{"access_token":"new","refresh_token":"ref-2"}', 200);
         }
         final auth = o.headers['Authorization'];
-        if (auth == 'Bearer expired') return _json('{"error":{"code":"NOT_AUTHENTICATED","message":"expired"}}', 401);
+        if (auth == 'Bearer expired')
+          return _json(
+              '{"error":{"code":"NOT_AUTHENTICATED","message":"expired"}}',
+              401);
         return _json('{"ok":true}', 200);
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
 
       final results = await Future.wait(
         List.generate(10, (i) => client.getJson('/orders?p=$i')),
@@ -159,20 +183,25 @@ void main() {
         if (o.path == '/auth/refresh') {
           refreshCalls++;
           generation++;
-          return _json('{"access_token":"e$generation","refresh_token":"r$generation"}', 200);
+          return _json(
+              '{"access_token":"e$generation","refresh_token":"r$generation"}',
+              200);
         }
         final auth = o.headers['Authorization'] as String?;
         // Only the newest token is accepted.
         if (auth == 'Bearer e$generation') return _json('{"ok":true}', 200);
-        return _json('{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
+        return _json(
+            '{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
       await client.getJson('/orders');
       expect(refreshCalls, 1);
 
       // Force the stored token stale again.
-      await store.writeTokens(accessToken: 'stale', refreshToken: 'r$generation');
+      await store.writeTokens(
+          accessToken: 'stale', refreshToken: 'r$generation');
       await client.getJson('/tables');
       expect(refreshCalls, 2);
     });
@@ -192,10 +221,12 @@ void main() {
           return _json('{"access_token":"a2","refresh_token":"r2"}', 200);
         }
         orderCalls++;
-        return _json('{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
+        return _json(
+            '{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
       await expectLater(
         client.getJson('/orders'),
         throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
@@ -220,10 +251,12 @@ void main() {
         }
         return o.headers['Authorization'] == 'Bearer good'
             ? _json('{"ok":true}', 200)
-            : _json('{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
+            : _json(
+                '{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
       final res = await client.getJson('/orders');
 
       expect(res['ok'], isTrue);
@@ -231,7 +264,8 @@ void main() {
       expect(await store.readAccessToken(), 'good', reason: 'token untouched');
     });
 
-    test('a transport failure surfaces as ApiException, not DioException', () async {
+    test('a transport failure surfaces as ApiException, not DioException',
+        () async {
       // The offline engine catches ApiException and queues the mutation. A raw
       // DioException escaping here would crash the caller instead of queueing,
       // which is the difference between offline billing working and not.
@@ -246,7 +280,8 @@ void main() {
         );
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
 
       await expectLater(
         client.postJson('/orders', body: const {'order_type': 'takeaway'}),
@@ -298,12 +333,16 @@ void main() {
           refreshCalls++;
           return _json('{}', 200);
         }
-        return _json('{"error":{"code":"INVALID_CREDENTIALS","message":"Invalid email or password."}}', 401);
+        return _json(
+            '{"error":{"code":"INVALID_CREDENTIALS","message":"Invalid email or password."}}',
+            401);
       });
 
-      final client = ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
+      final client =
+          ApiClient(baseUrl: 'http://x', tokenStore: store, dio: dio);
       await expectLater(
-        client.postJson('/auth/login', body: {'email': 'a@b.c', 'password': 'wrong'}),
+        client.postJson('/auth/login',
+            body: {'email': 'a@b.c', 'password': 'wrong'}),
         throwsA(isA<ApiException>()
             .having((e) => e.code, 'code', 'INVALID_CREDENTIALS')
             .having((e) => e.message, 'message', 'Invalid email or password.')),
@@ -311,7 +350,8 @@ void main() {
       expect(refreshCalls, 0);
     });
 
-    test('a network failure during refresh does NOT clear the session', () async {
+    test('a network failure during refresh does NOT clear the session',
+        () async {
       // A waiter walking through a dead-signal corridor must not be logged out.
       final store = InMemoryTokenStore();
       await store.writeTokens(accessToken: 'a', refreshToken: 'r');
@@ -325,7 +365,8 @@ void main() {
             type: DioExceptionType.connectionError,
           );
         }
-        return _json('{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
+        return _json(
+            '{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
       });
 
       final client = ApiClient(
@@ -335,9 +376,12 @@ void main() {
         onSessionExpired: () => expiredCalls++,
       );
 
-      await expectLater(client.getJson('/orders'), throwsA(isA<ApiException>()));
-      expect(expiredCalls, 0, reason: 'transport failure is not an expired session');
-      expect(await store.readRefreshToken(), 'r', reason: 'tokens must survive');
+      await expectLater(
+          client.getJson('/orders'), throwsA(isA<ApiException>()));
+      expect(expiredCalls, 0,
+          reason: 'transport failure is not an expired session');
+      expect(await store.readRefreshToken(), 'r',
+          reason: 'tokens must survive');
     });
 
     test('a rejected refresh token clears the session once', () async {
@@ -348,9 +392,12 @@ void main() {
       final dio = Dio();
       dio.httpClientAdapter = _FakeAdapter((o) async {
         if (o.path == '/auth/refresh') {
-          return _json('{"error":{"code":"TOKEN_REUSE","message":"Security alert: please log in again."}}', 401);
+          return _json(
+              '{"error":{"code":"TOKEN_REUSE","message":"Security alert: please log in again."}}',
+              401);
         }
-        return _json('{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
+        return _json(
+            '{"error":{"code":"NOT_AUTHENTICATED","message":"x"}}', 401);
       });
 
       final client = ApiClient(
@@ -360,12 +407,14 @@ void main() {
         onSessionExpired: () => expiredCalls++,
       );
 
-      await expectLater(client.getJson('/orders'), throwsA(isA<ApiException>()));
+      await expectLater(
+          client.getJson('/orders'), throwsA(isA<ApiException>()));
       expect(expiredCalls, 1);
       expect(await store.readAccessToken(), isNull);
     });
 
-    test('no refresh token at all expires immediately without a request', () async {
+    test('no refresh token at all expires immediately without a request',
+        () async {
       final store = InMemoryTokenStore();
       await store.writeTokens(accessToken: 'a', refreshToken: '');
       var expiredCalls = 0;
@@ -382,7 +431,8 @@ void main() {
         onSessionExpired: () => expiredCalls++,
       );
 
-      await expectLater(client.getJson('/orders'), throwsA(isA<ApiException>()));
+      await expectLater(
+          client.getJson('/orders'), throwsA(isA<ApiException>()));
       expect(expiredCalls, 1);
       expect(adapter.calls.where((c) => c.contains('refresh')), isEmpty);
     });
@@ -391,8 +441,9 @@ void main() {
   group('error normalisation', () {
     test('unwraps the server {error:{code,message}} envelope', () async {
       final dio = Dio();
-      dio.httpClientAdapter = _FakeAdapter((o) async =>
-          _json('{"error":{"code":"FEATURE_LOCKED","message":"This feature requires an upgraded plan."}}', 403));
+      dio.httpClientAdapter = _FakeAdapter((o) async => _json(
+          '{"error":{"code":"FEATURE_LOCKED","message":"This feature requires an upgraded plan."}}',
+          403));
 
       final client = ApiClient(
         baseUrl: 'http://x',
@@ -414,7 +465,8 @@ void main() {
     test('classifies a connection error as retryable and network', () async {
       final dio = Dio();
       dio.httpClientAdapter = _FakeAdapter((o) async {
-        throw DioException(requestOptions: o, type: DioExceptionType.connectionError);
+        throw DioException(
+            requestOptions: o, type: DioExceptionType.connectionError);
       });
 
       final client = ApiClient(
@@ -450,14 +502,17 @@ void main() {
         }
       }
 
-      final rate = await hit(429, '{"error":{"code":"RATE_LIMITED","message":"slow down"}}');
+      final rate = await hit(
+          429, '{"error":{"code":"RATE_LIMITED","message":"slow down"}}');
       expect(rate.isRateLimited, isTrue);
       expect(rate.isRetryable, isTrue);
 
-      final invalid = await hit(422, '{"error":{"code":"VALIDATION_ERROR","message":"bad input"}}');
+      final invalid = await hit(
+          422, '{"error":{"code":"VALIDATION_ERROR","message":"bad input"}}');
       expect(invalid.isRetryable, isFalse);
 
-      final server = await hit(500, '{"error":{"code":"INTERNAL_ERROR","message":"boom"}}');
+      final server = await hit(
+          500, '{"error":{"code":"INTERNAL_ERROR","message":"boom"}}');
       expect(server.isRetryable, isTrue);
     });
   });
@@ -465,9 +520,10 @@ void main() {
   group('list envelope handling', () {
     test('reads a bare array', () async {
       final dio = Dio();
-      dio.httpClientAdapter = _FakeAdapter((o) async => _json('[{"id":"a"},{"id":"b"}]', 200));
+      dio.httpClientAdapter =
+          _FakeAdapter((o) async => _json('[{"id":"a"},{"id":"b"}]', 200));
       final client = ApiClient(
-        baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
+          baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
       final rows = await client.getList('/menu/items');
       expect(rows.length, 2);
     });
@@ -477,17 +533,19 @@ void main() {
       dio.httpClientAdapter = _FakeAdapter((o) async =>
           _json('{"orders":[{"id":"a"}],"total":1,"page":1,"limit":20}', 200));
       final client = ApiClient(
-        baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
+          baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
       final rows = await client.getList('/orders', envelopeKey: 'orders');
       expect(rows.length, 1);
       expect(rows.first['id'], 'a');
     });
 
-    test('an unexpected shape yields an empty list rather than throwing', () async {
+    test('an unexpected shape yields an empty list rather than throwing',
+        () async {
       final dio = Dio();
-      dio.httpClientAdapter = _FakeAdapter((o) async => _json('{"unexpected":true}', 200));
+      dio.httpClientAdapter =
+          _FakeAdapter((o) async => _json('{"unexpected":true}', 200));
       final client = ApiClient(
-        baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
+          baseUrl: 'http://x', tokenStore: InMemoryTokenStore(), dio: dio);
       expect(await client.getList('/orders', envelopeKey: 'orders'), isEmpty);
     });
   });

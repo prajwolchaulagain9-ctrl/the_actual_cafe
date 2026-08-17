@@ -15,6 +15,7 @@ class ConnectivityWatcher {
   final Ref _ref;
   StreamSubscription? _sub;
   Timer? _pollingTimer;
+  Timer? _safeRefreshTimer;
 
   ConnectivityWatcher(this._ref);
 
@@ -39,11 +40,19 @@ class ConnectivityWatcher {
         _ref.read(outboxPendingCountProvider.notifier).state = count;
       }
     });
+    // Safe polling fallback: realtime already reconnects with backoff, while
+    // this refreshes server state every 30 seconds if a socket event was missed.
+    _safeRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_ref.read(connectivityStateProvider) && _ref.read(authStateProvider)) {
+        _ref.invalidate(currentUserProvider);
+      }
+    });
   }
 
   void stop() {
     _sub?.cancel();
     _pollingTimer?.cancel();
+    _safeRefreshTimer?.cancel();
   }
 }
 

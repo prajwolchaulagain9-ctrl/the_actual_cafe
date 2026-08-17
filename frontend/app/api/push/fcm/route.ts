@@ -14,6 +14,7 @@ const RegisterSchema = z.object({
   token: z.string().min(1).max(512),
   platform: z.enum(['android', 'ios']),
   device_label: z.string().max(100).optional(),
+  device_id: z.string().min(8).max(128).optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
     const parsed = RegisterSchema.safeParse(body)
     if (!parsed.success) return jsonError('VALIDATION_ERROR', parsed.error.message, 422)
 
-    const { token, platform, device_label } = parsed.data
+    const { token, platform, device_label, device_id } = parsed.data
 
     // Upsert on the token: FCM reissues a token when an app is restored to a
     // new device, and the same token must never belong to two users. Rebinding
@@ -36,11 +37,13 @@ export async function POST(req: NextRequest) {
         token,
         platform,
         device_label: device_label ?? null,
+        device_id: device_id ?? null,
       },
       update: {
         user_id: user.id,
         platform,
         device_label: device_label ?? null,
+        device_id: device_id ?? null,
         last_seen_at: new Date(),
       },
     })

@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:swadlink_core/swadlink_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers.dart';
 
 final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
@@ -32,14 +33,32 @@ Future<void> initFcm(ProviderContainer container) async {
   }
 
   // Request permissions
-  await FirebaseMessaging.instance.requestPermission();
+  final permission = await FirebaseMessaging.instance.requestPermission();
+  container.read(notificationPermissionProvider.notifier).state = permission.authorizationStatus == AuthorizationStatus.authorized || permission.authorizationStatus == AuthorizationStatus.provisional;
 
   // Foreground messages
   FirebaseMessaging.onMessage.listen((RemoteMessage message) {
     _showNotification(message);
   });
+  FirebaseMessaging.onMessageOpenedApp.listen((message) => _routeMessage(container, message));
+  final initial = await FirebaseMessaging.instance.getInitialMessage();
+  if (initial != null) _routeMessage(container, initial);
+  FirebaseMessaging.instance.onTokenRefresh.listen((_) => registerFcmDevice(container));
 
   // Background messages are handled by top-level function _firebaseMessagingBackgroundHandler
+}
+
+Future<void> registerFcmDevice(ProviderContainer container) async {
+  if (!container.read(authStateProvider)) return;
+  final token = await FirebaseMessaging.instance.getToken();
+  if (token == null) return;
+  await container.read(authServiceProvider).registerDevice(token: token, deviceId: container.read(deviceIdProvider), label: 'SwadLink Waiter');
+}
+
+void _routeMessage(ProviderContainer container, RemoteMessage message) {
+  final data = message.data; final event = data['event_type'] ?? '';
+  final orderId = data['order_id'];
+  container.read(pendingNotificationRouteProvider.notifier).state = orderId != null && '$orderId'.isNotEmpty ? '/orders' : event.toString().contains('call_waiter') ? '/alerts' : '/home';
 }
 
 @pragma('vm:entry-point')

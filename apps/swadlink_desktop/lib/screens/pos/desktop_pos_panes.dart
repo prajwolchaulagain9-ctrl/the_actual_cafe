@@ -361,6 +361,19 @@ class _DesktopMenuTileState extends State<DesktopMenuTile> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(SwadRadius.sm),
+                          child: Image.network(
+                            item.imageUrl!,
+                            width: 34,
+                            height: 34,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                        const SizedBox(width: SwadSpacing.xs + 2),
+                      ],
                       Expanded(
                         child: Text(
                           item.nameEn,

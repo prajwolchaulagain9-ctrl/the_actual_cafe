@@ -23,7 +23,10 @@ void main() {
     String? staffId,
   }) =>
       CafeTable.fromJson({
-        'id': id, 'name': name, 'capacity': capacity, 'status': status,
+        'id': id,
+        'name': name,
+        'capacity': capacity,
+        'status': status,
         'qr_token': 'q-$id',
         if (floor != null) 'floor': floor,
         if (staffId != null) 'assigned_staff_id': staffId,
@@ -103,7 +106,8 @@ void main() {
 
     testWidgets('an empty floor plan says so rather than showing blank',
         (tester) async {
-      await tester.pumpWidget(host(TablesScreen(tables: const [], onTableTap: (_) {})));
+      await tester
+          .pumpWidget(host(TablesScreen(tables: const [], onTableTap: (_) {})));
       expect(find.text('No tables set up yet'), findsOneWidget);
     });
 
@@ -135,9 +139,13 @@ void main() {
       bool escalated = false,
     }) =>
         AppNotification.fromJson({
-          'id': id, 'event_type': eventType, 'title': title,
-          'message': 'Details here', 'status': status,
-          'created_at': createdAt, 'escalated': escalated,
+          'id': id,
+          'event_type': eventType,
+          'title': title,
+          'message': 'Details here',
+          'status': status,
+          'created_at': createdAt,
+          'escalated': escalated,
         });
 
     testWidgets('lists alerts with an acknowledge action', (tester) async {
@@ -175,9 +183,11 @@ void main() {
       )));
 
       final urgentY = tester
-          .getTopLeft(find.byKey(const ValueKey('notification-urgent'))).dy;
+          .getTopLeft(find.byKey(const ValueKey('notification-urgent')))
+          .dy;
       final routineY = tester
-          .getTopLeft(find.byKey(const ValueKey('notification-routine'))).dy;
+          .getTopLeft(find.byKey(const ValueKey('notification-routine')))
+          .dy;
       // Sorts above despite being older.
       expect(urgentY, lessThan(routineY));
     });
@@ -200,6 +210,23 @@ void main() {
       )));
       expect(find.byKey(const ValueKey('ack-n1')), findsNothing);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    });
+
+    testWidgets('an acknowledged alert shows who handled it', (tester) async {
+      final handled = AppNotification.fromJson({
+        'id': 'n1',
+        'event_type': 'call_waiter',
+        'title': 'Table handled',
+        'message': 'Customer call resolved',
+        'status': 'acknowledged',
+        'created_at': '2026-08-01T12:00:00.000Z',
+        'acknowledged_by_user': {'id': 'u2', 'name': 'Maya'},
+      });
+      await tester.pumpWidget(host(NotificationInbox(
+        notifications: [handled],
+        onAcknowledge: (_) {},
+      )));
+      expect(find.text('Handled by Maya'), findsOneWidget);
     });
 
     testWidgets('an escalated alert is labelled', (tester) async {
@@ -226,8 +253,8 @@ void main() {
         busyId: 'n1',
         onAcknowledge: (_) {},
       )));
-      final btn = tester
-          .widget<FilledButton>(find.byKey(const ValueKey('ack-n1')));
+      final btn =
+          tester.widget<FilledButton>(find.byKey(const ValueKey('ack-n1')));
       expect(btn.onPressed, isNull);
     });
   });
@@ -241,17 +268,26 @@ void main() {
       String itemStatus = 'pending',
     }) =>
         Order.fromJson({
-          'id': id, 'cafe_id': 'c1', 'status': 'confirmed',
-          'order_type': 'dine_in', 'subtotal': '370.00', 'vat_amount': '42.57',
-          'discount_amount': '0.00', 'loyalty_discount_amount': '0.00',
-          'grand_total': '370.00', 'payment_status': 'unpaid',
+          'id': id,
+          'cafe_id': 'c1',
+          'status': 'confirmed',
+          'order_type': 'dine_in',
+          'subtotal': '370.00',
+          'vat_amount': '42.57',
+          'discount_amount': '0.00',
+          'loyalty_discount_amount': '0.00',
+          'grand_total': '370.00',
+          'payment_status': 'unpaid',
           'created_at': createdAt,
           if (kitchenNotes != null) 'kitchen_notes': kitchenNotes,
           'table': {'name': tableName},
           'items': [
             {
-              'id': 'i-$id', 'menu_item_id': 'm1', 'quantity': 2,
-              'unit_price': '185.00', 'subtotal': '370.00',
+              'id': 'i-$id',
+              'menu_item_id': 'm1',
+              'quantity': 2,
+              'unit_price': '185.00',
+              'subtotal': '370.00',
               'status': itemStatus,
               'special_instructions': 'No onions',
               'menu_item': const {'name_en': 'Chicken Momo'},
@@ -285,8 +321,14 @@ void main() {
       await tester.pumpWidget(host(
         KitchenScreen(
           orders: [
-            order(id: 'newer', createdAt: '2026-08-01T13:00:00.000Z', tableName: 'T-2'),
-            order(id: 'older', createdAt: '2026-08-01T12:00:00.000Z', tableName: 'T-1'),
+            order(
+                id: 'newer',
+                createdAt: '2026-08-01T13:00:00.000Z',
+                tableName: 'T-2'),
+            order(
+                id: 'older',
+                createdAt: '2026-08-01T12:00:00.000Z',
+                tableName: 'T-1'),
           ],
           onItemReady: (_, __) {},
           onOrderReady: (_) {},

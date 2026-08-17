@@ -18,7 +18,8 @@ class CartPanel extends StatelessWidget {
     required this.onRemove,
     required this.onClear,
     required this.onSubmit,
-    required this.onSettle,
+    this.onSettle,
+    this.submitLabel = 'Send to kitchen',
     this.busy = false,
   });
 
@@ -27,7 +28,8 @@ class CartPanel extends StatelessWidget {
   final void Function(CartLine line) onRemove;
   final VoidCallback onClear;
   final VoidCallback onSubmit;
-  final VoidCallback onSettle;
+  final VoidCallback? onSettle;
+  final String submitLabel;
   final bool busy;
 
   @override
@@ -255,25 +257,13 @@ class CartPanel extends StatelessWidget {
               ),
             ),
 
-          Row(
-            children: [
+          Row(children: [
               Expanded(
                 child: SizedBox(
                   height: SwadSizing.posButtonHeight - 6,
-                  child: OutlinedButton(
+                  child: onSettle == null ? FilledButton(
                     key: const ValueKey('cart-send-to-kitchen'),
                     onPressed: (busy || !cart.canSubmit) ? null : onSubmit,
-                    child: const Text('Send to kitchen'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: SwadSpacing.sm),
-              Expanded(
-                child: SizedBox(
-                  height: SwadSizing.posButtonHeight - 6,
-                  child: FilledButton(
-                    key: const ValueKey('cart-settle'),
-                    onPressed: (busy || !cart.canSubmit) ? null : onSettle,
                     child: busy
                         ? const SizedBox(
                             width: 18,
@@ -281,12 +271,12 @@ class CartPanel extends StatelessWidget {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('Bill & pay'),
-                  ),
+                        : Text(submitLabel),
+                  ) : OutlinedButton(key: const ValueKey('cart-send-to-kitchen'), onPressed: (busy || !cart.canSubmit) ? null : onSubmit, child: Text(submitLabel)),
                 ),
               ),
-            ],
-          ),
+              if (onSettle != null) ...[const SizedBox(width: SwadSpacing.sm), Expanded(child: SizedBox(height: SwadSizing.posButtonHeight - 6, child: FilledButton(key: const ValueKey('cart-settle'), onPressed: (busy || !cart.canSubmit) ? null : onSettle, child: const Text('Bill & pay'))))],
+            ]),
         ],
       ),
     );

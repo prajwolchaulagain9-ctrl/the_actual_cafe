@@ -20,11 +20,14 @@ export async function POST(req: NextRequest) {
     if (!payload.sub || payload.typ !== 'refresh') return jsonError('INVALID_TOKEN', 'Invalid token.', 401)
 
     const userId = payload.sub as string
-    const storedHash = await redis.get(`refresh:${userId}`)
     const currentHash = hashToken(refreshToken)
+    const deviceId = typeof payload.device_id === 'string' ? payload.device_id : null
+    const session = deviceId ? await db.deviceSession.findUnique({ where: { user_id_device_id: { user_id: userId, device_id: deviceId } } }) : null
+    const storedHash = session ? (session.revoked_at ? null : session.refresh_hash) : await redis.get(`refresh:${userId}`)
 
     if (storedHash && storedHash !== currentHash) {
-      await redis.del(`refresh:${userId}`)
+      if (session) await db.deviceSession.update({ where: { id: session.id }, data: { revoked_at: new Date() } })
+      else await redis.del(`refresh:${userId}`)
       await writeAuditLog({
         request: req, action: 'auth.refresh_reuse_detected', status: 'failure',
         actor_id: userId, resource_type: 'user', resource_id: userId,
@@ -39,10 +42,12 @@ export async function POST(req: NextRequest) {
     if (!user || !user.is_active) return jsonError('USER_INACTIVE', 'Account inactive.', 401)
 
     const isCustomer = user.role === 'customer'
-    const newPayload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: user.force_password_change }
+    const newPayload = { sub: user.id, role: user.role, cafe_id: user.cafe_id, force_password_change: user.force_password_change, ...(deviceId ? { device_id: deviceId } : {}) }
     const newAccessToken = await signAccessToken(newPayload, isCustomer)
     const newRefreshToken = await signRefreshToken(newPayload)
-    await redis.set(`refresh:${user.id}`, hashToken(newRefreshToken), 'EX', 7 * 24 * 60 * 60)
+    const newHash = hashToken(newRefreshToken)
+    if (session) await db.deviceSession.update({ where: { id: session.id }, data: { refresh_hash: newHash, last_seen_at: new Date() } })
+    else await redis.set(`refresh:${user.id}`, newHash, 'EX', 7 * 24 * 60 * 60)
 
     const res = NextResponse.json({ access_token: newAccessToken, refresh_token: newRefreshToken })
     const isProduction = process.env.NODE_ENV === 'production'

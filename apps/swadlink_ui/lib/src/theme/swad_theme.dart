@@ -61,50 +61,47 @@ class SwadColors extends ThemeExtension<SwadColors> {
   final Color borderStrong;
   final Color overlay;
 
-  /// Light palette — `:root` in globals.css.
+  /// Light palette — Warm Earth Tone POS Theme.
+  /// Matches 4-band reference: pale cream → wheat tan → terracotta → brick rose.
   static const light = SwadColors(
-    saffron: Color(0xFF92400E),
-    saffronLight: Color(0xFFFBEAD7),
-    saffronDark: Color(0xFF7A3508),
-    forest: Color(0xFF15803D),
-    forestLight: Color(0xFFDCFCE7),
-    forestDark: Color(0xFF166534),
-    turmeric: Color(0xFFB45309),
-    turmericLight: Color(0xFFFEF3C7),
-    crimson: Color(0xFFDC2626),
-    crimsonLight: Color(0xFFFEF2F2),
-    ink: Color(0xFF44260F),
-    inkSoft: Color(0xFF6B4220),
-    paper: Color(0xFFFFFBF3),
-    paperDark: Color(0xFFFBF1DF),
-    border: Color(0xFFF0E3CC),
-    borderStrong: Color(0xFFE0CBA3),
-    overlay: Color(0x8C281608),
+    saffron: Color(0xFFD4703A),       // terracotta/orange — primary CTA
+    saffronLight: Color(0xFFFFF3DC),  // pale cream tint — hover/selected bg
+    saffronDark: Color(0xFFAA3C3C),   // brick rose — pressed / dark variant
+    forest: Color(0xFF5A7A40),        // olive green — success / paid
+    forestLight: Color(0xFFEAF0DC),   // pale green tint
+    forestDark: Color(0xFF3D5A28),    // deep green
+    turmeric: Color(0xFFC4882A),      // warm amber — warning / pending
+    turmericLight: Color(0xFFFFF0C8), // pale amber tint
+    crimson: Color(0xFFAA3C3C),       // brick rose — destructive / cancelled
+    crimsonLight: Color(0xFFFAE8E8),  // pale rose tint
+    ink: Color(0xFF2A1A08),           // deep warm brown — body text
+    inkSoft: Color(0xFF6E4E28),       // warm mid-brown — muted/secondary text
+    paper: Color(0xFFFFFBF0),         // warm white — card surfaces
+    paperDark: Color(0xFFFFF3DC),     // pale cream yellow — page background
+    border: Color(0xFFDEB878),        // wheat tan — card borders
+    borderStrong: Color(0xFFC49848),  // deeper wheat — focused borders
+    overlay: Color(0x642A1A08),       // warm brown overlay
   );
 
-  /// Dark palette — `.dark` in globals.css.
-  ///
-  /// Not a mechanical inversion: the web app deliberately lightens saffron and
-  /// forest for contrast on a dark ground, and the *-light tokens become dark
-  /// tints rather than pale ones.
+  /// Dark palette — Warm Earth Dark POS Theme.
   static const dark = SwadColors(
-    saffron: Color(0xFFE08A4F),
-    saffronLight: Color(0xFF3A2412),
-    saffronDark: Color(0xFFF0A56E),
-    forest: Color(0xFF34D399),
-    forestLight: Color(0xFF0F3A29),
-    forestDark: Color(0xFF6EE7B7),
-    turmeric: Color(0xFFE8A020),
-    turmericLight: Color(0xFF3A2A0E),
-    crimson: Color(0xFFF87171),
-    crimsonLight: Color(0xFF3A1715),
-    ink: Color(0xFFF5E9D8),
-    inkSoft: Color(0xFFC9AE8C),
-    paper: Color(0xFF1A130C),
-    paperDark: Color(0xFF241A10),
-    border: Color(0xFF3A2C1C),
-    borderStrong: Color(0xFF5A4326),
-    overlay: Color(0x8C281608),
+    saffron: Color(0xFFE07040),       // terracotta
+    saffronLight: Color(0xFF3A2010),  // dark warm bg for selected
+    saffronDark: Color(0xFFEA9060),   // lighter terracotta for dark mode
+    forest: Color(0xFF6AAA58),        // muted green
+    forestLight: Color(0xFF1A3010),   // dark green tint
+    forestDark: Color(0xFF8ACF78),    // bright green
+    turmeric: Color(0xFFD4973A),      // warm amber
+    turmericLight: Color(0xFF3A2A08), // dark amber tint
+    crimson: Color(0xFFD06060),       // muted brick red
+    crimsonLight: Color(0xFF3A1010),  // dark red tint
+    ink: Color(0xFFFEF6E4),           // cream white — body text
+    inkSoft: Color(0xFFE8C98A),       // wheat — muted text
+    paper: Color(0xFF1C1008),         // very dark warm brown
+    paperDark: Color(0xFF2A1A0A),     // dark page surface
+    border: Color(0xFF4A3020),        // dark warm border
+    borderStrong: Color(0xFF6A4830),  // stronger dark border
+    overlay: Color(0x992C1F14),       // warm dark overlay
   );
 
   @override

@@ -131,7 +131,7 @@ const navSections = [
     items: [
       { label: 'Customer View', icon: SlidersHorizontal, path: '/owner/customer-view', feature: 'customer_theme' },
       { label: 'Languages',     icon: Globe,             path: '/owner/languages',     feature: 'menu' },
-      { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes',  feature: 'menu' },
+      { label: 'Cafe Profile', icon: Building2, path: '/owner/cafes' },
       { label: 'Staff',        icon: UserCog,   path: '/owner/staff',  feature: 'staff' },
       { label: 'Change Password', icon: Lock, path: '/owner/security' },
     ],

@@ -53,6 +53,27 @@ class DesktopSurface {
 
 class _DesktopShellState extends ConsumerState<DesktopShell> {
   var _index = 0;
+  StreamSubscription? _realtimeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Connect realtime websocket feed and auto-refresh orders and tables on events
+    final realtime = ref.read(realtimeServiceProvider);
+    unawaited(realtime.connect());
+    _realtimeSub = realtime.events.listen((event) {
+      if (event.name.startsWith('order:') || event.name.startsWith('table:') || event.name.startsWith('kot:')) {
+        ref.invalidate(activeOrdersProvider);
+        ref.invalidate(tablesProvider);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
+  }
 
   void _select(int i) {
     if (i == _index || i < 0 || i >= widget.surfaces.length) return;

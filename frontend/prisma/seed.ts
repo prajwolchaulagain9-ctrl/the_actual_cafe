@@ -39,6 +39,7 @@ async function main() {
       brand_id: brand.id,
       name: 'Demo Cafe',
       slug: 'demo-cafe',
+      waiter_access_code: 'demo-cafe',
       admin_login_token: randomBytes(32).toString('hex'),
       is_active: true,
       plan_tier: 'trial',
